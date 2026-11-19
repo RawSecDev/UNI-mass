@@ -7,37 +7,54 @@ import { Hero, Kpi, Panel, StatusPill } from "@/components/bits";
 import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
-const SAR_CATEGORIES = [
-  { key: "A", name: "Academics (teaching & supervision)", max: 40, claimed: 27.5, verified: 24.0 },
-  { key: "B", name: "Research & consultancy", max: 15, claimed: 9.0, verified: 7.0 },
-  { key: "C", name: "Technology / patents", max: 7, claimed: 2.0, verified: 2.0 },
-  { key: "D", name: "Publications", max: 13, claimed: 11.0, verified: 8.0 },
-  { key: "E", name: "Outreach / capacity building", max: 5, claimed: 3.0, verified: 3.0 },
-  { key: "F", name: "Services to university", max: 10, claimed: 6.0, verified: 6.0 },
-  { key: "G", name: "Pen picture (authority-written)", max: 10, claimed: null, verified: null },
-];
+const AUTHORITY_ROLES = ["HOD", "PRINCIPAL", "DEAN", "VC"];
+const ADMIN_ROLES = ["ADMIN", "REGISTRAR", "AUDITOR"];
+
+const REGISTER_LABELS: Record<string, string> = {
+  publication: "Publications", researchgrant: "Research grants", project: "Projects",
+  patent: "Patents & IP", startup: "Startups", award: "Awards",
+  supervision: "Supervision", outreachactivity: "Outreach",
+  consultancyagreement: "Consultancy", technology: "Technology transfer",
+  industrylinkage: "Industry linkages", inventiondisclosure: "Disclosures",
+};
 
 export default function Dashboard() {
   const [me, setMe] = useState<any>(null);
   const [employee, setEmployee] = useState<any>(null);
-  const [sars, setSars] = useState<any[]>([]);
-  const [inbox, setInbox] = useState<any[]>([]);
+  const [d, setD] = useState<any>(null);
 
   useEffect(() => {
-    api<any>("/v1/accounts/me/").then(setMe).catch(() => {});
-    api<any>("/v1/people/employees/me/").then(setEmployee).catch(() => {});
-    api<any>("/v1/sar/sars/").then((d) => setSars(d.results ?? [])).catch(() => {});
-    api<any>("/v1/workflow/inbox/?page_size=8").then((d) => setInbox(d.results ?? [])).catch(() => {});
+    api<any>("/v1/accounts/me").then(setMe).catch(() => {});
+    api<any>("/v1/people/employees/me").then(setEmployee).catch(() => {});
+    api<any>("/v1/dashboard").then(setD).catch(() => {});
   }, []);
 
-  const claimed = SAR_CATEGORIES.reduce((s, c) => s + (c.claimed ?? 0), 0);
-  const verified = SAR_CATEGORIES.reduce((s, c) => s + (c.verified ?? 0), 0);
+  const roles: string[] = d?.roles ?? [];
+  const isAuthority = roles.some((r) => AUTHORITY_ROLES.includes(r));
+  const isOric = roles.includes("ORIC") || roles.includes("ADMIN");
+  const isAdmin = me?.roles?.some((r: any) => ADMIN_ROLES.includes(r.role));
+  const isFaculty = d?.has_employee;
+  const sar = d?.latest_sar;
+  const breakdown = sar?.breakdown;
+  const sectionKeys = Object.keys(breakdown?.sections ?? {});
+  const verifiedGrand = sectionKeys.reduce((t, k) => {
+    const sec = breakdown.sections[k];
+    const v = Object.entries(breakdown.params ?? {})
+      .filter(([, p]: any) => p.section === k)
+      .reduce((s: number, [, p]: any) => s + (p.verified ?? p.claimed ?? 0), 0);
+    return t + Math.min(v, sec?.max ?? 0);
+  }, 0);
+  const claimed = breakdown?.grand ?? 0;
+
+  const claimedOric = Object.values(d?.oric_counts ?? {}).reduce(
+    (t: number, c: any) => t + (c.CLAIMED ?? 0), 0
+  );
 
   return (
     <>
       <Topbar />
       <Hero
-        eyebrow="SAR 2026 cycle · open until 10 Jan"
+        eyebrow={d?.cycle ? `${d.cycle.name} · open` : "UNI-MASS"}
         title={<>Paperless appraisal,<br />end to end.</>}
         lede={
           me ? (
@@ -45,20 +62,25 @@ export default function Dashboard() {
               <strong>{me.first_name || me.email}</strong>
               {employee && (
                 <>
-                  {" — "}
-                  {employee.designation?.replace(/_/g, " ")}
+                  {" — "}{employee.designation?.replace(/_/g, " ")}
                   <br />
                   {employee.org_unit_name} · {employee.faculty_name} · Service {employee.length_of_service}
                 </>
               )}
+              {d?.posts?.length > 0 && (
+                <>
+                  <br />
+                  <span className="uaf-status uaf-status-verified">
+                    {d.posts.map((p: any) => p.title).join(" · ")}
+                  </span>
+                </>
+              )}
             </>
-          ) : (
-            "Profile, activities and evidence entered once — every form prefilled, every approval routed."
-          )
+          ) : "Profile, activities and evidence entered once — every form prefilled, every approval routed."
         }
         actions={
           <>
-            <Link className="uaf-button uaf-button-primary" href="/sar">Continue SAR 2026</Link>
+            {isFaculty && <Link className="uaf-button uaf-button-primary" href="/sar">Continue SAR</Link>}
             <Link className="uaf-button uaf-button-secondary" href="/pending">My Pending</Link>
           </>
         }
@@ -66,103 +88,188 @@ export default function Dashboard() {
 
       <section className="uaf-section">
         <div className="uaf-grid uaf-grid-4">
-          <Kpi label="Pending on my desk" value={inbox.length} detail="Items awaiting your action." />
-          <Kpi label="SAR 2026 status" value={<StatusPill status={sars[0]?.status || "DRAFT"} />} detail="Current appraisal state." />
-          <Kpi label="Claimed / Verified" value={`${claimed} / ${verified}`} detail="SAR marks so far (of 100)." />
-          <Kpi label="Profile" value={employee ? "92%" : "—"} detail="Completion — bio, quals, bank." />
+          <Kpi label="Pending on my desk" value={d?.pending_count ?? "—"} detail="Items awaiting your action." />
+          <Kpi label="SAR status" value={sar ? <StatusPill status={sar.status} /> : "—"} detail={sar ? `${sar.cycle_name}` : "No SAR yet."} />
+          <Kpi label="Claimed / Verified" value={sar ? `${claimed.toFixed(0)} / ${verifiedGrand.toFixed(0)}` : "—"} detail="Marks so far (of 100)." />
+          <Kpi label="Awaiting ORIC verify" value={claimedOric} detail="Claimed activity records." />
         </div>
       </section>
 
-      <section className="uaf-section">
-        <div className="uaf-section-header">
-          <div>
-            <h2>My Pending</h2>
-            <p className="uaf-section-note">Items waiting on your desk, oldest first.</p>
-          </div>
-          <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/pending">Open inbox</Link>
-        </div>
-        <Panel title="Approval queue" badge={<span className="uaf-status">authority scope</span>}>
-          <div className="uaf-table-wrap">
-            <table className="uaf-table">
-              <thead>
-                <tr><th>Item</th><th>Stage</th><th>Type</th><th>Due</th><th>Status</th><th></th></tr>
-              </thead>
-              <tbody>
-                {inbox.map((t: any) => (
-                  <tr key={t.id}>
-                    <td className="uaf-mono">{t.subject}</td>
-                    <td>{t.stage_label}</td>
-                    <td>{t.doc_type}</td>
-                    <td className="uaf-muted">{t.due_at || "—"}</td>
-                    <td><StatusPill status={t.status} /></td>
-                    <td><Link className="uaf-button uaf-button-accent uaf-btn--compact" href="/pending">Act</Link></td>
-                  </tr>
-                ))}
-                {inbox.length === 0 && (
-                  <tr><td colSpan={6} className="uaf-muted">Nothing pending — your desk is clear.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      </section>
-
-      <section className="uaf-section">
-        <div className="uaf-section-header">
-          <div>
-            <h2>SAR 2026 — category scores</h2>
-            <p className="uaf-section-note">Claimed vs Dean-verified marks, per category (max 100).</p>
-          </div>
-        </div>
-        <div className="uaf-grid uaf-grid-2">
-          <Panel title="Score breakdown" badge={<span className="uaf-badge">{Math.round(verified)} / 100</span>} padded>
-            {SAR_CATEGORIES.map((c) => (
-              <div key={c.key} style={{ marginBottom: 14 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                  <span style={{ fontWeight: 550 }}>
-                    <span className="uaf-mono" style={{ marginRight: 8 }}>{c.key}</span>
-                    {c.name}
-                  </span>
-                  <span className="uaf-muted uaf-mono" style={{ fontSize: 12 }}>
-                    {c.claimed ?? "—"} / {c.verified ?? "—"} of {c.max}
-                  </span>
-                </div>
-                <div className="uaf-progress" title={`${c.claimed ?? 0} of ${c.max}`}>
-                  <span style={{ width: `${(((c.claimed ?? 0) / c.max) * 100).toFixed(0)}%` }} />
-                </div>
-              </div>
-            ))}
-            <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--uaf-gray-400)", paddingTop: 12, fontWeight: 650 }}>
-              <span>Grand total</span>
-              <span className="uaf-mono">{claimed} / {verified} of 100</span>
+      {/* ---------- AUTHORITY DESK ---------- */}
+      {isAuthority && (
+        <section className="uaf-section">
+          <div className="uaf-section-header">
+            <div>
+              <h2>Authority desk</h2>
+              <p className="uaf-section-note">
+                {d?.posts?.map((p: any) => `${p.title} — ${p.org_unit}`).join(" · ") || "SARs routed to you."}
+              </p>
             </div>
-          </Panel>
-
-          <Panel title="Recent SARs" badge={<span className="uaf-status">faculty scope</span>}>
+            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/pending">Open inbox</Link>
+          </div>
+          <Panel title="SARs awaiting my action" badge={<span className="uaf-status">{d?.desk_sars?.length ?? 0} on desk</span>}>
             <div className="uaf-table-wrap">
               <table className="uaf-table">
                 <thead>
-                  <tr><th>Cycle</th><th>Status</th><th>Total</th><th>Grade</th><th>Version</th></tr>
+                  <tr><th>Faculty</th><th>P.No</th><th>Status</th><th>Claimed</th><th>My stage</th><th></th></tr>
                 </thead>
                 <tbody>
-                  {sars.map((s) => (
-                    <tr key={s.id}>
-                      <td>{s.cycle_name}</td>
-                      <td><StatusPill status={s.status} /></td>
-                      <td className="uaf-mono">{s.total_verified ?? s.total_claimed ?? "—"}</td>
-                      <td>{s.grade_label || "—"}</td>
-                      <td className="uaf-mono">v{s.version}</td>
+                  {(d?.inbox ?? []).map((t: any) => (
+                    <tr key={t.id}>
+                      <td>{t.subject_employee?.name ?? "—"}</td>
+                      <td className="uaf-mono">{t.subject_employee?.p_no ?? "—"}</td>
+                      <td><StatusPill status={t.doc_type} /></td>
+                      <td className="uaf-muted uaf-mono">{t.subject?.split("·").pop()?.trim()}</td>
+                      <td>{t.stage_label}</td>
+                      <td><Link className="uaf-button uaf-button-accent uaf-btn--compact" href={`/sar?id=${t.subject_id}`}>Review</Link></td>
                     </tr>
                   ))}
-                  {sars.length === 0 && (
-                    <tr><td colSpan={5} className="uaf-muted">No SAR records yet.</td></tr>
+                  {(d?.inbox ?? []).length === 0 && (
+                    <tr><td colSpan={6} className="uaf-muted">Nothing routed to you right now.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
           </Panel>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* ---------- ORIC VERIFICATION DESK ---------- */}
+      {isOric && (
+        <section className="uaf-section">
+          <div className="uaf-section-header">
+            <div>
+              <h2>ORIC verification queue</h2>
+              <p className="uaf-section-note">Claimed records waiting for office verification, per register.</p>
+            </div>
+            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/oric">Open registers</Link>
+          </div>
+          <div className="uaf-grid uaf-grid-4">
+            {Object.entries(REGISTER_LABELS).map(([key, label]) => {
+              const c = (d?.oric_counts ?? {})[key] ?? {};
+              return (
+                <div className="uaf-card" key={key}>
+                  <span className="uaf-card-label">{label}</span>
+                  <span className="uaf-card-detail">
+                    <strong className="uaf-mono" style={{ fontSize: 20 }}>{c.CLAIMED ?? 0}</strong> claimed ·{" "}
+                    <span className="uaf-muted">{c.VERIFIED ?? 0} verified · {c.DRAFT ?? 0} drafts</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* ---------- SAR PIPELINE (authority + admin) ---------- */}
+      {d?.sar_status_counts && (
+        <section className="uaf-section">
+          <div className="uaf-section-header">
+            <div>
+              <h2>SAR pipeline</h2>
+              <p className="uaf-section-note">Status of all SARs in your scope this cycle.</p>
+            </div>
+          </div>
+          <div className="uaf-grid uaf-grid-4">
+            {["DRAFT", "SUBMITTED", "HOD_REVIEW", "DEAN_REVIEW", "VC_REVIEW", "LOCKED", "RETURNED"].map((s) => (
+              <Kpi key={s} label={s.replace("_", " ").toLowerCase()} value={d.sar_status_counts[s] ?? 0} detail="SARs" />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ---------- MY PENDING (everyone) ---------- */}
+      {!isAuthority && (
+        <section className="uaf-section">
+          <div className="uaf-section-header">
+            <div>
+              <h2>My Pending</h2>
+              <p className="uaf-section-note">Items waiting on your desk, oldest first.</p>
+            </div>
+            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/pending">Open inbox</Link>
+          </div>
+          <Panel title="Approval queue" badge={<span className="uaf-status">authority scope</span>}>
+            <div className="uaf-table-wrap">
+              <table className="uaf-table">
+                <thead>
+                  <tr><th>Item</th><th>Stage</th><th>Type</th><th>Due</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {(d?.inbox ?? []).map((t: any) => (
+                    <tr key={t.id}>
+                      <td className="uaf-mono">{t.subject_employee?.name ?? t.subject}</td>
+                      <td>{t.stage_label}</td>
+                      <td>{t.doc_type}</td>
+                      <td className="uaf-muted">{t.due_at || "—"}</td>
+                      <td><StatusPill status={t.status} /></td>
+                      <td><Link className="uaf-button uaf-button-accent uaf-btn--compact" href="/pending">Act</Link></td>
+                    </tr>
+                  ))}
+                  {(d?.inbox ?? []).length === 0 && (
+                    <tr><td colSpan={6} className="uaf-muted">Nothing pending — your desk is clear.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </section>
+      )}
+
+      {/* ---------- FACULTY SAR ---------- */}
+      {isFaculty && sar && (
+        <section className="uaf-section">
+          <div className="uaf-section-header">
+            <div>
+              <h2>My SAR — {sar.cycle_name}</h2>
+              <p className="uaf-section-note">Claimed vs verified marks per category (max 100).</p>
+            </div>
+            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/sar">Open SAR</Link>
+          </div>
+          <div className="uaf-grid uaf-grid-2">
+            <Panel title="Score breakdown" badge={<span className="uaf-badge">{verifiedGrand.toFixed(0)} / 100 verified</span>} padded>
+              {sectionKeys.map((k) => {
+                const sec = breakdown.sections[k];
+                const secVerified = Object.entries(breakdown.params ?? {})
+                  .filter(([, p]: any) => p.section === k)
+                  .reduce((s: number, [, p]: any) => s + (p.verified ?? p.claimed ?? 0), 0);
+                return (
+                  <div key={k} style={{ marginBottom: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                      <span style={{ fontWeight: 550 }}>
+                        <span className="uaf-mono" style={{ marginRight: 8 }}>{k}</span>
+                        {sar.template.sections.find((s: any) => s.key === k)?.title ?? ""}
+                      </span>
+                      <span className="uaf-muted uaf-mono" style={{ fontSize: 12 }}>
+                        {sec.claimed?.toFixed(1)} / {Math.min(secVerified, sec.max).toFixed(1)} of {sec.max}
+                      </span>
+                    </div>
+                    <div className="uaf-progress">
+                      <span style={{ width: `${((sec.claimed / (sec.max || 1)) * 100).toFixed(0)}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+              <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--uaf-gray-400)", paddingTop: 12, fontWeight: 650 }}>
+                <span>Grand total</span>
+                <span className="uaf-mono">{claimed.toFixed(1)} / {verifiedGrand.toFixed(1)} of 100</span>
+              </div>
+            </Panel>
+            <Panel title="Outcome" badge={<StatusPill status={sar.status} />}>
+              <div className="uaf-table-wrap">
+                <table className="uaf-table">
+                  <tbody>
+                    <tr><td>Grade</td><td><strong>{sar.grade_label || "—"}</strong></td></tr>
+                    <tr><td>Increment eligible</td><td>{sar.increment_eligible === null ? "—" : sar.increment_eligible ? "Yes" : "No"}</td></tr>
+                    <tr><td>Appreciation letter</td><td>{sar.appreciation_letter ? "Yes" : "—"}</td></tr>
+                    <tr><td>Extra increment</td><td>{sar.extra_increment ? "Yes" : "—"}</td></tr>
+                    <tr><td>Submitted</td><td className="uaf-muted">{sar.submitted_at?.slice(0, 10) ?? "not yet"}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </div>
+        </section>
+      )}
 
       <footer className="uaf-footer">
         <span>UNI-MASS — University Management, Appraisal &amp; Services Suite</span>

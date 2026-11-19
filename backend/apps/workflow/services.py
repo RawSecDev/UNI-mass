@@ -76,14 +76,30 @@ def start_workflow(subject, submitted_by, doc_type="SAR"):
     return instance
 
 
+def _sync_subject_status(instance, stage=None, terminal=None):
+    """Mirror workflow position onto the subject's own status field (e.g. SAR.status)."""
+    subject = instance.subject
+    if subject is None or not hasattr(subject, "status"):
+        return
+    if terminal:
+        subject.status = terminal
+    elif stage and stage.status_hint:
+        subject.status = stage.status_hint
+    else:
+        return
+    subject.save(update_fields=["status"])
+
+
 def _open_task(instance, stage):
     due = None
     if stage.sla_days:
         due = timezone.now().date() + timezone.timedelta(days=stage.sla_days)
-    return WorkflowTask.objects.create(
+    task = WorkflowTask.objects.create(
         instance=instance, stage=stage,
         assignee=resolve_assignee(stage, instance), due_at=due,
     )
+    _sync_subject_status(instance, stage)
+    return task
 
 
 def act(task, actor, action, comment="", payload=None, ip=None):
@@ -114,17 +130,20 @@ def act(task, actor, action, comment="", payload=None, ip=None):
         )
         instance.status = InstanceStatus.RETURNED
         instance.save(update_fields=["status"])
+        _sync_subject_status(instance, terminal="RETURNED")
         if prev:
             _open_task(instance, prev.stage)
         return instance
     if action in (StageAction.REJECT,):
         instance.status = InstanceStatus.REJECTED
         instance.save(update_fields=["status"])
+        _sync_subject_status(instance, terminal="DISQUALIFIED")
         return instance
     nxt = stage.definition.stages.filter(order__gt=stage.order).order_by("order").first()
     if nxt is None or stage.is_final:
         instance.status = InstanceStatus.COMPLETED
         instance.save(update_fields=["status"])
+        _sync_subject_status(instance, terminal="LOCKED")
     else:
         _open_task(instance, nxt)
     return instance

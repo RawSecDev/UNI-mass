@@ -23,10 +23,15 @@ class Command(BaseCommand):
     help = "Seed demo org, users, SAR workflow + cycle (all fabricated)."
 
     def handle(self, *args, **opts):
-        if User.objects.filter(username="admin").exists():
-            self.stdout.write("Demo already seeded.")
-            return
+        if not User.objects.filter(username="admin").exists():
+            self._seed_base()
+        self._repair()
+        self._seed_extra()
+        self.stdout.write(self.style.SUCCESS(
+            "Seeded. Users: admin/admin123 · fac1-4·hod·hod2·dean·vc·oric (demo1234)"
+        ))
 
+    def _seed_base(self):
         admin = User.objects.create_superuser("admin", "admin@demo.edu", "admin123")
         campus = Campus.objects.create(name="Main Campus", code="MAIN", is_main=True)
         fac = Faculty.objects.create(name="Faculty of Sciences", code="SCI", campus=campus)
@@ -56,8 +61,11 @@ class Command(BaseCommand):
         UserRole.objects.create(user=faculty_user, role=Role.FACULTY, scope=Scope.SELF)
         UserRole.objects.create(user=admin, role=Role.ADMIN, scope=Scope.UNIVERSITY)
 
+        dean_office = OrgUnit.objects.create(
+            name="Dean's Office (Sciences)", code="DEAN-SCI", kind=OrgUnitKind.OFFICE, faculty=fac
+        )
         p_hod = Post.objects.create(title="Chairperson", kind=PostKind.HOD, org_unit=dept)
-        p_dean = Post.objects.create(title="Dean", kind=PostKind.DEAN)
+        p_dean = Post.objects.create(title="Dean", kind=PostKind.DEAN, org_unit=dean_office)
         p_vc = Post.objects.create(title="Vice Chancellor", kind=PostKind.VC)
         AuthorityAssignment.objects.create(user=hod, post=p_hod, start_date=date(2020, 1, 1))
         AuthorityAssignment.objects.create(user=dean, post=p_dean, start_date=date(2020, 1, 1))
@@ -82,19 +90,19 @@ class Command(BaseCommand):
             definition=wf, key="hod_review", label="HoD verification & G1", order=1,
             assignee_strategy=AssigneeStrategy.AUTHORITY_OF_ORG, post_kind=PostKind.HOD,
             allowed_actions=[StageAction.VERIFY, StageAction.SCORE, StageAction.RETURN, StageAction.FORWARD],
-            sla_days=10,
+            sla_days=10, status_hint="HOD_REVIEW",
         )
         WorkflowStage.objects.create(
             definition=wf, key="dean_review", label="Dean verification & G2", order=2,
             assignee_strategy=AssigneeStrategy.AUTHORITY_OF_FACULTY, post_kind=PostKind.DEAN,
             allowed_actions=[StageAction.VERIFY, StageAction.SCORE, StageAction.RETURN, StageAction.FORWARD],
-            sla_days=11,
+            sla_days=11, status_hint="DEAN_REVIEW",
         )
         WorkflowStage.objects.create(
             definition=wf, key="vc_review", label="VC review, G3 & lock", order=3,
-            assignee_strategy=AssigneeStrategy.AUTHORITY_OF_FACULTY, post_kind=PostKind.VC,
+            assignee_strategy=AssigneeStrategy.ROLE, role=Role.VC,
             allowed_actions=[StageAction.APPROVE, StageAction.SCORE, StageAction.RETURN, StageAction.REJECT],
-            is_final=True,
+            is_final=True, status_hint="VC_REVIEW",
         )
         RoutingRule.objects.create(doc_type="SAR", definition=wf, priority=100)
 
@@ -110,6 +118,114 @@ class Command(BaseCommand):
         )
         SAR.objects.create(cycle=cycle, employee=emp, status=SARStatus.DRAFT)
 
-        self.stdout.write(self.style.SUCCESS(
-            "Seeded. Users: admin/admin123 · faculty1·hod·dean·vc·oric (demo1234)"
-        ))
+    def _repair(self):
+        """Idempotent fixes for DBs seeded before routing/status-hint fixes."""
+        from apps.workflow.models import TaskStatus, WorkflowStage, WorkflowTask
+        from apps.workflow.services import _open_task, resolve_assignee
+        from django.utils import timezone
+
+        fac = Faculty.objects.filter(code="SCI").first()
+        dept = OrgUnit.objects.filter(code="DS").first()
+        # dean post must sit under the faculty (AUTHORITY_OF_FACULTY resolution)
+        dean_post = Post.objects.filter(kind=PostKind.DEAN).first()
+        if fac and (dean_post and not dean_post.org_unit_id):
+            office, _ = OrgUnit.objects.get_or_create(
+                code="DEAN-SCI",
+                defaults={"name": "Dean's Office (Sciences)", "kind": OrgUnitKind.OFFICE, "faculty": fac},
+            )
+            dean_post.org_unit = office
+            dean_post.save(update_fields=["org_unit"])
+        # status hints + VC role strategy on the SAR chain
+        hints = {"hod_review": "HOD_REVIEW", "dean_review": "DEAN_REVIEW", "vc_review": "VC_REVIEW"}
+        for key, hint in hints.items():
+            WorkflowStage.objects.filter(key=key).update(status_hint=hint)
+        WorkflowStage.objects.filter(key="vc_review").update(
+            assignee_strategy=AssigneeStrategy.ROLE, role=Role.VC
+        )
+        # re-assign orphan pending tasks (assignee=NULL from unresolved posts)
+        for t in WorkflowTask.objects.filter(status=TaskStatus.PENDING, assignee__isnull=True):
+            t.assignee = resolve_assignee(t.stage, t.instance)
+            t.save(update_fields=["assignee"])
+        # resync SAR statuses that drifted from their open task's stage
+        for t in WorkflowTask.objects.filter(
+            status=TaskStatus.PENDING, instance__subject_type__model="sar"
+        ).select_related("instance", "stage"):
+            sar = t.instance.subject
+            hint = t.stage.status_hint
+            if sar and hint and sar.status != hint:
+                sar.status = hint
+                sar.save(update_fields=["status"])
+
+    def _seed_extra(self):
+        """More faculty + ORIC records in every status — additive, idempotent."""
+        from apps.oric.models import Award, IndustryLinkage, Publication, ResearchGrant, Supervision
+        from apps.workflow.services import start_workflow
+
+        if Employee.objects.filter(p_no="D-0002").exists():
+            return
+        dept = OrgUnit.objects.get(code="DS")
+        fac = dept.faculty
+        cycle = EvaluationCycle.objects.get(name="SAR 2026")
+        dept2 = OrgUnit.objects.create(
+            name="Dept. of Applied Math", code="MATH", kind=OrgUnitKind.DEPARTMENT, faculty=fac
+        )
+        hod2 = User.objects.create_user("hod2", "hod2@demo.edu", "demo1234")
+        hod2.first_name = "Demo HoD Math"; hod2.save()
+        UserRole.objects.create(user=hod2, role=Role.HOD, scope=Scope.DEPARTMENT, org_unit=dept2)
+        p_hod2 = Post.objects.create(title="Chairperson", kind=PostKind.HOD, org_unit=dept2)
+        AuthorityAssignment.objects.create(user=hod2, post=p_hod2, start_date=date(2021, 1, 1))
+
+        def mkfac(un, email, name, p_no, desig, unit):
+            u = User.objects.create_user(un, email, "demo1234")
+            u.first_name = name; u.p_no = p_no; u.save()
+            UserRole.objects.create(user=u, role=Role.FACULTY, scope=Scope.SELF)
+            return Employee.objects.create(
+                user=u, p_no=p_no, full_name=name, designation=desig,
+                appointment_type=AppointmentType.BPS_REGULAR, bps_grade=18,
+                org_unit=unit, faculty=fac, date_of_joining=date(2018, 1, 1),
+                cnic="00000-0000000-0", official_email=email,
+            )
+
+        fac2 = mkfac("fac2", "fac2@demo.edu", "Dr. Amina Raza", "D-0002", Designation.LECTURER, dept)
+        fac3 = mkfac("fac3", "fac3@demo.edu", "Dr. Bilal Khan", "D-0003", Designation.ASSOC_PROF, dept)
+        fac4 = mkfac("fac4", "fac4@demo.edu", "Dr. Sara Ahmed", "D-0004", Designation.ASST_PROF, dept2)
+
+        fac1 = Employee.objects.get(p_no="D-0001")
+        # fac2 submits through the real engine — lands on the dept HoD desk
+        sar2 = SAR.objects.create(cycle=cycle, employee=fac2, status=SARStatus.DRAFT)
+        sar2.workflow_instance = start_workflow(sar2, submitted_by=fac2.user, doc_type="SAR")
+        sar2.status = SARStatus.SUBMITTED
+        sar2.save(update_fields=["workflow_instance", "status"])
+        SAR.objects.create(cycle=cycle, employee=fac3, status=SARStatus.DRAFT)
+        SAR.objects.create(cycle=cycle, employee=fac4, status=SARStatus.DRAFT)
+
+        # ORIC records across every status for fac1 + some for others
+        Publication.objects.create(
+            employee=fac1, title="Claimed paper — pending ORIC", journal="J Demo",
+            year=2026, impact_factor=3.2, status="CLAIMED",
+        )
+        Publication.objects.create(
+            employee=fac2, title="Fac2 paper", journal="J Two", year=2026,
+            impact_factor=4.0, status="CLAIMED",
+        )
+        ResearchGrant.objects.create(
+            employee=fac1, title="HEC NRPU demo grant", funding_agency="HEC",
+            amount_million=2.5, role="PI", year=2026, status="CLAIMED",
+        )
+        ResearchGrant.objects.create(
+            employee=fac1, title="Industry pilot grant", funding_agency="Nestlé",
+            amount_million=0.8, role="CO_PI", year=2025, status="DRAFT",
+        )
+        Supervision.objects.create(
+            employee=fac1, student_name="M. Akram", level="MS", role="SUPERVISOR",
+            produced=True, year=2026, status="VERIFIED",
+        )
+        Award.objects.create(
+            employee=fac1, title="Best Teacher 2025", level="NATIONAL",
+            body="University body", year=2025, status="REJECTED",
+            rejection_reason="Certificate copy not attached — re-upload.",
+        )
+        IndustryLinkage.objects.create(
+            employee=fac1, party="AgriTech Pvt Ltd", kind="MOU",
+            international=False, year=2026, status="CLAIMED",
+        )

@@ -53,6 +53,10 @@ class WorkflowStage(TimeStampedModel):
     allowed_actions = models.JSONField(default=list)  # e.g. ["APPROVE","RETURN","SCORE"]
     required_payload = models.JSONField(default=dict, blank=True)
     sla_days = models.PositiveIntegerField(null=True, blank=True)
+    status_hint = models.CharField(
+        max_length=20, blank=True,
+        help_text="While this stage is open, the subject's status field shows this value (e.g. HOD_REVIEW).",
+    )
     is_parallel = models.BooleanField(default=False)
     is_final = models.BooleanField(default=False)
 

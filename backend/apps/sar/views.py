@@ -27,7 +27,15 @@ class SARViewSet(viewsets.ModelViewSet):
         qs = SAR.objects.select_related("employee", "cycle", "cycle__template").prefetch_related("values")
         if self.request.user.is_staff or self.request.query_params.get("all") == "1":
             return qs
-        return qs.filter(employee__user=self.request.user)
+        # my own SARs + SARs sitting in my authority inbox (pending task on me)
+        from apps.workflow.models import TaskStatus, WorkflowTask
+        on_my_desk = WorkflowTask.objects.filter(
+            assignee=self.request.user, status=TaskStatus.PENDING,
+            instance__subject_type__model="sar",
+        ).values_list("instance__subject_id", flat=True)
+        return qs.filter(
+            models.Q(employee__user=self.request.user) | models.Q(pk__in=list(on_my_desk))
+        ).distinct()
 
     @decorators.action(detail=True, methods=["post"])
     def save_values(self, request, pk=None):
@@ -77,6 +85,45 @@ class SARViewSet(viewsets.ModelViewSet):
         sar.status = SARStatus.SUBMITTED
         sar.submitted_at = timezone.now()
         sar.save(update_fields=["workflow_instance", "status", "submitted_at", "total_claimed"])
+        return response.Response(SARSerializer(sar).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def save_verified(self, request, pk=None):
+        """Authority (HoD/Dean) writes verified scores + comments per parameter."""
+        sar = self.get_object()
+        if sar.employee.user_id == request.user.id:
+            return response.Response({"detail": "Authorities verify, not the subject."}, status=403)
+        items = request.data.get("values", [])
+        if not isinstance(items, list):
+            return response.Response({"detail": "values must be a list."}, status=400)
+        for d in items:
+            SARValue.objects.filter(sar=sar, parameter_id=d.get("parameter")).update(
+                verified_score=d.get("verified_score"),
+                verifier_comment=d.get("verifier_comment", ""),
+            )
+        from decimal import Decimal
+        breakdown = score_sar(sar)
+        # verified grand = sum of verified (fallback claimed) capped per section
+        sec_totals = {}
+        for key, p in breakdown["params"].items():
+            v = p["verified"] if p["verified"] is not None else p["claimed"]
+            sec_totals[p["section"]] = sec_totals.get(p["section"], Decimal("0")) + Decimal(str(v))
+        verified_grand = Decimal("0")
+        for skey, total in sec_totals.items():
+            cap = breakdown["sections"].get(skey, {}).get("max") or 0
+            verified_grand += min(total, Decimal(str(cap)))
+        pen = sar.pen_pictures.aggregate(t=models.Sum("marks"))["t"]
+        sar.pen_picture_total = pen
+        sar.total_verified = verified_grand
+        outcome = resolve_outcome(sar, verified_grand, pen)
+        sar.grade_label = outcome["grade_label"]
+        sar.increment_eligible = outcome["increment_eligible"]
+        sar.appreciation_letter = outcome["appreciation_letter"]
+        sar.extra_increment = outcome["extra_increment"]
+        sar.save(update_fields=[
+            "pen_picture_total", "total_verified", "grade_label",
+            "increment_eligible", "appreciation_letter", "extra_increment",
+        ])
         return response.Response(SARSerializer(sar).data)
 
     @decorators.action(detail=True, methods=["post"])
