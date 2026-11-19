@@ -131,6 +131,20 @@ class SARViewSet(viewsets.ModelViewSet):
         ])
         return response.Response(SARSerializer(sar).data)
 
+    @decorators.action(detail=True, methods=["get"], url_path="dossier")
+    def dossier(self, request, pk=None):
+        """Official SAR proforma PDF."""
+        sar = self.get_object()
+        import io
+        from django.http import FileResponse
+        from .dossier import generate_dossier_pdf
+        pdf = generate_dossier_pdf(sar)
+        return FileResponse(
+            io.BytesIO(pdf), as_attachment=True,
+            filename=f"SAR-{sar.cycle.name.replace(' ', '')}-{sar.employee.p_no}.pdf",
+            content_type="application/pdf",
+        )
+
     @decorators.action(detail=True, methods=["post"], url_path="evidence")
     def upload_evidence(self, request, pk=None):
         """Upload a file + link it to a parameter's SARValue in one call."""

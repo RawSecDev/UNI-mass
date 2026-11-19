@@ -355,6 +355,11 @@ function SARPage() {
               <button className="uaf-button uaf-button-primary" onClick={submit}>Submit to HoD</button>
             </>
           )}
+          {sar && (
+            <a className="uaf-button uaf-button-secondary" href={`/api/v1/sar/sars/${sar.id}/dossier`}>
+              ⤓ Dossier PDF
+            </a>
+          )}
           {reviewer && (
             <>
               <button className="uaf-button uaf-button-secondary" onClick={saveVerified} disabled={saving}>
