@@ -12,13 +12,16 @@ class TaskSerializer(serializers.ModelSerializer):
     subject_id = serializers.SerializerMethodField()
     subject_employee = serializers.SerializerMethodField()
     assignee_name = serializers.CharField(source="assignee.get_full_name", read_only=True)
+    on_behalf_of_name = serializers.CharField(
+        source="on_behalf_of.get_full_name", read_only=True)
 
     class Meta:
         model = WorkflowTask
         fields = [
             "id", "instance", "stage_key", "stage_label", "doc_type", "allowed_actions",
             "subject", "subject_id", "subject_employee",
-            "assignee", "assignee_name", "status", "due_at", "created_at", "acted_at",
+            "assignee", "assignee_name", "on_behalf_of", "on_behalf_of_name",
+            "status", "due_at", "created_at", "acted_at", "escalated_at",
         ]
 
     def get_subject(self, obj):

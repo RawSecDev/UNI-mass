@@ -131,6 +131,7 @@ class WorkflowTask(TimeStampedModel):
     due_at = models.DateField(null=True, blank=True)
     opened_at = models.DateTimeField(null=True, blank=True)
     acted_at = models.DateTimeField(null=True, blank=True)
+    escalated_at = models.DateTimeField(null=True, blank=True)
 
 
 class WorkflowAction(TimeStampedModel):

@@ -402,6 +402,27 @@ function SARPage() {
             </>
           )}
         </div>
+
+        {/* ---------- 5-year performance track ---------- */}
+        {sar?.track?.length > 0 && (
+          <Panel title="Performance track — last 5 years" badge={<span className="uaf-status">locked SARs + legacy</span>} padded>
+            <div style={{ display: "flex", gap: 18, alignItems: "flex-end" }}>
+              {[...sar.track].sort((a: any, b: any) => a.year - b.year).map((t: any) => (
+                <div key={t.year} style={{ textAlign: "center" }}>
+                  <div className="uaf-mono" style={{ fontSize: 20, fontWeight: 600 }}>
+                    {Number(t.total_marks).toFixed(0)}
+                  </div>
+                  <div className="uaf-progress" style={{ width: 56, marginTop: 6 }}>
+                    <span style={{ width: `${Math.min(100, Number(t.total_marks))}%` }} />
+                  </div>
+                  <div className="uaf-muted uaf-mono" style={{ fontSize: 11, marginTop: 4 }}>
+                    {t.year}{t.source === "LEGACY" ? " · legacy" : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        )}
       </section>
     </>
   );

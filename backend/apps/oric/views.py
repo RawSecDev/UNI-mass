@@ -1,3 +1,6 @@
+import csv
+
+from django.http import HttpResponse
 from rest_framework import decorators, response, status, viewsets
 
 from .models import VerificationStatus
@@ -71,6 +74,24 @@ class ActivityViewSet(viewsets.ModelViewSet):
         _audit(request, "ORIC_VERIFY", obj, {"status": "VERIFIED"})
         _notify(obj, "ORIC_VERIFIED", "Record verified", f"'{obj}' is verified and now feeds your SAR.")
         return response.Response({"detail": "Verified.", "status": obj.status})
+
+    @decorators.action(detail=False, methods=["get"])
+    def export(self, request):
+        """CSV extract of the scoped+filtered register (ORIC KPI extracts)."""
+        rows = self.filter_queryset(self.get_queryset())
+        fields = [f.name for f in self.model._meta.fields
+                  if f.name not in ("rejection_reason",)]
+        resp = HttpResponse(content_type="text/csv")
+        resp["Content-Disposition"] = (
+            f'attachment; filename="{self.model._meta.model_name}.csv"')
+        w = csv.writer(resp)
+        w.writerow(["p_no", "employee"] + fields)
+        for obj in rows:
+            emp = getattr(obj, "employee", None)
+            w.writerow(
+                [getattr(emp, "p_no", ""), getattr(emp, "full_name", "")]
+                + [getattr(obj, f, "") for f in fields])
+        return resp
 
     @decorators.action(detail=True, methods=["post"])
     def reject(self, request, pk=None):

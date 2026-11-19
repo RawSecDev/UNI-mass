@@ -66,6 +66,7 @@ class SARSerializer(serializers.ModelSerializer):
     template = TemplateSerializer(source="cycle.template", read_only=True)
     values = SARValueSerializer(many=True, read_only=True)
     breakdown = serializers.SerializerMethodField()
+    track = serializers.SerializerMethodField()
 
     class Meta:
         model = SAR
@@ -74,3 +75,10 @@ class SARSerializer(serializers.ModelSerializer):
     def get_breakdown(self, obj):
         from .engine import score_sar
         return score_sar(obj)
+
+    def get_track(self, obj):
+        """Last-5-year performance track (locked SARs + legacy import)."""
+        return list(
+            obj.employee.sar_track.order_by("-year")[:5]
+            .values("year", "total_marks", "source")
+        )
