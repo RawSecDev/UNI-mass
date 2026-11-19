@@ -73,6 +73,10 @@ class SARSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
     def get_breakdown(self, obj):
+        # skip on list calls — score_sar per row is an N+1 hot spot
+        view = self.context.get("view")
+        if view is not None and view.action == "list":
+            return None
         from .engine import score_sar
         return score_sar(obj)
 

@@ -107,3 +107,40 @@ class SARApiTest(TestCase):
         self.assertEqual(r.status_code, 200)
         sar.refresh_from_db()
         self.assertEqual(sar.status, SARStatus.SUBMITTED)
+
+    def test_authority_keeps_access_after_acting(self):
+        # owner + a SAR whose workflow has an acted task by the reviewer
+        owner = _user("a@t.edu")
+        reviewer = _user("rev@t.edu")
+        emp = _employee(owner, "T-A", self.dept, self.fac)
+        _employee(reviewer, "T-R", self.dept, self.fac)
+        sar = SAR.objects.create(
+            cycle=self.cycle, employee=emp, status=SARStatus.HOD_REVIEW)
+        from apps.workflow.services import act, start_workflow
+        inst = start_workflow(sar, owner)
+        task = inst.tasks.get()
+        task.assignee = reviewer
+        task.save(update_fields=["assignee"])
+        act(task, reviewer, "APPROVE")   # completes (only stage), task no longer pending
+        self._auth("rev@t.edu")
+        r = self.c.get(f"/api/v1/sar/sars/{sar.pk}/")
+        self.assertEqual(r.status_code, 200)   # still readable after acting
+
+    def test_pen_picture_requires_pending_task(self):
+        owner = _user("a@t.edu")
+        emp = _employee(owner, "T-A", self.dept, self.fac)
+        sar = SAR.objects.create(
+            cycle=self.cycle, employee=emp, status=SARStatus.DRAFT)
+        self._auth("a@t.edu")
+        r = self.c.post(f"/api/v1/sar/sars/{sar.pk}/pen_picture",
+                        {"stage_key": "G1", "marks": 4}, format="json")
+        self.assertEqual(r.status_code, 403)  # owner can't write own G marks
+
+    def test_list_has_no_breakdown_nplus1(self):
+        u = _user("a@t.edu")
+        emp = _employee(u, "T-A", self.dept, self.fac)
+        SAR.objects.create(cycle=self.cycle, employee=emp)
+        self._auth("a@t.edu")
+        r = self.c.get("/api/v1/sar/sars/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(r.data["results"][0]["breakdown"])

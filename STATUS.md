@@ -89,7 +89,7 @@ Faculty (own SAR/scores/ORIC counts) · HoD (dept desk) · Dean (faculty scope) 
 - ORIC per-register CSV export
 
 ### Testing
-- **32 tests, all passing**: 9 engine fixtures + 8 workflow-flow + 5 SAR-API + 8 people-security + 4 claim-flow (run: `manage.py test apps`)
+- **38 tests, all passing**: 9 engine fixtures + 11 workflow-flow (incl. parallel stages, delegation, escalation, deadlines) + 8 SAR-API (scoping, gates, acted-access, N+1) + 8 people-security + 5 claim-flow (run: `manage.py test apps`)
 
 ---
 
@@ -109,6 +109,16 @@ Faculty (own SAR/scores/ORIC counts) · HoD (dept desk) · Dean (faculty scope) 
 | `save_verified` used claimed grand total | per-parameter verified + capped section sum |
 | `weasyprint` missing from requirements | added (Docker builds would have broken) |
 | OT P/claim unbounded | cooldown + lockout + throttles |
+| CSRF — cookie JWT accepted on writes | cookie = read-only fallback; writes need Bearer header |
+| Blank master CNIC → claimable by anyone | reject; same message as no-match (no oracle) |
+| REJECT/disqualify without reason | comment now mandatory; writes `disqualified` + reason |
+| Authorities lost SAR access after acting | queryset includes SARs with tasks I acted on |
+| SAR list N+1 (breakdown per row) | breakdown computed on detail only |
+| Claim email/username collision → 500 | friendly 409 before create |
+| Pen picture writeable by anyone with view access | pending-desk-holder only + stage→G key gate |
+| `is_parallel` stages ignored | all-assignee tasks; advance waits for last actor; RETURN/REJECT cancels siblings |
+| Evidence-required params unchecked at submit | submit blocked until required links attached |
+| Unordered pagination (3 viewsets) | explicit `order_by` |
 
 ---
 

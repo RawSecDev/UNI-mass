@@ -146,3 +146,30 @@ class FlowTest(TestCase):
         inst = start_workflow(sar, self.faculty)
         with self.assertRaises(ValueError):
             act(inst.tasks.get(), self.hod, "EXPLODE")
+
+    def test_reject_requires_reason(self):
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        task = inst.tasks.get()
+        task.stage.allowed_actions = ["VERIFY", "REJECT"]
+        task.stage.save(update_fields=["allowed_actions"])
+        with self.assertRaises(ValueError):
+            act(task, self.hod, "REJECT")  # no comment
+
+    def test_parallel_stage_waits_for_all_assignees(self):
+        # second holder of the same post kind in this dept
+        other = User.objects.create_user("h2", "h2@t.edu", "x12345678")
+        post = Post.objects.create(title="Chair2", kind=PostKind.HOD, org_unit=self.dept)
+        AuthorityAssignment.objects.create(user=other, post=post, start_date=date(2020, 1, 1))
+        stage = WorkflowStage.objects.get(definition=self.wf, key="hod_review")
+        stage.is_parallel = True
+        stage.save(update_fields=["is_parallel"])
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        tasks = list(inst.tasks.order_by("created_at"))
+        self.assertEqual(len(tasks), 2)
+        act(tasks[0], self.hod, "VERIFY")
+        inst.refresh_from_db()
+        self.assertEqual(inst.tasks.filter(status=TaskStatus.PENDING).count(), 1)
+        act(inst.tasks.get(status=TaskStatus.PENDING), other, "VERIFY")
+        self.assertEqual(inst.tasks.count(), 3)  # next stage opened after all acted

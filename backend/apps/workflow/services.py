@@ -38,26 +38,34 @@ def pick_definition(employee, doc_type="SAR"):
     return WorkflowDefinition.objects.filter(doc_type=doc_type, is_active=True).first()
 
 
-def resolve_assignee(stage, instance):
+def resolve_assignees(stage, instance):
+    """All resolvable assignees for a stage (parallel stages get them all)."""
     employee = instance.subject.employee if hasattr(instance.subject, "employee") else instance.subject
     if stage.assignee_strategy == "FIXED_USER":
-        return stage.fixed_user
+        return [stage.fixed_user] if stage.fixed_user else []
     if stage.assignee_strategy == "ROLE":
-        ur = User.objects.filter(roles__role=stage.role).first()
-        return ur
+        qs = User.objects.filter(roles__role=stage.role).distinct()
+        return list(qs) if stage.is_parallel else list(qs[:1])
     if stage.assignee_strategy == "AUTHORITY_OF_ORG":
-        a = AuthorityAssignment.objects.filter(
+        holders = AuthorityAssignment.objects.filter(
             post__kind=stage.post_kind, post__org_unit=employee.org_unit,
             end_date__isnull=True,
-        ).select_related("user").first()
-        return a.user if a else None
+        ).select_related("user")
+        users = [a.user for a in holders]
+        return users if stage.is_parallel else users[:1]
     if stage.assignee_strategy == "AUTHORITY_OF_FACULTY":
-        a = AuthorityAssignment.objects.filter(
+        holders = AuthorityAssignment.objects.filter(
             post__kind=stage.post_kind, post__org_unit__faculty=employee.faculty,
             end_date__isnull=True,
-        ).select_related("user").first()
-        return a.user if a else None
-    return None
+        ).select_related("user")
+        users = [a.user for a in holders]
+        return users if stage.is_parallel else users[:1]
+    return []
+
+
+def resolve_assignee(stage, instance):
+    users = resolve_assignees(stage, instance)
+    return users[0] if users else None
 
 
 def _active_delegation(user):
@@ -121,28 +129,35 @@ def _subject_owner(instance):
 
 
 def _open_task(instance, stage):
+    """Open the stage's task(s). Parallel stages open one per assignee —
+    the stage completes only when every pending task has been acted on."""
     due = None
     if stage.sla_days:
         due = timezone.now().date() + timezone.timedelta(days=stage.sla_days)
-    assignee = resolve_assignee(stage, instance)
-    on_behalf = None
-    deleg = _active_delegation(assignee)
-    if deleg:
-        assignee, on_behalf = deleg.to_user, deleg.from_user
-    task = WorkflowTask.objects.create(
-        instance=instance, stage=stage,
-        assignee=assignee, on_behalf_of=on_behalf, due_at=due,
-    )
+    assignees = resolve_assignees(stage, instance) if stage.is_parallel else [resolve_assignee(stage, instance)]
+    if not assignees:
+        assignees = [None]
+    tasks = []
+    for user in assignees:
+        assignee, on_behalf = user, None
+        deleg = _active_delegation(user)
+        if deleg:
+            assignee, on_behalf = deleg.to_user, deleg.from_user
+        tasks.append(WorkflowTask.objects.create(
+            instance=instance, stage=stage,
+            assignee=assignee, on_behalf_of=on_behalf, due_at=due,
+        ))
     _sync_subject_status(instance, stage)
-    if task.assignee:
-        from apps.notifications.services import notify
-        notify(
-            task.assignee, "TASK_OPENED",
-            f"{instance.definition.doc_type} — {stage.label}",
-            f"{instance.subject} is on your desk.",
-            link=_subject_link(instance),
-        )
-    return task
+    from apps.notifications.services import notify
+    for task in tasks:
+        if task.assignee:
+            notify(
+                task.assignee, "TASK_OPENED",
+                f"{instance.definition.doc_type} — {stage.label}",
+                f"{instance.subject} is on your desk.",
+                link=_subject_link(instance),
+            )
+    return tasks[0]
 
 
 def act(task, actor, action, comment="", payload=None, ip=None):
@@ -156,8 +171,8 @@ def act(task, actor, action, comment="", payload=None, ip=None):
             raise ValueError(f"Deadline passed for {task.stage.label} ({dl.due_date}).")
     if action not in task.stage.allowed_actions:
         raise ValueError(f"{action} not allowed at stage {task.stage.key}.")
-    if action == StageAction.RETURN and not comment:
-        raise ValueError("Return requires a reason.")
+    if action in (StageAction.RETURN, StageAction.REJECT) and not comment:
+        raise ValueError(f"{action.lower()} requires a reason.")
 
     stamp = hashlib.sha256(
         f"{task.pk}|{actor.pk}|{action}|{timezone.now().isoformat()}".encode()
@@ -184,6 +199,16 @@ def act(task, actor, action, comment="", payload=None, ip=None):
                "on_behalf_of": str(task.on_behalf_of) if task.on_behalf_of else None},
         ip=ip)
 
+    # parallel stage: pending siblings gate the advance; a return/reject
+    # cancels them outright
+    if stage.is_parallel:
+        siblings = instance.tasks.filter(
+            stage=stage, status=TaskStatus.PENDING).exclude(pk=task.pk)
+        if action in (StageAction.RETURN, StageAction.REJECT):
+            siblings.update(status=TaskStatus.CANCELLED)
+        elif siblings.exists():
+            return instance  # others must still act — stage stays open
+
     if action == StageAction.RETURN:
         prev = (
             instance.tasks.filter(stage__order__lt=stage.order)
@@ -202,6 +227,11 @@ def act(task, actor, action, comment="", payload=None, ip=None):
         instance.status = InstanceStatus.REJECTED
         instance.save(update_fields=["status"])
         _sync_subject_status(instance, terminal="DISQUALIFIED")
+        subject = instance.subject
+        if subject is not None and hasattr(subject, "disqualified"):
+            subject.disqualified = True
+            subject.disqualification_reason = comment
+            subject.save(update_fields=["disqualified", "disqualification_reason"])
         if owner:
             notify(owner, "REJECTED", f"{instance.definition.doc_type} rejected",
                    comment, link=_subject_link(instance))
