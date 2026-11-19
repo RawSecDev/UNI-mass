@@ -123,6 +123,12 @@ def _open_task(instance, stage):
 def act(task, actor, action, comment="", payload=None, ip=None):
     if task.status != TaskStatus.PENDING:
         raise ValueError("Task already acted on.")
+    # cycle deadline gate (SAR subjects only)
+    sar = instance_subject = task.instance.subject
+    if task.instance.definition.doc_type == "SAR" and sar is not None:
+        dl = sar.cycle.deadlines.filter(stage_key=task.stage.key).first()
+        if dl and timezone.now().date() > dl.due_date and not dl.allow_late:
+            raise ValueError(f"Deadline passed for {task.stage.label} ({dl.due_date}).")
     if action not in task.stage.allowed_actions:
         raise ValueError(f"{action} not allowed at stage {task.stage.key}.")
     if action == StageAction.RETURN and not comment:

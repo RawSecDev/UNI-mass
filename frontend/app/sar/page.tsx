@@ -170,6 +170,28 @@ function SARPage() {
     } catch (e: any) { alert(e.message); }
   }
 
+  async function requestReopen() {
+    const reason = prompt("Reason for reopening this SAR:");
+    if (!reason) return;
+    try {
+      const r = await api<any>(`/v1/sar/sars/${sar.id}/request_reopen`, {
+        method: "POST", body: JSON.stringify({ reason }),
+      });
+      setMsg(r.detail);
+    } catch (e: any) { setMsg(e.message); }
+  }
+
+  async function fileGrievance() {
+    const complaint = prompt("Describe your grievance:");
+    if (!complaint) return;
+    try {
+      const r = await api<any>(`/v1/sar/sars/${sar.id}/grieve`, {
+        method: "POST", body: JSON.stringify({ complaint }),
+      });
+      setMsg(r.detail);
+    } catch (e: any) { setMsg(e.message); }
+  }
+
   const pscore = (k: string) => breakdown?.params?.[k];
   const secScore = (k: string) => breakdown?.sections?.[k];
 
@@ -359,6 +381,12 @@ function SARPage() {
             <a className="uaf-button uaf-button-secondary" href={`/api/v1/sar/sars/${sar.id}/dossier`}>
               ⤓ Dossier PDF
             </a>
+          )}
+          {sar && !reviewer && ["LOCKED", "RETURNED", "DISQUALIFIED"].includes(sar.status) && (
+            <>
+              <button className="uaf-button uaf-button-secondary" onClick={requestReopen}>Request reopen</button>
+              <button className="uaf-button uaf-button-secondary" onClick={fileGrievance}>File grievance</button>
+            </>
           )}
           {reviewer && (
             <>
