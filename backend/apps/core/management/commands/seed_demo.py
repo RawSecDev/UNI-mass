@@ -198,7 +198,28 @@ class Command(BaseCommand):
                     employee=emp, organization="Demo University",
                     post=emp.get_designation_display(),
                     from_date=emp.date_of_joining or date(2015, 1, 1))
+            if not emp.designation_history.exists():
+                from apps.people.models import DesignationHistory
+                # staggered start dates so TTS year-1/2/3+ rules all get exercised
+                DesignationHistory.objects.create(
+                    employee=emp, designation=emp.designation,
+                    appointment_type=emp.appointment_type,
+                    from_date=date(2026 - i, 7, 1))
         self._seed_track()
+        self._seed_office_map()
+
+    def _seed_office_map(self):
+        """Register → verifying office routing table (config, not code)."""
+        from apps.oric.models import (
+            Award, ConsultancyAgreement, IndustryLinkage, InventionDisclosure,
+            OutreachActivity, Patent, Project, Publication, ResearchGrant,
+            Startup, Supervision, Technology, VerificationOfficeMap,
+        )
+        for model in (Publication, ResearchGrant, Project, Patent, Startup,
+                      Award, Supervision, OutreachActivity, ConsultancyAgreement,
+                      Technology, IndustryLinkage, InventionDisclosure):
+            VerificationOfficeMap.objects.get_or_create(
+                category=model._meta.model_name, defaults={"office": "ORIC"})
 
     def _seed_track(self):
         """Legacy 5-year performance rows so SAR pages show the trend."""

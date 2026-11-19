@@ -54,7 +54,8 @@ class SARViewSet(viewsets.ModelViewSet):
         if not allowed:
             return response.Response({"detail": "Authority only."}, status=403)
         qs = SAR.objects.select_related(
-            "employee", "employee__org_unit", "cycle")
+            "employee", "employee__org_unit", "cycle").annotate(
+            pen_total=models.Sum("pen_pictures__marks"))
         if cycle := request.query_params.get("cycle"):
             qs = qs.filter(cycle_id=cycle)
         if s := request.query_params.get("status"):
@@ -67,7 +68,7 @@ class SARViewSet(viewsets.ModelViewSet):
                     "grade", "increment", "appreciation", "extra_increment",
                     "submitted_at", "locked_at"])
         for s_obj in qs:
-            pen = s_obj.pen_pictures.aggregate(t=models.Sum("marks"))["t"]
+            pen = s_obj.pen_total
             outcome = resolve_outcome(
                 s_obj,
                 s_obj.total_verified if s_obj.total_verified is not None

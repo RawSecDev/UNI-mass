@@ -23,7 +23,9 @@ export default function Login() {
     });
     setBusy(false);
     if (!res.ok) {
-      setError("Invalid credentials.");
+      setError(res.status === 429
+        ? "Too many sign-in attempts — please wait a minute and try again."
+        : "Invalid credentials.");
       return;
     }
     const data = await res.json();
