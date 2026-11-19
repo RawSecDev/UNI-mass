@@ -3,40 +3,81 @@
 const TOKEN_KEY = "unimass_access";
 const REFRESH_KEY = "unimass_refresh";
 
+function setCookie(name: string, value: string, days = 7) {
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax; max-age=${days * 86400}`;
+}
+
+function delCookie(name: string) {
+  document.cookie = `${name}=; path=/; max-age=0`;
+}
+
 export function saveTokens(access: string, refresh: string) {
-  localStorage.setItem(TOKEN_KEY, access);
-  localStorage.setItem(REFRESH_KEY, refresh);
+  try {
+    localStorage.setItem(TOKEN_KEY, access);
+    localStorage.setItem(REFRESH_KEY, refresh);
+  } catch {}
+  setCookie(TOKEN_KEY, access);
+  setCookie(REFRESH_KEY, refresh);
 }
 
 export function clearTokens() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_KEY);
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+  } catch {}
+  delCookie(TOKEN_KEY);
+  delCookie(REFRESH_KEY);
 }
 
 export function getToken() {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    return (
+      localStorage.getItem(TOKEN_KEY) ||
+      document.cookie
+        .split("; ")
+        .find((c) => c.startsWith(TOKEN_KEY + "="))
+        ?.split("=")[1] ||
+      null
+    );
+  } catch {
+    return null;
+  }
 }
 
 async function refresh(): Promise<string | null> {
-  const r = localStorage.getItem(REFRESH_KEY);
+  let r: string | null = null;
+  try {
+    r =
+      localStorage.getItem(REFRESH_KEY) ||
+      document.cookie
+        .split("; ")
+        .find((c) => c.startsWith(REFRESH_KEY + "="))
+        ?.split("=")[1] ||
+      null;
+  } catch {}
   if (!r) return null;
-  const res = await fetch("/api/v1/auth/token/refresh/", {
+  const res = await fetch("/api/v1/auth/token/refresh", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh: r }),
+    body: JSON.stringify({ refresh: decodeURIComponent(r) }),
   });
   if (!res.ok) return null;
   const data = await res.json();
-  localStorage.setItem(TOKEN_KEY, data.access);
+  try {
+    localStorage.setItem(TOKEN_KEY, data.access);
+  } catch {}
+  setCookie(TOKEN_KEY, data.access);
   return data.access;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let token = getToken();
+  const url = `/api${path.replace(/\/+$/, "")}`; // canonical = slashless; Django middleware restores it
   const doFetch = (t: string | null) =>
-    fetch(`/api${path}`, {
+    fetch(url, {
       ...init,
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
         ...(t ? { Authorization: `Bearer ${t}` } : {}),

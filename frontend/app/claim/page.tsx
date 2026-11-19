@@ -15,7 +15,7 @@ export default function Claim() {
   async function start(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const res = await fetch("/api/v1/accounts/claim/start/", {
+    const res = await fetch("/api/v1/accounts/claim/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ p_no: form.p_no, cnic: form.cnic, email: form.email }),
@@ -33,7 +33,7 @@ export default function Claim() {
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const res = await fetch("/api/v1/accounts/claim/verify/", {
+    const res = await fetch("/api/v1/accounts/claim/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ claim_id: claimId, code: form.code, password: form.password }),

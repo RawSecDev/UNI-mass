@@ -16,7 +16,7 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/v1/auth/token/", {
+    const res = await fetch("/api/v1/auth/token", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
@@ -28,6 +28,15 @@ export default function Login() {
     }
     const data = await res.json();
     saveTokens(data.access, data.refresh);
+    const me = await fetch("/api/v1/accounts/me", {
+      headers: { Authorization: `Bearer ${data.access}` },
+      credentials: "same-origin",
+    });
+    if (!me.ok) {
+      setBusy(false);
+      setError(`Signed in but session check failed (${me.status}). Try again.`);
+      return;
+    }
     location.href = "/";
   }
 
