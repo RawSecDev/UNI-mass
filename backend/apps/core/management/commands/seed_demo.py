@@ -155,6 +155,21 @@ class Command(BaseCommand):
             if sar and hint and sar.status != hint:
                 sar.status = hint
                 sar.save(update_fields=["status"])
+        # cycle deadlines (relative to today so the demo never expires)
+        from apps.sar.models import CycleDeadline, EvaluationCycle
+        cyc = EvaluationCycle.objects.filter(name="SAR 2026").first()
+        if cyc and not cyc.deadlines.exists():
+            today = timezone.now().date()
+            for key, label, days in [
+                ("faculty", "Faculty submission", 20),
+                ("hod_review", "HoD verification", 30),
+                ("dean_review", "Dean verification", 40),
+                ("vc_review", "VC approval & lock", 50),
+            ]:
+                CycleDeadline.objects.create(
+                    cycle=cyc, stage_key=key, label=label,
+                    due_date=today + timedelta(days=days),
+                )
 
     def _seed_extra(self):
         """More faculty + ORIC records in every status — additive, idempotent."""

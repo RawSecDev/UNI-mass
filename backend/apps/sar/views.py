@@ -78,6 +78,11 @@ class SARViewSet(viewsets.ModelViewSet):
         sar = self.get_object()
         if sar.status != SARStatus.DRAFT:
             return response.Response({"detail": "SAR already submitted."}, status=400)
+        dl = sar.cycle.deadlines.filter(stage_key="faculty").first()
+        if dl and timezone.now().date() > dl.due_date and not dl.allow_late:
+            return response.Response(
+                {"detail": f"Faculty submission closed on {dl.due_date}."}, status=400
+            )
         # score + persist claimed totals before routing
         breakdown = score_sar(sar)
         sar.total_claimed = breakdown["grand"]
@@ -189,6 +194,86 @@ class SARViewSet(viewsets.ModelViewSet):
             after={"stage_key": stage_key, "marks": marks},
             ip=request.META.get("REMOTE_ADDR"))
         return response.Response({"detail": "Saved."})
+
+
+    @decorators.action(detail=True, methods=["post"])
+    def request_reopen(self, request, pk=None):
+        """Faculty asks to reopen their locked/returned SAR — reason mandatory."""
+        sar = self.get_object()
+        if sar.employee.user_id != request.user.id:
+            return response.Response({"detail": "Only the subject can request reopen."}, status=403)
+        if sar.status not in (SARStatus.LOCKED, SARStatus.RETURNED, SARStatus.DISQUALIFIED):
+            return response.Response({"detail": "Only a finalized SAR can be reopened."}, status=400)
+        reason = request.data.get("reason", "").strip()
+        if not reason:
+            return response.Response({"detail": "Reason required."}, status=400)
+        if sar.reopen_requests.filter(approved__isnull=True).exists():
+            return response.Response({"detail": "A reopen request is already pending."}, status=400)
+        from .models import ReopenRequest
+        ReopenRequest.objects.create(sar=sar, requested_by=request.user, reason=reason)
+        return response.Response({"detail": "Reopen requested."})
+
+    @decorators.action(detail=True, methods=["post"])
+    def decide_reopen(self, request, pk=None):
+        """Authority (Dean/VC/staff/grievance role) approves or rejects a reopen request."""
+        sar = SAR.objects.filter(pk=pk).first()  # bypass scoped qs — role authorizes
+        if not sar:
+            return response.Response({"detail": "Not found."}, status=404)
+        allowed = request.user.is_staff or request.user.roles.filter(
+            role__in=["DEAN", "VC", "REGISTRAR", "GRIEVANCE"]
+        ).exists()
+        if not allowed:
+            return response.Response({"detail": "Not authorized."}, status=403)
+        req = sar.reopen_requests.filter(approved__isnull=True).order_by("-created_at").first()
+        if not req:
+            return response.Response({"detail": "No pending reopen request."}, status=400)
+        approve = bool(request.data.get("approve"))
+        req.approved = approve
+        req.decided_by = request.user
+        req.save(update_fields=["approved", "decided_by"])
+        if approve:
+            sar.status = SARStatus.REOPENED
+            sar.save(update_fields=["status"])
+        from apps.notifications.services import notify
+        owner = sar.employee.user
+        if owner:
+            notify(owner, "REOPEN", f"SAR reopen {'approved' if approve else 'rejected'}",
+                   request.data.get("comment", req.reason), link="/sar")
+        return response.Response({"detail": "Decided.", "approved": approve})
+
+    @decorators.action(detail=True, methods=["post"])
+    def grieve(self, request, pk=None):
+        """Faculty files a grievance against their finalized SAR."""
+        sar = self.get_object()
+        if sar.employee.user_id != request.user.id:
+            return response.Response({"detail": "Only the subject can grieve."}, status=403)
+        complaint = request.data.get("complaint", "").strip()
+        if not complaint:
+            return response.Response({"detail": "Complaint text required."}, status=400)
+        from .models import SARGrievance
+        SARGrievance.objects.create(sar=sar, filed_by=request.user, complaint=complaint)
+        return response.Response({"detail": "Grievance filed."})
+
+    @decorators.action(detail=True, methods=["post"])
+    def decide_grievance(self, request, pk=None):
+        sar = SAR.objects.filter(pk=pk).first()  # bypass scoped qs — role authorizes
+        if not sar:
+            return response.Response({"detail": "Not found."}, status=404)
+        allowed = request.user.is_staff or request.user.roles.filter(
+            role__in=["GRIEVANCE", "VC", "REGISTRAR"]
+        ).exists()
+        if not allowed:
+            return response.Response({"detail": "Not authorized."}, status=403)
+        g = sar.grievances.filter(decided_at__isnull=True).order_by("-created_at").first()
+        if not g:
+            return response.Response({"detail": "No open grievance."}, status=400)
+        g.outcome = request.data.get("outcome", "")
+        g.decided_at = timezone.now()
+        g.save(update_fields=["outcome", "decided_at"])
+        from apps.notifications.services import notify
+        if g.filed_by:
+            notify(g.filed_by, "GRIEVANCE", "Grievance decided", g.outcome, link="/sar")
+        return response.Response({"detail": "Decided."})
 
 
 class TemplateViewSet(viewsets.ReadOnlyModelViewSet):
