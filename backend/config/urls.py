@@ -22,5 +22,7 @@ urlpatterns = [
     path("api/v1/workflow/", include("apps.workflow.urls")),
     path("api/v1/sar/", include("apps.sar.urls")),
     path("api/v1/oric/", include("apps.oric.urls")),
+    path("api/v1/evidence/", include("apps.evidence.urls")),
+    path("api/v1/notifications/", include("apps.notifications.urls")),
     path("api/v1/", include("apps.core.urls")),
 ]

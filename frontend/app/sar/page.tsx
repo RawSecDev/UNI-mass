@@ -32,6 +32,7 @@ type Section = {
 type Value = {
   parameter: string; number?: string | null; amount_million?: string | null;
   rows?: any[]; verified_score?: string | null; verifier_comment?: string;
+  evidence?: { file_id: string; name: string; sha256?: string }[];
 };
 
 const PEN_STAGE: Record<string, string> = {
@@ -74,6 +75,7 @@ function SARPage() {
       map[v.parameter] = {
         parameter: v.parameter, number: v.number, amount_million: v.amount_million,
         rows: v.rows, verified_score: v.verified_score, verifier_comment: v.verifier_comment,
+        evidence: v.evidence ?? [],
       };
     });
     setDraft(map);
@@ -171,6 +173,26 @@ function SARPage() {
   const pscore = (k: string) => breakdown?.params?.[k];
   const secScore = (k: string) => breakdown?.sections?.[k];
 
+  async function uploadEvidence(paramId: string, file: File) {
+    if (!sar || !file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("parameter", paramId);
+    try {
+      const res = await fetch(`/api/v1/sar/sars/${sar.id}/evidence`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${(await import("@/lib/api")).getToken() ?? ""}` },
+        credentials: "same-origin",
+        body: fd,
+      });
+      if (!res.ok) throw new Error(await res.text());
+      setMsg(`Evidence uploaded: ${file.name}`);
+      await loadSar(sar.id);
+    } catch (e: any) {
+      setMsg(`Upload failed: ${e.message}`);
+    }
+  }
+
   return (
     <>
       <Topbar />
@@ -216,7 +238,7 @@ function SARPage() {
                   <tr>
                     <th>Parameter</th><th>Wt.</th>
                     <th>{active.parameters.some((p) => p.field_type === "MONEY_MILLION") ? "Count / M Rs" : "Count"}</th>
-                    <th>Score</th><th>Verified</th><th>Source</th>
+                    <th>Score</th><th>Verified</th><th>Source</th><th>Evidence</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -273,6 +295,23 @@ function SARPage() {
                           )}
                           {p.data_source === "MANUAL" && <span className="uaf-muted">manual</span>}
                           {p.data_source === "AUTHORITY" && <span className="uaf-muted">{p.verifier_role}</span>}
+                        </td>
+                        <td style={{ minWidth: 140 }}>
+                          {(v.evidence ?? []).map((ev) => (
+                            <a key={ev.file_id} className="uaf-status uaf-status-verified"
+                              style={{ display: "block", marginBottom: 4, textDecoration: "none" }}
+                              href={`/api/v1/evidence/files/${ev.file_id}/download`}
+                              title={`sha256 ${ev.sha256 ?? ""}`}>
+                              ⤓ {ev.name.length > 22 ? ev.name.slice(0, 20) + "…" : ev.name}
+                            </a>
+                          ))}
+                          {(editable || reviewer) && p.requires_evidence !== false && (
+                            <label className="uaf-button uaf-button-secondary uaf-btn--compact" style={{ cursor: "pointer" }}>
+                              attach
+                              <input type="file" hidden
+                                onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
+                            </label>
+                          )}
                         </td>
                       </tr>
                     );

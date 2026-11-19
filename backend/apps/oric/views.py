@@ -8,6 +8,19 @@ def _is_oric(user):
     return user.is_staff or user.roles.filter(role="ORIC").exists()
 
 
+def _audit(request, action, obj, after):
+    from apps.audit.services import log
+    log(request.user, action, obj._meta.label, obj.pk, after=after,
+        ip=request.META.get("REMOTE_ADDR"))
+
+
+def _notify(obj, kind, title, body):
+    from apps.notifications.services import notify
+    user = getattr(getattr(obj, "employee", None), "user", None)
+    if user:
+        notify(user, kind, title, body, link="/oric")
+
+
 class ActivityViewSet(viewsets.ModelViewSet):
     """
     One viewset shape for all ORIC registers:
@@ -42,6 +55,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         obj.status = VerificationStatus.CLAIMED
         obj.rejection_reason = ""
         obj.save(update_fields=["status", "rejection_reason"])
+        _audit(request, "ORIC_SUBMIT", obj, {"status": "CLAIMED"})
         return response.Response({"detail": "Submitted for verification.", "status": obj.status})
 
     @decorators.action(detail=True, methods=["post"])
@@ -54,6 +68,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
         obj.status = VerificationStatus.VERIFIED
         obj.rejection_reason = ""
         obj.save(update_fields=["status", "rejection_reason"])
+        _audit(request, "ORIC_VERIFY", obj, {"status": "VERIFIED"})
+        _notify(obj, "ORIC_VERIFIED", "Record verified", f"'{obj}' is verified and now feeds your SAR.")
         return response.Response({"detail": "Verified.", "status": obj.status})
 
     @decorators.action(detail=True, methods=["post"])
@@ -67,4 +83,6 @@ class ActivityViewSet(viewsets.ModelViewSet):
         obj.status = VerificationStatus.REJECTED
         obj.rejection_reason = reason
         obj.save(update_fields=["status", "rejection_reason"])
+        _audit(request, "ORIC_REJECT", obj, {"status": "REJECTED", "reason": reason[:200]})
+        _notify(obj, "ORIC_REJECTED", "Record rejected", f"'{obj}': {reason}")
         return response.Response({"detail": "Rejected.", "status": obj.status})

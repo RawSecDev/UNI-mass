@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
 
 from apps.core.models import TimeStampedModel
@@ -103,6 +104,7 @@ class SARValue(TimeStampedModel):
     claimed_score = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     verified_score = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     verifier_comment = models.CharField(max_length=300, blank=True)
+    links = GenericRelation("evidence.EvidenceLink")
 
 
 class PenPicture(TimeStampedModel):
