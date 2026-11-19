@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 18mm 14mm; @bottom-center { content: "SAR {{ cycle.name }} · {{ emp.p_no }} — page " counter(page) " of " counter(pages); font-size: 8pt; color: #666; } }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; color: #111; }
+  h1 { font-size: 15pt; margin: 0; } h2 { font-size: 11pt; margin: 14px 0 6px; border-bottom: 1.5px solid #1a4d2e; padding-bottom: 3px; color: #1a4d2e; }
+  .brand { text-align: center; border-bottom: 2.5px solid #1a4d2e; padding-bottom: 10px; margin-bottom: 12px; }
+  .brand .uni { font-size: 11pt; letter-spacing: 2px; color: #555; }
+  .brand .doc { font-size: 15pt; font-weight: 700; margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  th, td { border: 0.6pt solid #999; padding: 3.5pt 5pt; vertical-align: top; text-align: left; }
+  th { background: #eef3ef; font-size: 8.5pt; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .head-grid td { border: none; padding: 2pt 6pt; }
+  .head-grid td.k { color: #555; width: 140px; }
+  .sec-head td { background: #dfe9e2; font-weight: 700; }
+  .sub { background: #f4f6f4; font-weight: 700; }
+  .muted { color: #666; font-size: 8pt; }
+  .pill { border: 0.8pt solid #1a4d2e; border-radius: 8px; padding: 1px 7px; font-size: 8pt; color: #1a4d2e; }
+  .sig { width: 24%; height: 60px; text-align: center; vertical-align: bottom; font-size: 8pt; color: #555; }
+  .sig .line { border-top: 0.8pt solid #333; padding-top: 3px; margin: 0 8px; }
+  .page-break { page-break-before: always; }
+  .confidential { color: #8a1f1f; font-weight: 700; font-size: 8pt; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+
+<div class="brand">
+  <div class="uni">UNI-MASS — UNIVERSITY MANAGEMENT &amp; APPRAISAL SUITE</div>
+  <div class="doc">SELF-ASSESSMENT REPORT (SAR)</div>
+  <div>Evaluation Cycle: <strong>{{ cycle.name }}</strong> · {{ cycle.period_from|date:"Y" }}–{{ cycle.period_to|date:"Y" }} · Status: <span class="pill">{{ sar.get_status_display }}</span></div>
+</div>
+
+<h2>Faculty Particulars</h2>
+<table class="head-grid">
+  <tr>
+    <td class="k">P. No.</td><td><strong>{{ emp.p_no }}</strong></td>
+    <td class="k">Name</td><td><strong>{{ emp.full_name }}</strong></td>
+  </tr>
+  <tr>
+    <td class="k">Designation</td><td>{{ emp.get_designation_display }}</td>
+    <td class="k">Appointment type</td><td>{{ emp.get_appointment_type_display }} · BPS-{{ emp.bps_grade|default:"—" }}</td>
+  </tr>
+  <tr>
+    <td class="k">Department</td><td>{{ emp.org_unit.name|default:"—" }}</td>
+    <td class="k">Faculty</td><td>{{ emp.faculty.name|default:"—" }}</td>
+  </tr>
+  <tr>
+    <td class="k">Joining service</td><td>{{ emp.date_of_joining|date:"d M Y"|default:"—" }}</td>
+    <td class="k">Length of service</td><td>{{ emp.length_of_service|default:"—" }}</td>
+  </tr>
+  <tr>
+    <td class="k">Retirement / contract</td><td>{{ emp.retirement_or_contract_expiry|date:"d M Y"|default:"—" }}</td>
+    <td class="k">NTN / CNIC</td><td>{{ emp.ntn|default:"—" }} / {{ emp.cnic|default:"—" }}</td>
+  </tr>
+</table>
+
+<h2>Score Summary</h2>
+<table>
+  <thead><tr><th>Category</th><th>Weight</th><th class="num">Max</th><th class="num">Claimed</th><th class="num">Verified</th></tr></thead>
+  <tbody>
+    {% for s in sections %}
+    <tr>
+      <td><strong>{{ s.key }}</strong> — {{ s.title }}</td>
+      <td></td>
+      <td class="num">{{ s.max|floatformat:1 }}</td>
+      <td class="num">{{ s.claimed|floatformat:1 }}</td>
+      <td class="num">
+        {% with vs=0 %}{% for r in s.rows %}{% if r.verified is not None %}{% endif %}{% endfor %}{% endwith %}
+        —
+      </td>
+    </tr>
+    {% endfor %}
+    <tr class="sub">
+      <td colspan="2">GRAND TOTAL</td>
+      <td class="num">100.0</td>
+      <td class="num">{{ grand|floatformat:1 }}</td>
+      <td class="num">{{ sar.total_verified|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td colspan="2">Pen picture total (G)</td>
+      <td class="num">10.0</td>
+      <td class="num" colspan="2">{{ pen_total|default:"—" }}</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Outcome</h2>
+<table>
+  <tr><th>Overall grade</th><td><strong>{{ outcome.grade_label|default:"—" }}</strong></td></tr>
+  <tr><th>Increment eligible</th><td>{{ outcome.increment_eligible|yesno:"YES,NO,—" }}</td></tr>
+  <tr><th>Appreciation letter</th><td>{{ outcome.appreciation_letter|yesno:"YES,—,—" }}</td></tr>
+  <tr><th>Additional increment</th><td>{{ outcome.extra_increment|yesno:"YES,—,—" }}</td></tr>
+</table>
+
+{% for s in sections %}
+<h2>Category {{ s.key }} — {{ s.title }} <span class="muted">(max {{ s.max|floatformat:0 }})</span></h2>
+<table>
+  <thead>
+    <tr><th style="width:8%">Ref</th><th>Parameter</th><th class="num" style="width:8%">Wt.</th>
+        <th class="num" style="width:9%">Value</th><th class="num" style="width:9%">Claimed</th>
+        <th class="num" style="width:9%">Verified</th><th style="width:14%">Verifier note</th></tr>
+  </thead>
+  <tbody>
+    {% for r in s.rows %}
+    <tr>
+      <td>{{ r.param.key }}</td>
+      <td>
+        {{ r.param.label }}
+        {% if r.evidence %}
+          <div class="muted">{% for e in r.evidence %}⎙ {{ e.name }} <span style="font-family:monospace">({{ e.sha256|truncatechars:10 }})</span>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+        {% endif %}
+      </td>
+      <td class="num">{{ r.param.weight|default:"—" }}</td>
+      <td class="num">
+        {% if r.value %}{{ r.value.amount_million|default:r.value.number|default:"—" }}{% else %}—{% endif %}
+      </td>
+      <td class="num">{{ r.claimed|floatformat:2|default:"—" }}</td>
+      <td class="num">{{ r.verified|floatformat:2|default:"—" }}</td>
+      <td class="muted">{% if r.value %}{{ r.value.verifier_comment }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+
+<div class="page-break"></div>
+<h2>Pen Pictures <span class="confidential">— CONFIDENTIAL</span></h2>
+<table>
+  <thead><tr><th style="width:12%">Stage</th><th>Written by</th><th class="num" style="width:10%">Marks</th><th>Comments</th></tr></thead>
+  <tbody>
+    {% for p in pens %}
+    <tr><td>{{ p.stage_key }}</td><td>{{ p.author.get_full_name|default:p.author }}</td>
+        <td class="num">{{ p.marks }}</td><td>{{ p.comments }}</td></tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No pen pictures recorded.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Approval Trail</h2>
+<table>
+  <thead><tr><th>Stage</th><th>Actor</th><th>Action</th><th>Comment</th><th>At</th><th>E-sign</th></tr></thead>
+  <tbody>
+    {% for a in actions %}
+    <tr><td>{{ a.stage }}</td><td>{{ a.actor }}</td><td><strong>{{ a.action }}</strong></td>
+        <td class="muted">{{ a.comment }}</td><td class="muted">{{ a.at|date:"d M Y H:i" }}</td>
+        <td class="muted" style="font-family:monospace">{{ a.hash }}</td></tr>
+    {% empty %}
+    <tr><td colspan="6" class="muted">No workflow actions recorded.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Signatures</h2>
+<table>
+  <tr>
+    <td class="sig"><div class="line">Faculty member</div></td>
+    <td class="sig"><div class="line">Chairman / HoD</div></td>
+    <td class="sig"><div class="line">Dean</div></td>
+    <td class="sig"><div class="line">Vice-Chancellor</div></td>
+  </tr>
+</table>
+<p class="muted">Generated {{ generated_at|date:"d M Y H:i" }} · UNI-MASS · snapshot hash on file</p>
+
+</body>
+</html>

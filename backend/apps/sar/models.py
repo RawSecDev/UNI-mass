@@ -91,6 +91,13 @@ class SAR(TimeStampedModel):
     def __str__(self):
         return f"SAR {self.cycle} · {self.employee}"
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # lock → freeze a tamper-evident snapshot (once)
+        if self.status == SARStatus.LOCKED and not self.snapshots.exists():
+            from .dossier import snapshot_sar
+            snapshot_sar(self)
+
 
 class SARValue(TimeStampedModel):
     """One claimed row: parameter → value/count + evidence links."""
