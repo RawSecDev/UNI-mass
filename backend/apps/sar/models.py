@@ -97,6 +97,13 @@ class SAR(TimeStampedModel):
         if self.status == SARStatus.LOCKED and not self.snapshots.exists():
             from .dossier import snapshot_sar
             snapshot_sar(self)
+        # lock → record the year in the 5-year performance track
+        if self.status == SARStatus.LOCKED:
+            total = self.total_verified if self.total_verified is not None else self.total_claimed
+            SARPerformanceYear.objects.update_or_create(
+                employee=self.employee, year=self.cycle.period_to.year,
+                defaults={"total_marks": total, "source": "SYSTEM"},
+            )
 
 
 class SARValue(TimeStampedModel):

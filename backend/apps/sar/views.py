@@ -1,5 +1,8 @@
+import csv
+
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import decorators, parsers, response, status, viewsets
 
@@ -37,6 +40,45 @@ class SARViewSet(viewsets.ModelViewSet):
         return qs.filter(
             models.Q(employee__user=self.request.user) | models.Q(pk__in=list(on_my_desk))
         ).distinct()
+
+    @decorators.action(detail=False, methods=["get"])
+    def export(self, request):
+        """CSV extract of SAR results — authorities only (Dean/VC/Registrar/ORIC/admin)."""
+        user = request.user
+        allowed = user.is_staff or user.roles.filter(
+            role__in=("DEAN", "VC", "REGISTRAR", "ORIC", "ADMIN", "AUDITOR")).exists()
+        if not allowed:
+            return response.Response({"detail": "Authority only."}, status=403)
+        qs = SAR.objects.select_related(
+            "employee", "employee__org_unit", "cycle")
+        if cycle := request.query_params.get("cycle"):
+            qs = qs.filter(cycle_id=cycle)
+        if s := request.query_params.get("status"):
+            qs = qs.filter(status=s)
+        resp = HttpResponse(content_type="text/csv")
+        resp["Content-Disposition"] = 'attachment; filename="sar-results.csv"'
+        w = csv.writer(resp)
+        w.writerow(["p_no", "name", "department", "cycle", "status",
+                    "claimed_total", "verified_total", "pen_total",
+                    "grade", "increment", "appreciation", "extra_increment",
+                    "submitted_at", "locked_at"])
+        for s_obj in qs:
+            pen = s_obj.pen_pictures.aggregate(t=models.Sum("marks"))["t"]
+            outcome = resolve_outcome(
+                s_obj,
+                s_obj.total_verified if s_obj.total_verified is not None
+                else (s_obj.total_claimed or 0), pen)
+            emp = s_obj.employee
+            w.writerow([
+                emp.p_no, emp.full_name,
+                getattr(emp.org_unit, "name", ""), str(s_obj.cycle),
+                s_obj.status, s_obj.total_claimed, s_obj.total_verified,
+                pen or 0, outcome.get("grade_label", ""),
+                outcome.get("increment_eligible"), outcome.get("appreciation_letter"),
+                outcome.get("extra_increment"),
+                s_obj.submitted_at, s_obj.locked_at,
+            ])
+        return resp
 
     @decorators.action(detail=True, methods=["post"])
     def save_values(self, request, pk=None):
@@ -76,8 +118,16 @@ class SARViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         sar = self.get_object()
-        if sar.status != SARStatus.DRAFT:
+        if sar.status not in (SARStatus.DRAFT, SARStatus.RETURNED, SARStatus.REOPENED):
             return response.Response({"detail": "SAR already submitted."}, status=400)
+        from apps.people.views import profile_completeness
+        pct, missing = profile_completeness(sar.employee)
+        if missing:
+            return response.Response(
+                {"detail": f"Profile incomplete ({pct}%). "
+                           f"Complete: {', '.join(missing)}",
+                 "completeness": {"percent": pct, "missing": missing}},
+                status=400)
         dl = sar.cycle.deadlines.filter(stage_key="faculty").first()
         if dl and timezone.now().date() > dl.due_date and not dl.allow_late:
             return response.Response(

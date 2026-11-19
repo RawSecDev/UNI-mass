@@ -1,22 +1,27 @@
+from django.db.models import Q
 from rest_framework import decorators, response, status, viewsets
 
 from .models import TaskStatus, WorkflowTask
 from .serializers import ActSerializer, TaskSerializer
-from .services import act
+from .services import act, delegating_to
 
 
 class InboxViewSet(viewsets.ReadOnlyModelViewSet):
-    """"My Pending" — per-authority queue."""
+    """"My Pending" — per-authority queue (incl. tasks delegated to me)."""
 
     serializer_class = TaskSerializer
 
     def get_queryset(self):
         qs = WorkflowTask.objects.select_related(
-            "stage", "instance__definition", "assignee"
+            "stage", "instance__definition", "assignee", "on_behalf_of"
         )
         if self.request.query_params.get("all") == "1" and self.request.user.is_staff:
             return qs
-        return qs.filter(assignee=self.request.user, status=TaskStatus.PENDING)
+        user = self.request.user
+        return qs.filter(
+            Q(assignee=user) | Q(assignee__in=delegating_to(user)),
+            status=TaskStatus.PENDING,
+        )
 
     @decorators.action(detail=True, methods=["post"])
     def act(self, request, pk=None):

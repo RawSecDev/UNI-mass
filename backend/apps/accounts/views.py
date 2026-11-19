@@ -1,15 +1,20 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from apps.audit.services import log
 from apps.people.models import Employee
 
 from .models import AccountClaimRequest, ClaimStatus, OTPChallenge
 from .serializers import ClaimStartSerializer, ClaimVerifySerializer, UserSerializer
 
 User = get_user_model()
+OTP_RESEND_COOLDOWN = 60  # seconds
 
 
 class MeView(APIView):
@@ -17,9 +22,18 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
 
+class ThrottledTokenObtainPairView(TokenObtainPairView):
+    throttle_scope = "auth"
+
+
+class ThrottledTokenRefreshView(TokenRefreshView):
+    throttle_scope = "auth"
+
+
 class ClaimStartView(APIView):
     """Step 1: match master employee record, send OTP."""
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "claim"
 
     def post(self, request):
         s = ClaimStartSerializer(data=request.data)
@@ -27,6 +41,18 @@ class ClaimStartView(APIView):
         d = s.validated_data
 
         employee = Employee.objects.filter(p_no=d["p_no"], is_active=True).first()
+
+        # resend cooldown — refuse OTP spam against the same record
+        recent = OTPChallenge.objects.filter(
+            claim__p_no=d["p_no"],
+            created_at__gte=timezone.now() - timezone.timedelta(seconds=OTP_RESEND_COOLDOWN),
+        ).exists()
+        if recent:
+            return Response(
+                {"detail": "A code was sent recently. Wait a minute before retrying."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         claim = AccountClaimRequest.objects.create(
             p_no=d["p_no"], cnic=d["cnic"], email=d["email"],
             ip_address=request.META.get("REMOTE_ADDR"),
@@ -36,6 +62,9 @@ class ClaimStartView(APIView):
             claim.status = ClaimStatus.REJECTED
             claim.rejection_reason = "No matching employee record."
             claim.save(update_fields=["status", "rejection_reason"])
+            log(None, "CLAIM_REJECTED", "CLAIM", str(claim.id),
+                after={"p_no": d["p_no"], "reason": "no match"},
+                ip=request.META.get("REMOTE_ADDR"))
             return Response(
                 {"detail": "No employee record matches the provided P.No/CNIC."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -46,11 +75,12 @@ class ClaimStartView(APIView):
             claim.save(update_fields=["status", "rejection_reason"])
             return Response({"detail": "This employee record is already claimed."}, status=409)
 
-        otp = OTPChallenge.issue(claim)
+        otp = OTPChallenge.issue(claim, ttl_minutes=settings.CLAIM_OTP_TTL_MINUTES)
         target = employee.official_email or d["email"]
         send_mail(
             "UNI-MASS account verification code",
-            f"Your verification code is {otp.code} (valid 10 minutes).",
+            f"Your verification code is {otp.code} "
+            f"(valid {settings.CLAIM_OTP_TTL_MINUTES} minutes).",
             None, [target], fail_silently=True,
         )
         claim.status = ClaimStatus.OTP_SENT
@@ -61,6 +91,7 @@ class ClaimStartView(APIView):
 class ClaimVerifyView(APIView):
     """Step 2: verify OTP, create account linked to employee."""
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "claim"
 
     def post(self, request):
         s = ClaimVerifySerializer(data=request.data)
@@ -70,6 +101,14 @@ class ClaimVerifyView(APIView):
         claim = AccountClaimRequest.objects.filter(id=d["claim_id"]).first()
         if not claim or claim.status != ClaimStatus.OTP_SENT:
             return Response({"detail": "Invalid claim."}, status=400)
+        if claim.attempts >= settings.CLAIM_MAX_ATTEMPTS:
+            claim.status = ClaimStatus.REJECTED
+            claim.rejection_reason = "Too many failed attempts."
+            claim.save(update_fields=["status", "rejection_reason"])
+            return Response(
+                {"detail": "Too many failed attempts. Start a new claim."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
 
         otp = claim.otps.filter(consumed=False).order_by("-created_at").first()
         if not otp or not otp.valid or otp.code != d["code"]:

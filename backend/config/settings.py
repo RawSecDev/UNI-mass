@@ -15,6 +15,12 @@ if env_file.exists():
 def env(key, default=""):
     return os.environ.get(key, default)
 
+def env_int(key, default=0):
+    return int(os.environ.get(key, default))
+
+def env_bool(key, default=False):
+    return os.environ.get(key, str(default)).lower() in ("1", "true", "yes")
+
 SECRET_KEY = env("SECRET_KEY", "dev-insecure-secret-key-change-me")
 DEBUG = env("DEBUG", "1") == "1"
 ALLOWED_HOSTS = env("ALLOWED_HOSTS", "*").split(",")
@@ -128,6 +134,12 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # rate limits — ScopedRateThrottle only activates on views that set throttle_scope
+    "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "10/minute",
+        "claim": "10/hour",
+    },
 }
 
 from datetime import timedelta
@@ -156,11 +168,21 @@ CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TIMEZONE = TIME_ZONE
 
-# Email (dev: console)
+# Email (dev: console; prod: set EMAIL_BACKEND=smtp + EMAIL_* vars)
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = env_int("EMAIL_PORT", 587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", 15)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "no-reply@uni-mass.local")
+
+# Claim/OTP policy
+CLAIM_MAX_ATTEMPTS = env_int("CLAIM_MAX_ATTEMPTS", 5)
+CLAIM_OTP_TTL_MINUTES = env_int("CLAIM_OTP_TTL_MINUTES", 10)
 
 # File uploads: private only
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB

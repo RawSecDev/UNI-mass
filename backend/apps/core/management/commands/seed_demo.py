@@ -170,6 +170,47 @@ class Command(BaseCommand):
                     cycle=cyc, stage_key=key, label=label,
                     due_date=today + timedelta(days=days),
                 )
+        self._complete_profiles()
+
+    def _complete_profiles(self):
+        """Fill demo profiles to 100% so the SAR-submit completeness gate passes."""
+        from apps.people.models import Experience, Qualification
+        for i, emp in enumerate(Employee.objects.filter(p_no__startswith="D-"), start=1):
+            changed = []
+            for field, val in {
+                "date_of_birth": date(1980 + i, 3, 1),
+                "cell": f"0300000000{i}",
+                "bank_name": "Demo Bank",
+                "bank_branch": "University Branch",
+                "bank_account": f"PK00DEMO000000000000{i:02d}",
+            }.items():
+                if not getattr(emp, field):
+                    setattr(emp, field, val)
+                    changed.append(field)
+            if changed:
+                emp.save(update_fields=changed)
+            if not emp.qualifications.exists():
+                Qualification.objects.create(
+                    employee=emp, degree="PhD (relevant field)",
+                    institute="Demo University", year=2014 + i, grade="—")
+            if not emp.experiences.exists():
+                Experience.objects.create(
+                    employee=emp, organization="Demo University",
+                    post=emp.get_designation_display(),
+                    from_date=emp.date_of_joining or date(2015, 1, 1))
+        self._seed_track()
+
+    def _seed_track(self):
+        """Legacy 5-year performance rows so SAR pages show the trend."""
+        from apps.sar.models import SARPerformanceYear
+        import random
+        rng = random.Random(42)  # stable demo values
+        for emp in Employee.objects.filter(p_no__startswith="D-"):
+            for year in range(2021, 2026):
+                SARPerformanceYear.objects.get_or_create(
+                    employee=emp, year=year,
+                    defaults={"total_marks": rng.randint(55, 92), "source": "LEGACY"},
+                )
 
     def _seed_extra(self):
         """More faculty + ORIC records in every status — additive, idempotent."""

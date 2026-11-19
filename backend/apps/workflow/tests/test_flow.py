@@ -1,0 +1,148 @@
+"""Workflow engine tests — routing, deadlines, delegation, escalation."""
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from django.core.management import call_command
+from apps.org.models import (
+    AuthorityAssignment, Campus, Delegation, Faculty, OrgUnit, Post, PostKind,
+)
+from apps.people.models import Employee
+from apps.sar.models import CycleDeadline, EvaluationCycle, SAR
+from apps.workflow.models import (
+    AssigneeStrategy, RoutingRule, StageAction, TaskStatus, WorkflowDefinition,
+    WorkflowStage, WorkflowTask,
+)
+from apps.workflow.services import act, escalate_overdue, start_workflow
+from apps.notifications.models import Notification
+
+User = get_user_model()
+
+
+class FlowTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_sar2026")
+        from apps.forms.models import FormTemplate
+        tpl = FormTemplate.objects.get(doc_type="SAR", version=1)
+        cls.cycle = EvaluationCycle.objects.create(
+            name="T-Cycle", template=tpl,
+            period_from="2026-01-01", period_to="2026-12-31", status="OPEN")
+        campus = Campus.objects.create(name="C", code="C")
+        cls.fac = Faculty.objects.create(name="F", code="F", campus=campus)
+        cls.dept = OrgUnit.objects.create(
+            name="CS", code="CS", kind="DEPARTMENT", faculty=cls.fac)
+
+        def u(email):
+            return User.objects.create_user(email.split("@")[0], email, "x12345678")
+
+        cls.hod = u("hod@t.edu")
+        cls.hod_delegate = u("delegate@t.edu")
+        cls.faculty = u("fac@t.edu")
+        post = Post.objects.create(title="Chair", kind=PostKind.HOD, org_unit=cls.dept)
+        AuthorityAssignment.objects.create(user=cls.hod, post=post, start_date=date(2020, 1, 1))
+
+        wf = WorkflowDefinition.objects.create(name="SAR chain", doc_type="SAR", version=9)
+        WorkflowStage.objects.create(
+            definition=wf, key="hod_review", label="HoD verify", order=1,
+            assignee_strategy=AssigneeStrategy.AUTHORITY_OF_ORG, post_kind=PostKind.HOD,
+            allowed_actions=[StageAction.VERIFY, StageAction.RETURN],
+            sla_days=5, status_hint="HOD_REVIEW")
+        WorkflowStage.objects.create(
+            definition=wf, key="final", label="Final", order=2, is_final=True,
+            assignee_strategy=AssigneeStrategy.ROLE, role="VC",
+            allowed_actions=[StageAction.APPROVE], status_hint="VC_REVIEW")
+        RoutingRule.objects.create(doc_type="SAR", definition=wf, priority=1)
+        cls.wf = wf
+
+    def _emp_sar(self, profiled=True):
+        emp_kwargs = dict(
+            p_no=f"T-{Employee.objects.count():04d}", full_name="Test Faculty",
+            designation="LECTURER", appointment_type="BPS_REGULAR",
+            org_unit=self.dept, faculty=self.fac, official_email="f@t.edu",
+            is_active=True,
+        )
+        if profiled:
+            emp_kwargs.update(date_of_birth=date(1985, 1, 1), cnic="1",
+                              cell="0300", bank_account="PK1")
+        emp = Employee.objects.create(user=self.faculty, **emp_kwargs)
+        if profiled:
+            from apps.people.models import Experience, Qualification
+            Qualification.objects.create(employee=emp, degree="PhD")
+            Experience.objects.create(employee=emp, organization="U", post="L")
+        return emp, SAR.objects.create(cycle=self.cycle, employee=emp)
+
+    def test_submit_routes_to_dept_hod(self):
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        task = inst.tasks.get()
+        self.assertEqual(task.assignee, self.hod)
+        self.assertEqual(task.stage.key, "hod_review")
+
+    def test_act_advances_and_completes(self):
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        act(inst.tasks.get(), self.hod, "VERIFY")
+        self.assertEqual(inst.tasks.count(), 2)
+        act(inst.tasks.filter(status=TaskStatus.PENDING).first(), self.hod, "APPROVE")
+        inst.refresh_from_db()
+        self.assertEqual(inst.status, "COMPLETED")
+
+    def test_return_requires_comment(self):
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        with self.assertRaises(ValueError):
+            act(inst.tasks.get(), self.hod, "RETURN")
+
+    def test_deadline_blocks_action(self):
+        _, sar = self._emp_sar()
+        CycleDeadline.objects.create(
+            cycle=self.cycle, stage_key="hod_review", label="HoD",
+            due_date=timezone.now().date() - timedelta(days=1))
+        inst = start_workflow(sar, self.faculty)
+        with self.assertRaises(ValueError, msg="deadline"):
+            act(inst.tasks.get(), self.hod, "VERIFY")
+
+    def test_allow_late_deadline(self):
+        _, sar = self._emp_sar()
+        CycleDeadline.objects.create(
+            cycle=self.cycle, stage_key="hod_review", label="HoD",
+            due_date=timezone.now().date() - timedelta(days=1), allow_late=True)
+        inst = start_workflow(sar, self.faculty)
+        act(inst.tasks.get(), self.hod, "VERIFY")  # no raise
+
+    def test_delegation_routes_task_to_delegate(self):
+        Delegation.objects.create(
+            from_user=self.hod, to_user=self.hod_delegate,
+            reason="leave", from_date=timezone.now().date() - timedelta(days=1),
+            to_date=timezone.now().date() + timedelta(days=5))
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        task = inst.tasks.get()
+        self.assertEqual(task.assignee, self.hod_delegate)
+        self.assertEqual(task.on_behalf_of, self.hod)
+
+    def test_escalation_notifies_on_breach(self):
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        task = inst.tasks.get()
+        task.due_at = timezone.now().date() - timedelta(days=2)
+        task.save()
+        n = escalate_overdue()
+        self.assertEqual(n, 1)
+        self.assertTrue(
+            Notification.objects.filter(user=self.hod, kind="SLA_BREACH").exists())
+        task.refresh_from_db()
+        self.assertIsNotNone(task.escalated_at)
+        # second sweep must not re-notify
+        before = Notification.objects.count()
+        escalate_overdue()
+        self.assertEqual(Notification.objects.count(), before)
+
+    def test_unknown_action_rejected(self):
+        _, sar = self._emp_sar()
+        inst = start_workflow(sar, self.faculty)
+        with self.assertRaises(ValueError):
+            act(inst.tasks.get(), self.hod, "EXPLODE")
