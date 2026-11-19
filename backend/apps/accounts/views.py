@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.core.mail import send_mail
 from django.utils import timezone
 from rest_framework import permissions, status
@@ -58,7 +59,9 @@ class ClaimStartView(APIView):
             ip_address=request.META.get("REMOTE_ADDR"),
         )
 
-        if not employee or (employee.cnic and employee.cnic != d["cnic"]):
+        # blank master CNIC → identity can't be verified online; reject rather
+        # than accepting any CNIC (same message as a miss — no oracle leak)
+        if not employee or not employee.cnic or employee.cnic != d["cnic"]:
             claim.status = ClaimStatus.REJECTED
             claim.rejection_reason = "No matching employee record."
             claim.save(update_fields=["status", "rejection_reason"])
@@ -117,9 +120,16 @@ class ClaimVerifyView(APIView):
             return Response({"detail": "Invalid or expired code."}, status=400)
 
         employee = Employee.objects.get(p_no=claim.p_no)
+        email = employee.official_email or claim.email
+        if User.objects.filter(
+            models.Q(email=email) | models.Q(username=claim.p_no)
+        ).exists():
+            return Response(
+                {"detail": "An account for this record already exists."},
+                status=status.HTTP_409_CONFLICT)
+
         otp.consumed = True
         otp.save(update_fields=["consumed"])
-
         user = User.objects.create_user(
             username=claim.p_no, email=employee.official_email or claim.email,
             password=d["password"], first_name=employee.full_name,

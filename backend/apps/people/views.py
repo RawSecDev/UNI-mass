@@ -32,7 +32,7 @@ def _is_staff_or_registrar(user):
 
 
 class EmployeeViewSet(viewsets.ModelViewSet):
-    queryset = Employee.objects.select_related("org_unit", "faculty", "user")
+    queryset = Employee.objects.select_related("org_unit", "faculty", "user").order_by("p_no")
     serializer_class = EmployeeSerializer
     search_fields = ("p_no", "full_name", "official_email")
     filterset_fields = ("designation", "appointment_type", "org_unit", "faculty", "is_active")
@@ -190,7 +190,8 @@ class ChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ProfileChangeRequestSerializer
 
     def get_queryset(self):
-        qs = ProfileChangeRequest.objects.select_related("employee", "decided_by")
+        qs = ProfileChangeRequest.objects.select_related(
+            "employee", "decided_by").order_by("-created_at")
         if _is_staff_or_registrar(self.request.user):
             return qs
         return qs.filter(employee__user=self.request.user)

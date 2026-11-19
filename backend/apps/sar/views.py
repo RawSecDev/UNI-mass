@@ -28,17 +28,21 @@ class SARViewSet(viewsets.ModelViewSet):
     search_fields = ("employee__full_name", "employee__p_no")
 
     def get_queryset(self):
-        qs = SAR.objects.select_related("employee", "cycle", "cycle__template").prefetch_related("values")
+        qs = SAR.objects.select_related(
+            "employee", "cycle", "cycle__template"
+        ).prefetch_related("values").order_by("-created_at")
         if self.request.user.is_staff or self.request.query_params.get("all") == "1":
             return qs
-        # my own SARs + SARs sitting in my authority inbox (pending task on me)
+        # my own SARs + SARs on my desk now + SARs I've acted on before
         from apps.workflow.models import TaskStatus, WorkflowTask
-        on_my_desk = WorkflowTask.objects.filter(
-            assignee=self.request.user, status=TaskStatus.PENDING,
+        sar_instances = WorkflowTask.objects.filter(
+            models.Q(assignee=self.request.user, status=TaskStatus.PENDING)
+            | models.Q(actions__actor=self.request.user),
             instance__subject_type__model="sar",
         ).values_list("instance__subject_id", flat=True)
         return qs.filter(
-            models.Q(employee__user=self.request.user) | models.Q(pk__in=list(on_my_desk))
+            models.Q(employee__user=self.request.user)
+            | models.Q(pk__in=list(sar_instances))
         ).distinct()
 
     @decorators.action(detail=False, methods=["get"])
@@ -133,6 +137,17 @@ class SARViewSet(viewsets.ModelViewSet):
             return response.Response(
                 {"detail": f"Faculty submission closed on {dl.due_date}."}, status=400
             )
+        # evidence-required parameters must carry at least one link
+        missing_ev = (
+            sar.values.filter(parameter__requires_evidence=True)
+            .annotate(n=models.Count("links"))
+            .filter(n=0)
+            .values_list("parameter__label", flat=True)
+        )
+        if missing_ev.exists():
+            return response.Response(
+                {"detail": "Evidence required for: "
+                           + ", ".join(missing_ev[:5])}, status=400)
         # score + persist claimed totals before routing
         breakdown = score_sar(sar)
         sar.total_claimed = breakdown["grand"]
@@ -228,13 +243,33 @@ class SARViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def pen_picture(self, request, pk=None):
-        """Authority writes G1/G2/G3 marks + comments. Confidential."""
+        """Authority writes G1/G2/G3 marks + comments. Confidential.
+        Only the current desk-holder (pending task assignee) may write,
+        and only the stage matching their task's stage."""
         sar = self.get_object()
         stage_key = request.data.get("stage_key")
         marks = request.data.get("marks")
         comments = request.data.get("comments", "")
         if stage_key not in ("G1", "G2", "G3", "G"):
             return response.Response({"detail": "Invalid stage_key."}, status=400)
+        # must hold a pending authority task on this SAR
+        from apps.workflow.models import TaskStatus, WorkflowTask
+        task = WorkflowTask.objects.filter(
+            assignee=request.user, status=TaskStatus.PENDING,
+            instance__subject_type__model="sar", instance__subject_id=str(sar.pk),
+        ).select_related("stage").first()
+        if not task and not request.user.is_staff:
+            return response.Response(
+                {"detail": "Only the authority with this SAR on their desk "
+                           "may write the pen picture."}, status=403)
+        # stage_key must match the authority's stage (HoD→G1, Dean→G2, VC→G3)
+        if task:
+            stage_to_pen = {"hod_review": "G1", "dean_review": "G2", "vc_review": "G3"}
+            expected = stage_to_pen.get(task.stage.key)
+            if expected and stage_key != expected:
+                return response.Response(
+                    {"detail": f"At {task.stage.label} you write {expected}."},
+                    status=400)
         PenPicture.objects.update_or_create(
             sar=sar, stage_key=stage_key,
             defaults={"author": request.user, "marks": marks, "comments": comments},

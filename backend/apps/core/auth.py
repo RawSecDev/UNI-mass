@@ -1,13 +1,17 @@
+from rest_framework.authentication import get_authorization_header
 from rest_framework_simplejwt.authentication import JWTAuthentication
+
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 
 class CookieJWTAuthentication(JWTAuthentication):
-    """Accept the JWT from the Authorization header OR the unimass_access cookie."""
+    """Accept the JWT from the Authorization header OR the unimass_access cookie.
+    The cookie is a *read* fallback only: for unsafe methods the Bearer header
+    is required, so a cross-site POST can't ride the cookie (CSRF)."""
 
     def authenticate(self, request):
-        header = self.get_header(request)
-        raw = self.get_raw_token(header) if header is not None else None
-        if raw is None:
+        raw = self.get_raw_token(get_authorization_header(request))
+        if raw is None and request.method in SAFE_METHODS:
             raw = request.COOKIES.get("unimass_access")
         if raw is None:
             return None

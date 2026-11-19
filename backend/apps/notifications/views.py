@@ -9,7 +9,7 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificationSerializer
 
     def get_queryset(self):
-        return self.request.user.notifications.all()
+        return self.request.user.notifications.order_by("-created_at")
 
     @decorators.action(detail=False, methods=["get"])
     def unread(self, request):

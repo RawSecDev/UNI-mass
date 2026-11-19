@@ -57,3 +57,11 @@ class ClaimFlowTest(TestCase):
         self._start()
         r = self._start()
         self.assertEqual(r.status_code, 429)
+
+    def test_blank_master_cnic_cannot_claim(self):
+        self.emp.cnic = ""
+        self.emp.save(update_fields=["cnic"])
+        r = self.c.post("/api/v1/accounts/claim/start/",
+                        {"p_no": "T-CLM", "cnic": "9999999999999",
+                         "email": "x@t.edu"}, format="json")
+        self.assertEqual(r.status_code, 404)
