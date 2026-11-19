@@ -1,0 +1,939 @@
+/* UNI-MASS design system — ported 1:1 from uaf_suite uaf_portal.css (Geist, --uaf-* tokens, dark+light) */
+
+@font-face {
+	font-family: "Geist";
+	src: url("/fonts/geist-variable.woff2") format("woff2");
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Geist Mono";
+	src: url("/fonts/geist-mono-variable.woff2") format("woff2");
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root,
+html[data-uaf-theme="dark"] {
+	--uaf-background-100: #000000;
+	--uaf-background-200: #0a0a0a;
+	--uaf-gray-100: #1a1a1a;
+	--uaf-gray-200: #1f1f1f;
+	--uaf-gray-300: #292929;
+	--uaf-gray-400: #2e2e2e;
+	--uaf-gray-500: #454545;
+	--uaf-gray-600: #878787;
+	--uaf-gray-700: #8f8f8f;
+	--uaf-gray-800: #7d7d7d;
+	--uaf-gray-900: #a0a0a0;
+	--uaf-gray-1000: #ededed;
+	--uaf-accent-100: #06193a;
+	--uaf-accent-200: #022248;
+	--uaf-accent-300: #002f62;
+	--uaf-accent-400: #003674;
+	--uaf-accent-500: #00418b;
+	--uaf-accent-600: #0090ff;
+	--uaf-accent-700: #006efe;
+	--uaf-accent-800: #005be7;
+	--uaf-accent-900: #47a8ff;
+	--uaf-accent-1000: #eaf6ff;
+	--uaf-green-100: #002608;
+	--uaf-green-700: #00ac3a;
+	--uaf-green-900: #00ca50;
+	--uaf-amber-100: #2a1700;
+	--uaf-amber-700: #ffae00;
+	--uaf-amber-900: #ff9300;
+	--uaf-red-100: #330a11;
+	--uaf-red-700: #f13242;
+	--uaf-red-900: #ff565f;
+	--uaf-shadow: rgba(0, 0, 0, 0.45);
+	color-scheme: dark;
+}
+
+html[data-uaf-theme="light"] {
+	--uaf-background-100: #ffffff;
+	--uaf-background-200: #fafafa;
+	--uaf-gray-100: #f2f2f2;
+	--uaf-gray-200: #ebebeb;
+	--uaf-gray-300: #e6e6e6;
+	--uaf-gray-400: #d4d4d4;
+	--uaf-gray-500: #b8b8b8;
+	--uaf-gray-600: #8f8f8f;
+	--uaf-gray-700: #707070;
+	--uaf-gray-800: #666666;
+	--uaf-gray-900: #666666;
+	--uaf-gray-1000: #171717;
+	--uaf-accent-100: #eaf6ff;
+	--uaf-accent-200: #d5ecff;
+	--uaf-accent-300: #bfe3ff;
+	--uaf-accent-400: #96d7ff;
+	--uaf-accent-500: #52aeff;
+	--uaf-accent-600: #0072f5;
+	--uaf-accent-700: #006efe;
+	--uaf-accent-800: #005be7;
+	--uaf-accent-900: #003d9e;
+	--uaf-accent-1000: #002352;
+	--uaf-green-100: #d8ffe4;
+	--uaf-green-700: #009432;
+	--uaf-green-900: #005c1c;
+	--uaf-amber-100: #fff3d5;
+	--uaf-amber-700: #ff9300;
+	--uaf-amber-900: #703e00;
+	--uaf-red-100: #ffe9ed;
+	--uaf-red-700: #e2162a;
+	--uaf-red-900: #88151f;
+	--uaf-shadow: rgba(0, 0, 0, 0.08);
+	color-scheme: light;
+}
+
+html,
+body {
+	overflow-x: hidden;
+	margin: 0;
+	padding: 0;
+}
+
+.uaf-shell {
+	display: block;
+	width: 100%;
+	max-width: none;
+	min-height: 100vh;
+	margin: 0;
+	background: var(--uaf-background-100);
+	color: var(--uaf-gray-1000);
+	font-family: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	font-size: 14px;
+	line-height: 1.5;
+	letter-spacing: -0.01em;
+	overflow-x: clip;
+}
+
+.uaf-shell *,
+.uaf-shell *::before,
+.uaf-shell *::after {
+	box-sizing: border-box;
+}
+
+.uaf-shell a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.uaf-topbar {
+	position: sticky;
+	top: 0;
+	z-index: 40;
+	display: flex;
+	align-items: center;
+	flex-direction: row;
+	justify-content: flex-start;
+	flex-wrap: wrap;
+	gap: 10px 24px;
+	width: 100%;
+	height: auto;
+	min-height: 64px;
+	margin: 0;
+	padding: 10px 28px;
+	background: color-mix(in srgb, var(--uaf-background-100) 88%, transparent);
+	border-bottom: 1px solid var(--uaf-gray-400);
+	backdrop-filter: saturate(180%) blur(14px);
+	-webkit-backdrop-filter: saturate(180%) blur(14px);
+	overflow: visible;
+}
+
+.uaf-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 15px;
+	font-weight: 650;
+	letter-spacing: -0.02em;
+	white-space: nowrap;
+}
+
+.uaf-brand-mark {
+	display: inline-grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	background: var(--uaf-gray-1000);
+	clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.uaf-nav {
+	display: flex;
+	align-items: center;
+	flex-direction: row;
+	gap: 4px;
+	flex: 1;
+	width: auto;
+	margin-left: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.uaf-nav a {
+	display: inline-flex;
+	align-items: center;
+	width: auto;
+	height: 32px;
+	white-space: nowrap;
+	padding: 0 10px;
+	border-radius: 6px;
+	color: var(--uaf-gray-900);
+	font-size: 14px;
+	font-weight: 450;
+	transition: color 120ms ease, background 120ms ease;
+}
+
+.uaf-nav a:hover,
+.uaf-nav a.uaf-active {
+	background: var(--uaf-gray-100);
+	color: var(--uaf-gray-1000);
+}
+
+[data-uaf-theme-slot] {
+	display: block;
+	margin-top: 0;
+	margin-left: auto;
+}
+
+.uaf-theme-switch {
+	display: inline-flex;
+	align-items: center;
+	height: 32px;
+	padding: 2px;
+	background: var(--uaf-gray-100);
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 6px;
+}
+
+.uaf-theme-option {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 32px;
+	height: 26px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--uaf-gray-900);
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease;
+}
+
+.uaf-theme-option svg {
+	width: 14px;
+	height: 14px;
+	stroke: currentColor;
+	fill: none;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.uaf-theme-option:hover {
+	color: var(--uaf-gray-1000);
+}
+
+.uaf-theme-option[aria-pressed="true"] {
+	background: var(--uaf-background-100);
+	color: var(--uaf-gray-1000);
+	box-shadow: 0 0 0 1px var(--uaf-gray-500);
+}
+
+.uaf-hero {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 28px;
+	padding: clamp(72px, 12vw, 136px) clamp(24px, 5vw, 72px) clamp(40px, 7vw, 80px);
+	overflow: hidden;
+}
+
+.uaf-hero-compact {
+	padding-top: clamp(48px, 8vw, 80px);
+	padding-bottom: clamp(32px, 5vw, 56px);
+}
+
+.uaf-hero::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	background:
+		linear-gradient(var(--uaf-gray-400) 1px, transparent 1px),
+		linear-gradient(90deg, var(--uaf-gray-400) 1px, transparent 1px);
+	background-size: 72px 72px;
+	mask-image: radial-gradient(ellipse 72% 58% at 50% 18%, black, transparent 72%);
+	opacity: 0.34;
+}
+
+.uaf-hero::after {
+	content: "";
+	position: absolute;
+	top: -180px;
+	left: 50%;
+	z-index: -1;
+	width: min(840px, 90vw);
+	height: 360px;
+	transform: translateX(-50%);
+	background: radial-gradient(circle, color-mix(in srgb, var(--uaf-accent-700) 22%, transparent), transparent 68%);
+	filter: blur(42px);
+	opacity: 0.7;
+	pointer-events: none;
+}
+
+.uaf-eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	width: fit-content;
+	height: 28px;
+	padding: 0 10px;
+	background: var(--uaf-gray-100);
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 999px;
+	color: var(--uaf-gray-900);
+	font-family: "Geist Mono", monospace;
+	font-size: 12px;
+	font-weight: 500;
+	letter-spacing: 0;
+}
+
+.uaf-eyebrow::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 999px;
+	background: var(--uaf-green-900);
+}
+
+.uaf-hero h1 {
+	max-width: 920px;
+	margin: 18px 0 0;
+	color: var(--uaf-gray-1000);
+	font-size: clamp(40px, 7vw, 84px);
+	font-weight: 700;
+	line-height: 0.96;
+	letter-spacing: -0.075em;
+}
+
+.uaf-hero-compact h1 {
+	font-size: clamp(32px, 5vw, 56px);
+}
+
+.uaf-lede {
+	max-width: 720px;
+	margin: 24px 0 0;
+	color: var(--uaf-gray-900);
+	font-size: clamp(17px, 2vw, 20px);
+	line-height: 1.45;
+	letter-spacing: -0.018em;
+}
+
+.uaf-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 32px;
+}
+
+.uaf-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 16px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 550;
+	letter-spacing: -0.01em;
+	cursor: pointer;
+	transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.uaf-button:active {
+	transform: translateY(1px);
+}
+
+.uaf-button-primary {
+	background: var(--uaf-gray-1000);
+	color: var(--uaf-background-100);
+}
+
+.uaf-button-primary:hover {
+	background: var(--uaf-gray-900);
+	color: var(--uaf-background-100);
+}
+
+.uaf-button-secondary {
+	background: var(--uaf-background-100);
+	border-color: var(--uaf-gray-400);
+	color: var(--uaf-gray-1000);
+}
+
+.uaf-button-secondary:hover {
+	background: var(--uaf-gray-100);
+	border-color: var(--uaf-gray-500);
+	color: var(--uaf-gray-1000);
+}
+
+.uaf-button-accent {
+	background: var(--uaf-accent-700);
+	color: #ffffff;
+}
+
+.uaf-button-accent:hover {
+	background: var(--uaf-accent-800);
+	color: #ffffff;
+}
+
+.uaf-btn--compact {
+	min-height: 30px;
+	padding: 0 10px;
+	font-size: 12px;
+}
+
+.uaf-section {
+	padding: 32px clamp(24px, 5vw, 72px);
+}
+
+.uaf-section-header {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 24px;
+	margin-bottom: 18px;
+}
+
+.uaf-section h2 {
+	margin: 0;
+	color: var(--uaf-gray-1000);
+	font-size: clamp(24px, 4vw, 36px);
+	font-weight: 650;
+	line-height: 1.12;
+	letter-spacing: -0.045em;
+}
+
+.uaf-section-note {
+	margin: 6px 0 0;
+	color: var(--uaf-gray-900);
+	font-size: 14px;
+}
+
+.uaf-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.uaf-grid-2 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.uaf-grid-4 {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.uaf-grid > *,
+.uaf-panel,
+.uaf-card,
+.uaf-table-wrap {
+	min-width: 0;
+}
+
+.uaf-panel,
+.uaf-card {
+	background: var(--uaf-background-100);
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 8px;
+	box-shadow: 0 14px 40px var(--uaf-shadow);
+}
+
+.uaf-card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-height: 132px;
+	padding: 18px;
+}
+
+.uaf-card-label {
+	color: var(--uaf-gray-900);
+	font-family: "Geist Mono", monospace;
+	font-size: 12px;
+	font-weight: 500;
+	letter-spacing: 0;
+	text-transform: uppercase;
+}
+
+.uaf-card-value {
+	color: var(--uaf-gray-1000);
+	font-size: clamp(28px, 4vw, 42px);
+	font-weight: 650;
+	line-height: 1;
+	letter-spacing: -0.055em;
+}
+
+.uaf-card-detail {
+	color: var(--uaf-gray-900);
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+.uaf-panel {
+	overflow: hidden;
+}
+
+.uaf-panel-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 14px 16px;
+	border-bottom: 1px solid var(--uaf-gray-400);
+	background: var(--uaf-background-200);
+}
+
+.uaf-panel-title {
+	margin: 0;
+	color: var(--uaf-gray-1000);
+	font-size: 14px;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+}
+
+.uaf-panel-body {
+	padding: 16px;
+}
+
+.uaf-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.uaf-table {
+	width: 100%;
+	min-width: 720px;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 14px;
+}
+
+.uaf-table th {
+	padding: 11px 16px;
+	background: var(--uaf-background-200);
+	border-bottom: 1px solid var(--uaf-gray-400);
+	color: var(--uaf-gray-900);
+	font-family: "Geist Mono", monospace;
+	font-size: 12px;
+	font-weight: 500;
+	text-align: left;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.uaf-table td {
+	padding: 13px 16px;
+	border-bottom: 1px solid var(--uaf-gray-400);
+	color: var(--uaf-gray-1000);
+	vertical-align: top;
+}
+
+.uaf-table tbody tr {
+	transition: background 120ms ease;
+}
+
+.uaf-table tbody tr:hover {
+	background: var(--uaf-gray-100);
+}
+
+.uaf-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.uaf-mono {
+	font-family: "Geist Mono", monospace;
+	font-size: 0.92em;
+	letter-spacing: 0;
+}
+
+.uaf-muted {
+	color: var(--uaf-gray-900);
+}
+
+.uaf-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: 24px;
+	padding: 0 9px;
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 999px;
+	background: var(--uaf-gray-100);
+	color: var(--uaf-gray-900);
+	font-family: "Geist Mono", monospace;
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.uaf-status::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 999px;
+	background: currentColor;
+}
+
+.uaf-status-approved,
+.uaf-status-paid,
+.uaf-status-issued,
+.uaf-status-verified,
+.uaf-status-functional,
+.uaf-status-attended,
+.uaf-status-certified,
+.uaf-status-synced,
+.uaf-status-locked,
+.uaf-status-completed,
+.uaf-status-acted {
+	border-color: color-mix(in srgb, var(--uaf-green-900) 38%, transparent);
+	background: var(--uaf-green-100);
+	color: var(--uaf-green-900);
+}
+
+.uaf-status-pending,
+.uaf-status-requested,
+.uaf-status-draft,
+.uaf-status-expected,
+.uaf-status-registered,
+.uaf-status-open,
+.uaf-status-received,
+.uaf-status-claimed,
+.uaf-status-hod_review,
+.uaf-status-dean_review,
+.uaf-status-vc_review,
+.uaf-status-submitted,
+.uaf-status-running {
+	border-color: color-mix(in srgb, var(--uaf-amber-900) 38%, transparent);
+	background: var(--uaf-amber-100);
+	color: var(--uaf-amber-900);
+}
+
+.uaf-status-rejected,
+.uaf-status-cancelled,
+.uaf-status-failed,
+.uaf-status-expired,
+.uaf-status-overdue,
+.uaf-status-non-functional,
+.uaf-status-disqualified,
+.uaf-status-returned {
+	border-color: color-mix(in srgb, var(--uaf-red-900) 38%, transparent);
+	background: var(--uaf-red-100);
+	color: var(--uaf-red-900);
+}
+
+.uaf-alert {
+	padding: 14px 16px;
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 8px;
+	background: var(--uaf-gray-100);
+	color: var(--uaf-gray-1000);
+	font-size: 14px;
+}
+
+.uaf-alert-success {
+	border-color: color-mix(in srgb, var(--uaf-green-900) 38%, transparent);
+	background: var(--uaf-green-100);
+	color: var(--uaf-green-900);
+}
+
+.uaf-alert-danger,
+.uaf-alert-error {
+	border-color: color-mix(in srgb, var(--uaf-red-900) 38%, transparent);
+	background: var(--uaf-red-100);
+	color: var(--uaf-red-900);
+}
+
+.uaf-form {
+	display: flex;
+	gap: 10px;
+}
+
+.uaf-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 14px;
+}
+
+.uaf-field label {
+	color: var(--uaf-gray-900);
+	font-family: "Geist Mono", monospace;
+	font-size: 12px;
+	font-weight: 500;
+	text-transform: uppercase;
+}
+
+.uaf-input,
+.uaf-select,
+.uaf-textarea {
+	width: 100%;
+	min-height: 40px;
+	padding: 0 12px;
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 6px;
+	background: var(--uaf-background-100);
+	color: var(--uaf-gray-1000);
+	font-family: "Geist", sans-serif;
+	font-size: 14px;
+	outline: none;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.uaf-textarea {
+	min-height: 96px;
+	padding: 10px 12px;
+	resize: vertical;
+}
+
+.uaf-input::placeholder,
+.uaf-textarea::placeholder {
+	color: var(--uaf-gray-600);
+}
+
+.uaf-input:focus,
+.uaf-select:focus,
+.uaf-textarea:focus {
+	border-color: var(--uaf-accent-700);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--uaf-accent-700) 18%, transparent);
+}
+
+/* ---- UNI-MASS additions (same language) ---- */
+
+.uaf-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 22px;
+	padding: 0 7px;
+	border-radius: 999px;
+	background: var(--uaf-accent-700);
+	color: #fff;
+	font-family: "Geist Mono", monospace;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.uaf-progress {
+	height: 6px;
+	border-radius: 999px;
+	background: var(--uaf-gray-200);
+	overflow: hidden;
+}
+
+.uaf-progress > span {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: var(--uaf-accent-700);
+	transition: width 300ms ease;
+}
+
+.uaf-stepper {
+	display: flex;
+	gap: 4px;
+	flex-wrap: wrap;
+}
+
+.uaf-step {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 14px;
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 999px;
+	background: var(--uaf-background-100);
+	color: var(--uaf-gray-900);
+	font-size: 13px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.uaf-step .uaf-step-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	background: var(--uaf-gray-500);
+}
+
+.uaf-step[data-state="active"] {
+	border-color: var(--uaf-accent-700);
+	color: var(--uaf-gray-1000);
+	background: var(--uaf-accent-100);
+}
+
+.uaf-step[data-state="active"] .uaf-step-dot {
+	background: var(--uaf-accent-600);
+}
+
+.uaf-step[data-state="done"] .uaf-step-dot {
+	background: var(--uaf-green-900);
+}
+
+.uaf-score-ring {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.uaf-auth-wrap {
+	display: grid;
+	place-items: center;
+	min-height: 60vh;
+	padding: 48px 24px;
+}
+
+.uaf-auth-card {
+	width: 100%;
+	max-width: 420px;
+}
+
+.uaf-userchip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid var(--uaf-gray-400);
+	border-radius: 6px;
+	background: var(--uaf-gray-100);
+	color: var(--uaf-gray-1000);
+	font-size: 13px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.uaf-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin-top: 64px;
+	margin-right: clamp(24px, 5vw, 72px);
+	margin-bottom: 0;
+	padding-top: 20px;
+	border-top: 1px solid var(--uaf-gray-400);
+	color: var(--uaf-gray-900);
+	font-size: 13px;
+}
+
+.uaf-footer-links {
+	display: flex;
+	gap: 16px;
+}
+
+.uaf-footer a:hover {
+	color: var(--uaf-gray-1000);
+}
+
+@media (max-width: 1100px) {
+	.uaf-grid-4,
+	.uaf-grid-3 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 900px) {
+	.uaf-topbar {
+		padding: 10px 20px;
+	}
+	.uaf-nav {
+		order: 3;
+		width: 100%;
+		padding-bottom: 2px;
+	}
+	.uaf-nav::-webkit-scrollbar {
+		display: none;
+	}
+	.uaf-hero {
+		padding: 64px 20px 48px;
+	}
+	.uaf-section {
+		padding-left: 20px;
+		padding-right: 20px;
+	}
+	.uaf-grid,
+	.uaf-grid-2,
+	.uaf-grid-3,
+	.uaf-grid-4 {
+		grid-template-columns: 1fr;
+	}
+	.uaf-form {
+		flex-direction: column;
+	}
+	.uaf-footer {
+		margin-left: 20px;
+		margin-right: 20px;
+	}
+}
+
+@media (max-width: 560px) {
+	.uaf-topbar {
+		padding-left: 16px;
+		padding-right: 16px;
+	}
+	.uaf-brand {
+		font-size: 14px;
+	}
+	.uaf-hero {
+		padding: 56px 16px 44px;
+	}
+	.uaf-hero h1 {
+		font-size: clamp(36px, 12vw, 48px);
+		line-height: 1;
+	}
+	.uaf-lede {
+		font-size: 16px;
+	}
+	.uaf-section {
+		padding-left: 16px;
+		padding-right: 16px;
+	}
+	.uaf-actions,
+	.uaf-form {
+		width: 100%;
+	}
+	.uaf-button,
+	.uaf-input {
+		width: 100%;
+	}
+	.uaf-section-header,
+	.uaf-panel-header {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.uaf-table {
+		min-width: 640px;
+	}
+	.uaf-footer {
+		align-items: flex-start;
+		flex-direction: column;
+		margin-left: 16px;
+		margin-right: 16px;
+	}
+}
