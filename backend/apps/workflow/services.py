@@ -90,6 +90,16 @@ def _sync_subject_status(instance, stage=None, terminal=None):
     subject.save(update_fields=["status"])
 
 
+def _subject_link(instance):
+    doc = instance.definition.doc_type
+    return f"/sar?id={instance.subject_id}" if doc == "SAR" else ""
+
+
+def _subject_owner(instance):
+    emp = getattr(instance.subject, "employee", None)
+    return getattr(emp, "user", None) if emp else None
+
+
 def _open_task(instance, stage):
     due = None
     if stage.sla_days:
@@ -99,6 +109,14 @@ def _open_task(instance, stage):
         assignee=resolve_assignee(stage, instance), due_at=due,
     )
     _sync_subject_status(instance, stage)
+    if task.assignee:
+        from apps.notifications.services import notify
+        notify(
+            task.assignee, "TASK_OPENED",
+            f"{instance.definition.doc_type} — {stage.label}",
+            f"{instance.subject} is on your desk.",
+            link=_subject_link(instance),
+        )
     return task
 
 
@@ -123,6 +141,14 @@ def act(task, actor, action, comment="", payload=None, ip=None):
 
     instance = task.instance
     stage = task.stage
+
+    from apps.audit.services import log
+    from apps.notifications.services import notify
+    owner = _subject_owner(instance)
+    log(actor, f"WORKFLOW_{action}", instance.definition.doc_type, instance.subject_id,
+        before={"stage": stage.key}, after={"action": action, "comment": comment[:200]},
+        ip=ip)
+
     if action == StageAction.RETURN:
         prev = (
             instance.tasks.filter(stage__order__lt=stage.order)
@@ -131,6 +157,9 @@ def act(task, actor, action, comment="", payload=None, ip=None):
         instance.status = InstanceStatus.RETURNED
         instance.save(update_fields=["status"])
         _sync_subject_status(instance, terminal="RETURNED")
+        if owner:
+            notify(owner, "RETURNED", f"{instance.definition.doc_type} returned",
+                   f"{stage.label}: {comment}", link=_subject_link(instance))
         if prev:
             _open_task(instance, prev.stage)
         return instance
@@ -138,12 +167,23 @@ def act(task, actor, action, comment="", payload=None, ip=None):
         instance.status = InstanceStatus.REJECTED
         instance.save(update_fields=["status"])
         _sync_subject_status(instance, terminal="DISQUALIFIED")
+        if owner:
+            notify(owner, "REJECTED", f"{instance.definition.doc_type} rejected",
+                   comment, link=_subject_link(instance))
         return instance
     nxt = stage.definition.stages.filter(order__gt=stage.order).order_by("order").first()
     if nxt is None or stage.is_final:
         instance.status = InstanceStatus.COMPLETED
         instance.save(update_fields=["status"])
         _sync_subject_status(instance, terminal="LOCKED")
+        if owner:
+            notify(owner, "COMPLETED", f"{instance.definition.doc_type} finalized",
+                   f"Your {instance.definition.doc_type} cleared all stages.",
+                   link=_subject_link(instance))
     else:
         _open_task(instance, nxt)
+        if owner and action in (StageAction.VERIFY, StageAction.APPROVE, StageAction.SCORE):
+            notify(owner, "PROGRESS", f"{instance.definition.doc_type} moved forward",
+                   f"{stage.label} {action.lower()}ed — now at {nxt.label}.",
+                   link=_subject_link(instance))
     return instance

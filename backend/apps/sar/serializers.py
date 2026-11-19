@@ -34,9 +34,20 @@ class TemplateSerializer(serializers.ModelSerializer):
 
 
 class SARValueSerializer(serializers.ModelSerializer):
+    evidence = serializers.SerializerMethodField()
+
     class Meta:
         model = SARValue
         fields = "__all__"
+
+    def get_evidence(self, obj):
+        from django.contrib.contenttypes.models import ContentType
+        ct = ContentType.objects.get_for_model(obj)
+        return [
+            {"file_id": str(l.file_id), "name": l.file.original_name,
+             "sha256": l.file.versions.order_by("-created_at").values_list("sha256", flat=True).first()}
+            for l in obj.links.select_related("file") if l.file_id
+        ] if hasattr(obj, "links") else []
 
 
 class SARValueInputSerializer(serializers.Serializer):

@@ -1,6 +1,7 @@
+from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.utils import timezone
-from rest_framework import decorators, response, status, viewsets
+from rest_framework import decorators, parsers, response, status, viewsets
 
 from apps.people.models import Employee
 from apps.workflow.services import start_workflow
@@ -85,6 +86,10 @@ class SARViewSet(viewsets.ModelViewSet):
         sar.status = SARStatus.SUBMITTED
         sar.submitted_at = timezone.now()
         sar.save(update_fields=["workflow_instance", "status", "submitted_at", "total_claimed"])
+        from apps.audit.services import log
+        log(request.user, "SAR_SUBMIT", "SAR", sar.pk,
+            after={"total_claimed": float(sar.total_claimed or 0)},
+            ip=request.META.get("REMOTE_ADDR"))
         return response.Response(SARSerializer(sar).data)
 
     @decorators.action(detail=True, methods=["post"])
@@ -126,6 +131,32 @@ class SARViewSet(viewsets.ModelViewSet):
         ])
         return response.Response(SARSerializer(sar).data)
 
+    @decorators.action(detail=True, methods=["post"], url_path="evidence")
+    def upload_evidence(self, request, pk=None):
+        """Upload a file + link it to a parameter's SARValue in one call."""
+        sar = self.get_object()
+        blob = request.FILES.get("file")
+        param_id = request.data.get("parameter")
+        if not blob or not param_id:
+            return response.Response({"detail": "file and parameter are required."}, status=400)
+        value = sar.values.filter(parameter_id=param_id).first()
+        if not value:
+            value = SARValue.objects.create(sar=sar, parameter_id=param_id)
+        from apps.evidence.models import EvidenceFile, EvidenceLink, EvidenceVersion
+        f = EvidenceFile.objects.create(
+            owner=request.user, original_name=blob.name,
+            mime_type=blob.content_type or "", size_bytes=blob.size,
+        )
+        EvidenceVersion.objects.create(file=f, blob=blob)
+        EvidenceLink.objects.create(
+            file=f, content_type=ContentType.objects.get_for_model(SARValue),
+            object_id=str(value.pk), label="SAR evidence",
+        )
+        from apps.audit.services import log
+        log(request.user, "EVIDENCE_UPLOAD", "SARValue", str(value.pk),
+            after={"file": blob.name, "sar": str(sar.pk)}, ip=request.META.get("REMOTE_ADDR"))
+        return response.Response({"detail": "Uploaded.", "file_id": str(f.pk), "value_id": str(value.pk)})
+
     @decorators.action(detail=True, methods=["post"])
     def pen_picture(self, request, pk=None):
         """Authority writes G1/G2/G3 marks + comments. Confidential."""
@@ -139,6 +170,10 @@ class SARViewSet(viewsets.ModelViewSet):
             sar=sar, stage_key=stage_key,
             defaults={"author": request.user, "marks": marks, "comments": comments},
         )
+        from apps.audit.services import log
+        log(request.user, "PEN_PICTURE", "SAR", sar.pk,
+            after={"stage_key": stage_key, "marks": marks},
+            ip=request.META.get("REMOTE_ADDR"))
         return response.Response({"detail": "Saved."})
 
 
