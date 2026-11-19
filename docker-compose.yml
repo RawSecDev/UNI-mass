@@ -23,13 +23,46 @@ services:
       timeout: 3s
       retries: 10
 
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio12345}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000
+      $${MINIO_ROOT_USER:-minio} $${MINIO_ROOT_PASSWORD:-minio12345} &&
+      mc mb --ignore-existing local/unimass-evidence &&
+      mc anonymous set none local/unimass-evidence"
+
   api:
     build: ./backend
-    command: python manage.py runserver 0.0.0.0:8000
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
     env_file: .env
     environment:
       DATABASE_URL: postgres://unimass:unimass@postgres:5432/unimass
       REDIS_URL: redis://redis:6379/0
+      AWS_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minio12345}
+      AWS_STORAGE_BUCKET_NAME: unimass-evidence
     volumes:
       - ./backend:/app
       - ./media:/media
@@ -38,20 +71,26 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
 
   worker:
     build: ./backend
-    command: celery -A config worker -l info
+    command: celery -A config worker -l info -B -s /tmp/celerybeat-schedule
     env_file: .env
     environment:
       DATABASE_URL: postgres://unimass:unimass@postgres:5432/unimass
       REDIS_URL: redis://redis:6379/0
+      AWS_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minio12345}
+      AWS_STORAGE_BUCKET_NAME: unimass-evidence
     volumes:
       - ./backend:/app
       - ./media:/media
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
 
   web:
     build: ./frontend
@@ -64,3 +103,4 @@ services:
 
 volumes:
   pgdata:
+  miniodata:

@@ -1,5 +1,6 @@
 """UNI-MASS — Django settings. Env-driven, 12-factor."""
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -87,6 +88,12 @@ DATABASES = {
         conn_max_age=600,
     )
 }
+if not env("DATABASE_URL"):
+    # an empty-but-set DATABASE_URL yields a config with no ENGINE
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
+    }
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -167,6 +174,14 @@ CORS_ALLOW_CREDENTIALS = True
 CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "escalate-overdue": {
+        "task": "apps.workflow.tasks.escalate_overdue_task",
+        "schedule": 3600.0,  # hourly SLA sweep
+    },
+}
+# tests have no broker — run tasks synchronously
+CELERY_TASK_ALWAYS_EAGER = "test" in sys.argv
 
 # Email (dev: console; prod: set EMAIL_BACKEND=smtp + EMAIL_* vars)
 EMAIL_BACKEND = env(
@@ -187,6 +202,39 @@ CLAIM_OTP_TTL_MINUTES = env_int("CLAIM_OTP_TTL_MINUTES", 10)
 # File uploads: private only
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
+
+# Storage — S3/MinIO when AWS_S3_ENDPOINT_URL is set, local disk otherwise.
+# Private files are always served through our ACL'd download view (never
+# exposed via public URLs), so S3 presigning is irrelevant.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
+AWS_S3_ENDPOINT_URL = env("AWS_S3_ENDPOINT_URL")
+if AWS_S3_ENDPOINT_URL:
+    AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", "minio")
+    AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", "minio12345")
+    AWS_STORAGE_BUCKET_NAME = env("AWS_STORAGE_BUCKET_NAME", "unimass-evidence")
+    AWS_S3_REGION_NAME = env("AWS_S3_REGION_NAME", "us-east-1")
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = True
+    STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}
+
+# Cache — Redis when REDIS_URL is set so throttle state survives workers
+REDIS_URL = env("REDIS_URL")
+if "test" in sys.argv:
+    # tests run without infrastructure — in-memory cache keeps
+    # throttle/cache behavior without needing a live Redis
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+elif REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+        }
+    }
 
 # Product branding (tenant config override in DB later)
 BRAND_NAME = env("BRAND_NAME", "UNI-MASS")

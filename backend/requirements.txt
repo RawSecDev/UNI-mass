@@ -18,3 +18,4 @@ pytest-django>=4.9
 ruff>=0.8
 Pillow>=11
 weasyprint>=70
+django-storages[s3]>=1.14

@@ -11,6 +11,21 @@ def _is_oric(user):
     return user.is_staff or user.roles.filter(role="ORIC").exists()
 
 
+def _verifier_office(model):
+    """Which office verifies this register — config row, ORIC by default."""
+    from .models import VerificationOfficeMap
+    return (
+        VerificationOfficeMap.objects
+        .filter(category=model._meta.model_name)
+        .values_list("office", flat=True).first()
+    ) or "ORIC"
+
+
+def _can_verify(user, model):
+    office = _verifier_office(model)
+    return user.is_staff or user.roles.filter(role=office).exists()
+
+
 def _audit(request, action, obj, after):
     from apps.audit.services import log
     log(request.user, action, obj._meta.label, obj.pk, after=after,
@@ -28,7 +43,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
     """
     One viewset shape for all ORIC registers:
     - faculty see/edit their own DRAFT+REJECTED rows and submit them (DRAFT->CLAIMED)
-    - ORIC officers see everything and verify/reject CLAIMED rows
+    - the verifying office (VerificationOfficeMap, default ORIC) sees
+      everything and verifies/rejects CLAIMED rows
     """
 
     model = None
@@ -42,7 +58,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = self.model.objects.select_related("employee")
         user = self.request.user
-        if _is_oric(user):
+        if _can_verify(user, self.model):
             return qs
         return qs.filter(employee__user=user)
 
@@ -63,8 +79,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def verify(self, request, pk=None):
-        if not _is_oric(request.user):
-            return response.Response({"detail": "ORIC office only."}, status=403)
+        if not _can_verify(request.user, self.model):
+            office = _verifier_office(self.model)
+            return response.Response(
+                {"detail": f"{office} office only."}, status=403)
         obj = self.get_object()
         if obj.status != VerificationStatus.CLAIMED:
             return response.Response({"detail": "Only claimed records can be verified."}, status=400)
@@ -95,8 +113,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
-        if not _is_oric(request.user):
-            return response.Response({"detail": "ORIC office only."}, status=403)
+        if not _can_verify(request.user, self.model):
+            office = _verifier_office(self.model)
+            return response.Response(
+                {"detail": f"{office} office only."}, status=403)
         reason = request.data.get("reason", "").strip()
         if not reason:
             return response.Response({"detail": "Rejection requires a reason."}, status=400)

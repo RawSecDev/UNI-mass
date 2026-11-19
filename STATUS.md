@@ -14,7 +14,8 @@
 | Backend | Django 6.x + DRF + SimpleJWT | `backend/` · 11 apps · 62 models · 624 URL patterns |
 | Frontend | Next.js 16 + React 19 + TS | `frontend/` · App Router · uaf_suite design system ported 1:1 (dark/light/auto) |
 | DB | PostgreSQL (prod) / SQLite (dev) | `DATABASE_URL` env |
-| Jobs | Celery + Redis (configured) | escalation sweep runnable via `manage.py escalate` (cron-ready) |
+| Jobs | Celery + Redis (configured) | beat: hourly `escalate_overdue_task`; `send_notification_email` task; worker runs `-B` in compose |
+| Storage | S3-compatible (MinIO in compose) / filesystem | `AWS_S3_ENDPOINT_URL` set → `storages.s3`; MinIO auto-provisions `unimass-evidence` bucket |
 | Docs | drf-spectacular | `/api/docs/` · `/api/schema/` |
 | PDF | WeasyPrint 70 | SAR dossier |
 
@@ -119,18 +120,25 @@ Faculty (own SAR/scores/ORIC counts) · HoD (dept desk) · Dean (faculty scope) 
 | `is_parallel` stages ignored | all-assignee tasks; advance waits for last actor; RETURN/REJECT cancels siblings |
 | Evidence-required params unchecked at submit | submit blocked until required links attached |
 | Unordered pagination (3 viewsets) | explicit `order_by` |
+| AuditEntry hash computed before `created_at` was populated → every entry hashed `ts:""`, chain unverifiable | `created_at` pinned via `default=timezone.now`; chain re-verified after `--repair` |
+| Empty-but-set `DATABASE_URL` parsed as configured → `ImproperlyConfigured` | explicit SQLite fallback guard |
+| Notification email fallback (no broker) bypassed `EmailTemplate` | fallback now runs the same task body |
+| Mapped-office verifier got 404 on register rows | `get_queryset` includes the `VerificationOfficeMap` office, not just ORIC |
+| MinIO healthcheck used `mc` (not in server image) | `curl /minio/health/live` |
+| api container never ran migrations on fresh Postgres | compose `command` migrates then serves |
+| Tests depended on live Redis when `.env` present | locmem cache + `CELERY_TASK_ALWAYS_EAGER` under `test` |
 
 ---
 
 ## 4. What's REMAINING
 
 ### Must-do for a credible demo (sellable milestone = end of Phase 4/5)
-1. **Docker end-to-end** — `docker-compose.yml` written, never booted: `docker compose up` → login + health on Postgres+Redis
+1. **Docker end-to-end** — compose validated (`config` clean, 7 services, MinIO + migrate-on-boot); **live `docker compose up` not run — Docker daemon unreachable from this WSL session** (needs Docker Desktop WSL integration enabled, or run from Windows)
 2. **CI** — GitHub Action: ruff + `manage.py test` + `npm run build` (Phase 0 exit criterion, still open)
-3. **MinIO/private object storage** — evidence files go to local disk today; private files are a §15 requirement
+3. ~~MinIO/private object storage~~ — **done**: `minio` + `minio-init` (auto-creates `unimass-evidence` bucket) in compose; `storages.backends.s3.S3Storage` engaged when `AWS_S3_ENDPOINT_URL` set, filesystem fallback otherwise
 4. **Real 2FA** — `totp_secret`/`pyotp` present but no enroll/verify flow
-5. **Employee bulk import** — CSV/Excel master-record import for HR (currently seed-only)
-6. **Celery wiring** — escalation + SLA reminders should run on beat, not manual command
+5. ~~Employee bulk import~~ — **done**: `manage.py import_employees csv` (upsert, dry-run verified: 2 created / 1 updated / 0 errors)
+6. ~~Celery wiring~~ — **done**: `escalate_overdue_task` + `send_notification_email` tasks; beat schedule hourly; worker runs `-B` in compose
 7. **Full reports pack** — plan says 10–15 reports; only 2 CSV exports exist (add: dept SAR completion, authority turnaround/SLA, ORIC by faculty/year, increment-eligibility list, evidence audit trail)
 
 ### Production hardening (Phase 7)
@@ -147,8 +155,6 @@ Faculty (own SAR/scores/ORIC counts) · HoD (dept desk) · Dean (faculty scope) 
 - Lab module (models not started — `LAB_CLIENT` role reserved)
 - ERP-lite (finance/procurement/inventory) — by demand
 - Arts/Humanities/Social-Sciences proforma — **needs the source document**
-- `VerificationOfficeMap` (category→verifying-office routing) exists, unused — ORIC verifies directly today
-- `NotificationPreference`/email notifications — in-app only today
 - `SUPERIOR_OF_PREVIOUS` resolver unused in seeded chains
 
 ---
@@ -158,7 +164,7 @@ Faculty (own SAR/scores/ORIC counts) · HoD (dept desk) · Dean (faculty scope) 
 | Area | Improvement | Why |
 |---|---|---|
 | Auth | Refresh-token rotation + blacklist on logout | `BLACKLIST_AFTER_ROTATION=False` today |
-| Audit | `manage.py verify_audit_chain` command | prove chain integrity on demand |
+| Audit | ~~`verify_audit_chain`~~ **done** — `manage.py verify_audit [--repair]` | prove chain integrity on demand |
 | SAR engine | Property-based tests (random claim sets) | stronger than 9 fixtures |
 | Scoring | Cache `breakdown` on SAR row | recomputed per request now |
 | Frontend | SAR table virtualization (80 rows × inputs) | fine now, heavy at scale |

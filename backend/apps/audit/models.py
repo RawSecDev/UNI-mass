@@ -3,12 +3,17 @@ import json
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.core.models import TimeStampedModel
 
 
 class AuditEntry(TimeStampedModel):
     """Append-only, hash-chained audit log."""
+
+    # pinned at instantiation (default=, not auto_now_add) so the hash
+    # payload's timestamp is stable across the compute→save boundary
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL

@@ -79,7 +79,14 @@ export default function Pending() {
                         {t.subject_employee?.p_no ?? ""} {t.subject ?? ""}
                       </span>
                     </td>
-                    <td>{t.stage_label}</td>
+                    <td>
+                      {t.stage_label}
+                      {t.on_behalf_of_name && (
+                        <span className="uaf-status uaf-status-pending" style={{ marginLeft: 8 }}>
+                          for {t.on_behalf_of_name}
+                        </span>
+                      )}
+                    </td>
                     <td><StatusPill status={t.doc_type} /></td>
                     <td className="uaf-muted">{t.created_at?.slice(0, 10)}</td>
                     <td>{aging(t.due_at)}</td>
