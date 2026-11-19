@@ -1,0 +1,104 @@
+"""Role-aware dashboard aggregates — one round-trip for the landing page."""
+from django.db.models import Count, Q
+from rest_framework import response, views
+
+from apps.oric import models as oric_models
+from apps.org.models import AuthorityAssignment
+from apps.sar.models import EvaluationCycle, SAR
+from apps.sar.serializers import SARSerializer
+from apps.workflow.models import TaskStatus, WorkflowTask
+from apps.workflow.serializers import TaskSerializer
+
+ACTIVITY_MODELS = [
+    oric_models.Publication, oric_models.ResearchGrant, oric_models.Project,
+    oric_models.Patent, oric_models.Startup, oric_models.Award,
+    oric_models.Supervision, oric_models.OutreachActivity,
+    oric_models.ConsultancyAgreement, oric_models.Technology,
+    oric_models.IndustryLinkage, oric_models.InventionDisclosure,
+]
+
+
+def _my_employee(user):
+    from apps.people.models import Employee
+    return Employee.objects.filter(user=user).first()
+
+
+def _tasks_for(user):
+    return WorkflowTask.objects.filter(
+        assignee=user, status=TaskStatus.PENDING
+    ).select_related("stage", "instance__definition")
+
+
+def _sar_scope_qs(user, my_sars):
+    """SARs visible as an authority: pending tasks assigned to me."""
+    task_sar_ids = (
+        _tasks_for(user)
+        .filter(instance__subject_type__model="sar")
+        .values_list("instance__subject_id", flat=True)
+    )
+    return SAR.objects.filter(
+        Q(employee__user=user) | Q(pk__in=list(task_sar_ids))
+    ).select_related("employee", "cycle")
+
+
+def _oric_counts(user, employee):
+    """Per-register status tallies — own rows for faculty, all rows for ORIC/staff."""
+    officer = user.is_staff or user.roles.filter(role="ORIC").exists()
+    out = {}
+    for model in ACTIVITY_MODELS:
+        qs = model.objects.all() if officer else model.objects.filter(employee=employee)
+        key = model._meta.model_name
+        out[key] = {r["status"]: r["n"] for r in qs.values("status").annotate(n=Count("id"))}
+    return out
+
+
+class DashboardView(views.APIView):
+    def get(self, request):
+        user = request.user
+        employee = _my_employee(user)
+        roles = [r.role for r in user.roles.all()]
+        tasks = _tasks_for(user)
+
+        # pending tasks serialized for the queue panel
+        inbox = TaskSerializer(tasks.order_by("created_at")[:10], many=True).data
+        by_stage = {
+            r["stage__key"]: r["n"]
+            for r in tasks.values("stage__key").annotate(n=Count("id"))
+        }
+
+        # my SARs (as faculty) — latest first
+        my_sars = SAR.objects.filter(employee__user=user).select_related("cycle").order_by("-created_at")
+        latest = my_sars.first()
+
+        # authority scope: SARs on my desk now
+        desk_sars = _sar_scope_qs(user, my_sars).exclude(employee__user=user)
+
+        posts = AuthorityAssignment.objects.filter(
+            user=user, end_date__isnull=True
+        ).select_related("post", "post__org_unit")
+
+        cycle = EvaluationCycle.objects.filter(status="OPEN").first()
+        sar_status_counts = None
+        if any(r in ("HOD", "DEAN", "VC", "ADMIN", "REGISTRAR") for r in roles) or user.is_staff:
+            scope = SAR.objects.all() if (user.is_staff or "VC" in roles or "ADMIN" in roles) else desk_sars
+            sar_status_counts = {
+                r["status"]: r["n"] for r in scope.values("status").annotate(n=Count("id"))
+            }
+
+        return response.Response({
+            "roles": roles,
+            "posts": [
+                {"title": p.post.title, "kind": p.post.kind,
+                 "org_unit": p.post.org_unit.name if p.post.org_unit else "university-wide"}
+                for p in posts
+            ],
+            "cycle": {"name": cycle.name, "id": str(cycle.id)} if cycle else None,
+            "pending_count": tasks.count(),
+            "tasks_by_stage": by_stage,
+            "inbox": inbox,
+            "latest_sar": SARSerializer(latest).data if latest else None,
+            "sar_status_counts": sar_status_counts,
+            "desk_sars": SARSerializer(desk_sars, many=True).data,
+            "oric_counts": _oric_counts(user, employee),
+            "has_employee": employee is not None,
+        })
