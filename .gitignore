@@ -1,0 +1,25 @@
+# python
+__pycache__/
+*.pyc
+.venv/
+db.sqlite3
+media/
+staticfiles/
+
+# node
+node_modules/
+.next/
+out/
+
+# env/secrets — never commit
+.env
+*.pem
+*.key
+
+# misc
+.DS_Store
+/tmp
+
+# real personal data — never commit
+SalarySlip_*.pdf
+*.docx

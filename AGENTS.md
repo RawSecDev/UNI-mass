@@ -1,0 +1,22 @@
+# Agent notes — UNI-MASS
+
+Custom build. **No Frappe.** Backend: Django 6 + DRF (`backend/`, port 8001 — 8000 hosts the old Frappe bench). Frontend: Next.js (`frontend/`, port 3000).
+
+## Commands
+- Backend env: `cd backend && uv venv .venv && uv pip install -p .venv -r requirements.txt` (use `uv`, no system pip)
+- Migrate: `.venv/bin/python manage.py migrate` (SQLite default; `DATABASE_URL` overrides to Postgres)
+- Demo data: `.venv/bin/python manage.py seed_demo` (fabricated only — **never** real personal data)
+- SAR template: `.venv/bin/python manage.py seed_sar2026` (idempotent rebuild of the 2026 proforma)
+- Engine tests: `.venv/bin/python manage.py test apps.sar`
+- Run API: `.venv/bin/python manage.py runserver 8001`
+- Frontend: `cd frontend && npm install && npm run dev`
+- Lint: `uvx ruff check backend` / `cd frontend && npm run lint`
+- Django version resolved: 6.1.x on Python 3.14.
+
+## Rules
+- Theme: reuse `--uaf-*` CSS tokens in `frontend/app/globals.css` (ported from uaf_portal.css). Dark is default; `data-uaf-theme="dark|light"` + localStorage `unimass_theme`.
+- Sensitive fields (CNIC, NTN, bank) — mask in list serializers; never log; encrypt at rest before production.
+- Evidence files are private only — authorization-checked endpoints, never public `/media/` links.
+- Audit: `apps.audit.AuditEntry` is append-only and hash-chained — never update/delete rows.
+- Scoring rules for SAR belong in config tables (GradeBand, IncrementRule, FormParameter), not constants in code.
+- Secrets in `.env` only; `.env` is gitignored.

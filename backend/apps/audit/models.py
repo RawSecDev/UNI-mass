@@ -1,0 +1,49 @@
+import hashlib
+import json
+
+from django.conf import settings
+from django.db import models
+
+from apps.core.models import TimeStampedModel
+
+
+class AuditEntry(TimeStampedModel):
+    """Append-only, hash-chained audit log."""
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
+    )
+    action = models.CharField(max_length=60)
+    entity = models.CharField(max_length=120)
+    entity_id = models.CharField(max_length=64, blank=True)
+    before = models.JSONField(null=True, blank=True)
+    after = models.JSONField(null=True, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    prev_hash = models.CharField(max_length=64, blank=True)
+    entry_hash = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        ordering = ("created_at",)
+
+    def compute_hash(self):
+        payload = json.dumps(
+            {
+                "actor": self.actor_id,
+                "action": self.action,
+                "entity": self.entity,
+                "entity_id": self.entity_id,
+                "after": self.after,
+                "prev": self.prev_hash,
+                "ts": self.created_at.isoformat() if self.created_at else "",
+            },
+            sort_keys=True,
+            default=str,
+        )
+        return hashlib.sha256(payload.encode()).hexdigest()
+
+    def save(self, *args, **kwargs):
+        if not self.entry_hash:
+            last = AuditEntry.objects.order_by("-created_at").last()
+            self.prev_hash = last.entry_hash if last else ""
+            self.entry_hash = self.compute_hash()
+        super().save(*args, **kwargs)

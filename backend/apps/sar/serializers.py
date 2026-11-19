@@ -1,0 +1,65 @@
+from rest_framework import serializers
+
+from apps.forms.models import FormParameter, FormSection, FormTemplate
+
+from .models import EvaluationCycle, SAR, SARValue
+
+
+class CycleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EvaluationCycle
+        fields = "__all__"
+
+
+class ParameterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FormParameter
+        fields = "__all__"
+
+
+class SectionSerializer(serializers.ModelSerializer):
+    parameters = ParameterSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = FormSection
+        fields = "__all__"
+
+
+class TemplateSerializer(serializers.ModelSerializer):
+    sections = SectionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = FormTemplate
+        fields = "__all__"
+
+
+class SARValueSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SARValue
+        fields = "__all__"
+
+
+class SARValueInputSerializer(serializers.Serializer):
+    parameter = serializers.UUIDField()
+    number = serializers.DecimalField(max_digits=10, decimal_places=2, required=False, allow_null=True)
+    amount_million = serializers.DecimalField(max_digits=10, decimal_places=3, required=False, allow_null=True)
+    option_value = serializers.CharField(required=False, allow_blank=True)
+    text = serializers.CharField(required=False, allow_blank=True)
+    rows = serializers.ListField(required=False)
+
+
+class SARSerializer(serializers.ModelSerializer):
+    employee_name = serializers.CharField(source="employee.full_name", read_only=True)
+    p_no = serializers.CharField(source="employee.p_no", read_only=True)
+    cycle_name = serializers.CharField(source="cycle.name", read_only=True)
+    template = TemplateSerializer(source="cycle.template", read_only=True)
+    values = SARValueSerializer(many=True, read_only=True)
+    breakdown = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SAR
+        fields = "__all__"
+
+    def get_breakdown(self, obj):
+        from .engine import score_sar
+        return score_sar(obj)

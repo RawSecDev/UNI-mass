@@ -1,0 +1,104 @@
+import secrets
+
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+from django.utils import timezone
+
+from apps.core.models import TimeStampedModel
+
+
+class User(AbstractUser):
+    email = models.EmailField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    p_no = models.CharField("employee number", max_length=20, unique=True, null=True, blank=True)
+    phone = models.CharField(max_length=32, blank=True)
+    totp_secret = models.CharField(max_length=64, blank=True)
+    totp_enabled = models.BooleanField(default=False)
+    is_active_account = models.BooleanField(default=True)
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["username"]
+
+    def __str__(self):
+        return self.get_full_name() or self.email
+
+
+class Role(models.TextChoices):
+    FACULTY = "FACULTY", "Faculty / Staff"
+    HOD = "HOD", "HoD / Chairman / Director"
+    PRINCIPAL = "PRINCIPAL", "Principal (constituent)"
+    DEAN = "DEAN", "Dean"
+    ORIC = "ORIC", "ORIC Officer"
+    VC = "VC", "Vice Chancellor"
+    REGISTRAR = "REGISTRAR", "Registrar / HR"
+    ADMIN = "ADMIN", "System Administrator"
+    AUDITOR = "AUDITOR", "Auditor"
+    GRIEVANCE = "GRIEVANCE", "Grievance Committee"
+    LAB_CLIENT = "LAB_CLIENT", "Lab Client"
+
+
+class Scope(models.TextChoices):
+    SELF = "SELF", "Self"
+    DEPARTMENT = "DEPARTMENT", "Department"
+    FACULTY = "FACULTY", "Faculty"
+    CAMPUS = "CAMPUS", "Campus"
+    UNIVERSITY = "UNIVERSITY", "University"
+
+
+class UserRole(TimeStampedModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="roles")
+    role = models.CharField(max_length=20, choices=Role.choices)
+    scope = models.CharField(max_length=20, choices=Scope.choices, default=Scope.SELF)
+    org_unit = models.ForeignKey(
+        "org.OrgUnit", null=True, blank=True, on_delete=models.SET_NULL
+    )
+
+    class Meta:
+        unique_together = ("user", "role", "org_unit")
+
+    def __str__(self):
+        return f"{self.user} · {self.role}@{self.scope}"
+
+
+class ClaimStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    OTP_SENT = "OTP_SENT", "OTP Sent"
+    VERIFIED = "VERIFIED", "Verified"
+    REJECTED = "REJECTED", "Rejected"
+    COMPLETED = "COMPLETED", "Completed"
+
+
+class AccountClaimRequest(TimeStampedModel):
+    p_no = models.CharField(max_length=20)
+    cnic = models.CharField(max_length=15)
+    email = models.EmailField()
+    status = models.CharField(
+        max_length=12, choices=ClaimStatus.choices, default=ClaimStatus.PENDING
+    )
+    rejection_reason = models.TextField(blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+
+class OTPChallenge(TimeStampedModel):
+    claim = models.ForeignKey(
+        AccountClaimRequest, on_delete=models.CASCADE, related_name="otps"
+    )
+    code = models.CharField(max_length=8)
+    channel = models.CharField(max_length=10, default="EMAIL")
+    expires_at = models.DateTimeField()
+    consumed = models.BooleanField(default=False)
+
+    @classmethod
+    def issue(cls, claim, ttl_minutes=10, channel="EMAIL"):
+        return cls.objects.create(
+            claim=claim,
+            code=f"{secrets.randbelow(10**6):06d}",
+            channel=channel,
+            expires_at=timezone.now() + timezone.timedelta(minutes=ttl_minutes),
+        )
+
+    @property
+    def valid(self):
+        return not self.consumed and timezone.now() < self.expires_at

@@ -1,0 +1,35 @@
+from rest_framework import decorators, response, status, viewsets
+
+from .models import TaskStatus, WorkflowTask
+from .serializers import ActSerializer, TaskSerializer
+from .services import act
+
+
+class InboxViewSet(viewsets.ReadOnlyModelViewSet):
+    """"My Pending" — per-authority queue."""
+
+    serializer_class = TaskSerializer
+
+    def get_queryset(self):
+        qs = WorkflowTask.objects.select_related(
+            "stage", "instance__definition", "assignee"
+        )
+        if self.request.query_params.get("all") == "1" and self.request.user.is_staff:
+            return qs
+        return qs.filter(assignee=self.request.user, status=TaskStatus.PENDING)
+
+    @decorators.action(detail=True, methods=["post"])
+    def act(self, request, pk=None):
+        task = self.get_queryset().filter(pk=pk).first()
+        if not task:
+            return response.Response({"detail": "Not your pending task."}, status=404)
+        s = ActSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            act(task, request.user, s.validated_data["action"],
+                comment=s.validated_data.get("comment", ""),
+                payload=s.validated_data.get("payload"),
+                ip=request.META.get("REMOTE_ADDR"))
+        except ValueError as e:
+            return response.Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        return response.Response({"detail": "Done."})
