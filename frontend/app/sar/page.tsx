@@ -62,15 +62,6 @@ function groupParams(params: Param[]) {
 const rowLabel = (p: Param, grouped: boolean) =>
   grouped && p.label.includes(" — ") ? p.label.split(" — ").slice(1).join(" — ") : p.label;
 
-function isEmptyValue(v?: Value) {
-  if (!v) return true;
-  return (
-    (v.number === undefined || v.number === null || v.number === "") &&
-    (v.amount_million === undefined || v.amount_million === null || v.amount_million === "") &&
-    !(v.rows?.length) && !v.option_value && !v.text && !(v.evidence?.length)
-  );
-}
-
 function SARPage() {
   const params = useSearchParams();
   const reviewId = params.get("id");
@@ -78,7 +69,7 @@ function SARPage() {
   const [sars, setSars] = useState<any[]>([]);
   const [sar, setSar] = useState<any>(null);
   const [tab, setTab] = useState("A");
-  const [showEmpty, setShowEmpty] = useState<Record<string, boolean>>({});
+
   const [draft, setDraft] = useState<Record<string, Value>>({});
   const [task, setTask] = useState<any>(null);
   const [saving, setSaving] = useState(false);
@@ -413,9 +404,7 @@ function SARPage() {
       if (last && last.key === g) last.params.push(p);
       else buckets.push({ key: g, params: [p] });
     }
-    const keep = (p: Param) =>
-      showEmpty[sec.key] || p.requires_evidence || !isEmptyValue(draft[p.id]);
-    const hiddenCount = sec.parameters.filter((p) => !keep(p)).length;
+
 
     return (
       <Panel key={sec.key}
@@ -440,7 +429,7 @@ function SARPage() {
           <div>
             {buckets.map((bucket) => {
               const band = bucket.key ? sec.group_meta?.[bucket.key] : undefined;
-              const bParams = bucket.params.filter(keep);
+              const bParams = bucket.params;
               if (!bParams.length) return null;
               const groups = groupParams(bParams);
               return (
@@ -495,39 +484,6 @@ function SARPage() {
                 </div>
               );
             })}
-            {hiddenCount > 0 && (
-              <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
-                <button
-                  className="uaf-button"
-                  style={{
-                    padding: "11px 26px", fontSize: 14, fontWeight: 700,
-                    borderRadius: 8, letterSpacing: 0.3,
-                    background: "#ffae00",
-                    border: "1px solid #d98e00",
-                    color: "#2a1a00",
-                    boxShadow: "0 2px 8px rgba(255, 174, 0, 0.3)",
-                  }}
-                  onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: true }))}>
-                  ▾ &nbsp;Show {hiddenCount} more parameter{hiddenCount > 1 ? "s" : ""}
-                </button>
-              </div>
-            )}
-            {showEmpty[sec.key] && hiddenCount === 0 && (
-              <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
-                <button
-                  className="uaf-button"
-                  style={{
-                    padding: "9px 22px", fontSize: 13, fontWeight: 700,
-                    borderRadius: 8,
-                    background: "#ffcf5c",
-                    border: "1px solid #d98e00",
-                    color: "#2a1a00",
-                  }}
-                  onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: false }))}>
-                  ▴ &nbsp;Hide empty parameters
-                </button>
-              </div>
-            )}
           </div>
         )}
 
@@ -688,33 +644,41 @@ function SARPage() {
             )}
 
             {/* ---------- category tabs ---------- */}
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "6px 0 16px" }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "nowrap", margin: "6px 0 16px" }}>
               {sections.map((s) => {
                 const active = tab === s.key;
                 const sc = secScore(s.key);
                 return (
                   <button key={s.key}
+                    className="sar-tab"
+                    title={`${s.key} · ${s.title}`}
                     onClick={() => setTab(s.key)}
                     style={{
-                      display: "flex", alignItems: "center", gap: 9,
-                      padding: "10px 16px", borderRadius: 9, cursor: "pointer",
-                      fontSize: 13, fontWeight: active ? 700 : 500,
-                      background: active ? "#ffae00" : "var(--uaf-panel-alt, rgba(128,128,128,.08))",
-                      color: active ? "#2a1a00" : "inherit",
-                      border: active ? "1.5px solid #d98e00" : "1.5px solid var(--uaf-gray-400, rgba(128,128,128,.35))",
-                      boxShadow: active ? "0 2px 10px rgba(255,174,0,.35)" : "none",
-                      transition: "all .15s ease",
+                      flex: "1 1 0", minWidth: 0,
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
+                      padding: "10px 8px", borderRadius: 9, cursor: "pointer",
+                      fontSize: 12.5, fontWeight: active ? 700 : 500,
+                      background: active
+                        ? "linear-gradient(180deg, rgba(255,200,80,.35), rgba(255,174,0,.28))"
+                        : "var(--uaf-panel-alt, rgba(128,128,128,.07))",
+                      color: "inherit",
+                      border: active ? "1.5px solid #e6a700" : "1.5px solid var(--uaf-gray-400, rgba(128,128,128,.35))",
+                      boxShadow: active
+                        ? "0 0 14px rgba(255,190,60,.45), inset 0 1px 0 rgba(255,220,120,.35)"
+                        : "none",
                     }}>
                     <span style={{
                       display: "inline-flex", alignItems: "center", justifyContent: "center",
-                      width: 24, height: 24, borderRadius: 6, fontWeight: 800, fontSize: 13,
-                      background: active ? "#2a1a00" : "var(--uaf-gray-1000, #666)",
-                      color: active ? "#ffae00" : "var(--uaf-background-100, #fff)",
+                      width: 22, height: 22, borderRadius: 6, fontWeight: 800, fontSize: 12,
+                      flexShrink: 0,
+                      background: "#ffae00", color: "#2a1a00",
                     }}>{s.key}</span>
-                    <span style={{ textAlign: "left" }}>{s.title}</span>
                     <span style={{
-                      fontSize: 11, fontFamily: "monospace",
-                      opacity: 0.75, fontWeight: 600,
+                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    }}>{s.title}</span>
+                    <span style={{
+                      fontSize: 10.5, fontFamily: "monospace", flexShrink: 0,
+                      opacity: 0.7, fontWeight: 600,
                     }}>{sc?.claimed?.toFixed(0) ?? "0"}/{sc?.max ?? s.max_marks}</span>
                   </button>
                 );
