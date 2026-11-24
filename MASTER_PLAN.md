@@ -305,22 +305,26 @@ article vs D)
 Full code-path review (all viewsets, workflow services, engine, evidence ACL,
 models). Items verified clean are listed so the review's coverage is clear.
 
-### A. Confirmed bugs
+### A. Confirmed bugs — **all 12 fixed & regression-tested (55/55 green)**
 
-| # | Issue | Where | Impact |
-|---|---|---|---|
-| 1 | `?all=1` returns ALL SARs+verified scores to any authenticated user — no role check | `sar/views.py get_queryset` | confidentiality breach — **live now** |
-| 2 | Resubmit after RETURN → duplicate pending tasks: RETURN re-opens prev-stage task AND `start_workflow` opens a new task on a new instance; stale task acts on dead instance | `services.act` RETURN + `sar/views.submit` | same SAR twice on one desk |
-| 3 | `assignee=None` dead-end — vacant post → invisible task → SAR stuck forever, no alert | `services._open_task` (assignees=[None]) | silent stall at 50-dept scale |
-| 4 | Self-verification: post-holder IS the subject → task lands on own desk; `act()` has no owner check → self-approve (proforma requires superior) | `services.resolve_assignees` + `act` | violates the paper's own rule |
-| 5 | `save_verified` not stage-gated — anyone with read access (incl. already-acted authorities) can rewrite verified scores post-action | `sar/views.save_verified` | silent post-hoc score edits |
-| 6 | ORIC blanket evidence access — `_can_view` gives ORIC role every file, linked or not | `evidence/views._can_view` | over-broad download rights |
-| 7 | Evidence `link` unvalidated — any model+object_id → attach files to others' records | `evidence/views.link` | record pollution / fake proof |
-| 8 | `prefill` overwrites user-typed values silently (`update_or_create` unconditional) | `sar/engine.prefill_sar` | data loss on click |
-| 9 | `decide_reopen`/`decide_grievance` role-only — Dean of Faculty A can reopen Faculty B's SAR | `sar/views` | jurisdiction leak |
-| 10 | Upload: no size cap, no MIME whitelist | `evidence/views.upload` | storage exhaustion / bad types |
-| 11 | `verify_audit --repair` silently re-chains — could mask tampering | `verify_audit` | governance hole — repair must itself be audited |
-| 12 | Reopen/grievance spam — no cooldown | `sar/views` | queue flooding |
+| # | Issue | Fix |
+|---|---|---|
+| 1 | `?all=1` SAR leak | jurisdiction-scoped: uni-wide roles / Dean→faculty / HoD→dept; others fall through to desk scope |
+| 2 | Resubmit → duplicate pending tasks | `submit` cancels stale pending tasks; RETURN no longer re-opens a dead prev-stage task |
+| 3 | `assignee=None` dead-end | vacant post → admin-desk fallback + `ROUTING_GAP` alerts to staff/Registrar |
+| 4 | Self-verification hole | subject filtered from resolved assignees in `_open_task` |
+| 5 | `save_verified` ungated | pending-desk-task gate (same as pen_picture) |
+| 6 | ORIC blanket evidence access | linked institutional files only |
+| 7 | Evidence `link` unvalidated | target must exist + caller must own the record |
+| 8 | `prefill` overwrites typed values | `SARValue.source` (MANUAL\|PREFILLED) — merges, never clobbers |
+| 9 | `decide_reopen` not scoped | Dean decides only within own faculty |
+| 10 | No upload validation | 10 MB cap + MIME whitelist (`validate_upload`, shared) |
+| 11 | `verify_audit --repair` silent | requires `--yes`; repair itself chain-logged (`AUDIT_REPAIR`) |
+| 12 | Reopen/grievance spam | open-grievance dedupe (reopen dedupe already existed) |
+
+Also fixed in the same pass: delegation loops (A→B→A) — chain-follow with
+visited-set, cycle keeps original holder. Regression suite:
+`apps/sar/tests/test_audit_fixes.py` — 17 tests.
 
 **Fix batches:**
 - **Batch A (workflow correctness):** #1 scope-gate, #2 cancel old pending
@@ -341,7 +345,7 @@ models). Items verified clean are listed so the review's coverage is clear.
   need bulk "accept claimed" + filtered queue
 - **Per-SAR activity timeline** — audit data exists; surface "who touched
   this SAR when" on the SAR page for owner+authorities (trust feature)
-- **Delegation loops** (A→B→A) unguarded
+- ~~**Delegation loops** (A→B→A) unguarded~~ — fixed (chain-follow + cycle guard)
 - **Retention jobs** — audit/notifications unbounded (§15 wants retention config)
 - **Cycle management UI** — open/close cycles, deadlines, routing rules:
   Django admin today, needs HR screens
