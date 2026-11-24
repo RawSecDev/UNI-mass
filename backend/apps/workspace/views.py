@@ -1,12 +1,13 @@
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework import permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import AttendanceRecord
+from apps.oric.models import Project, Publication, ResearchGrant
 from apps.people.models import Employee
-from apps.sar.models import EvaluationCycle
+from apps.sar.models import EvaluationCycle, SAR
 from apps.workflow.models import WorkflowTask
 
 from .models import CalendarEvent, EventScope
@@ -98,3 +99,46 @@ class AgendaView(APIView):
             })
 
         return Response({"from": frm, "to": to, "items": items})
+
+
+class EfficiencyView(APIView):
+    """Computed efficiency report — presence, desk SLA, SAR history, ORIC output."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        emp = _employee(user)
+
+        presence = AttendanceRecord.objects.filter(user=user)
+        tasks = WorkflowTask.objects.filter(assignee=user)
+        acted = tasks.filter(status="ACTED")
+        on_time = acted.filter(acted_at__date__lte=F("due_at")).count()
+
+        sars = []
+        if emp:
+            for s in SAR.objects.filter(employee=emp).select_related("cycle"):
+                sars.append({
+                    "cycle": s.cycle.name, "status": s.status,
+                    "claimed": str(s.total_claimed or ""), "verified": str(s.total_verified or ""),
+                    "grade": s.grade_label, "version": s.version,
+                })
+            oric = {
+                "publications": Publication.objects.filter(employee=emp, status="VERIFIED").count(),
+                "grants": ResearchGrant.objects.filter(employee=emp, status="VERIFIED").count(),
+                "projects": Project.objects.filter(employee=emp, status="VERIFIED").count(),
+            }
+        else:
+            oric = {"publications": 0, "grants": 0, "projects": 0}
+
+        return Response({
+            "employee": emp.full_name if emp else str(user),
+            "presence_days": presence.count(),
+            "last_presence": str(presence.first().date) if presence.exists() else None,
+            "tasks": {
+                "total": tasks.count(), "pending": tasks.filter(status="PENDING").count(),
+                "acted": acted.count(), "on_time": on_time,
+            },
+            "sars": sars,
+            "oric": oric,
+        })

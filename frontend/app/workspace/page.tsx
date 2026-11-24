@@ -32,6 +32,15 @@ export default function WorkspacePage() {
   const [msg, setMsg] = useState("");
   const { record } = useDutyToday();
   const [left, setLeft] = useState<number | null>(null);
+  const [wtab, setWtab] = useState("calendar");
+  const [meetings, setMeetings] = useState<any[]>([]);
+
+  useEffect(() => {
+    const from = iso(today), to = iso(new Date(today.getTime() + 90 * 864e5));
+    api<any>(`/v1/workspace/events/?from=${from}&to=${to}`)
+      .then((d) => setMeetings((d.results ?? d).filter((e: any) => e.kind === "MEETING")))
+      .catch(() => {});
+  }, []);
 
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
@@ -99,6 +108,65 @@ export default function WorkspacePage() {
           </span>
         </div>
 
+        {/* workspace tabs */}
+        <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+          {[["calendar", "▦ Calendar"], ["day", "◷ My Day"], ["meetings", "◉ Meetings"]].map(([k, l]) => {
+            const active = wtab === k;
+            return (
+              <button key={k} className="sar-tab" onClick={() => setWtab(k)} style={{
+                padding: "9px 20px", borderRadius: 9, cursor: "pointer", fontSize: 13,
+                fontWeight: active ? 700 : 500, color: "inherit",
+                background: active ? "linear-gradient(180deg, rgba(255,200,80,.35), rgba(255,174,0,.28))" : "var(--uaf-panel-alt, rgba(128,128,128,.07))",
+                border: active ? "1.5px solid #e6a700" : "1.5px solid var(--uaf-gray-400, rgba(128,128,128,.35))",
+                boxShadow: active ? "0 0 12px rgba(255,190,60,.4)" : "none",
+              }}>{l}</button>
+            );
+          })}
+        </div>
+
+        {wtab === "day" && (
+          <Panel title={`My Day — ${new Date(sel + "T00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}`}
+            badge={<span className="uaf-status">{(byDay[sel] ?? []).length} items</span>}>
+            <div style={{ padding: 12 }}>
+              <input className="uaf-input" type="date" value={sel} onChange={(e) => setSel(e.target.value)} style={{ marginBottom: 10, maxWidth: 200 }} />
+              {(byDay[sel] ?? []).length === 0 && <div className="uaf-muted">Free day — nothing scheduled.</div>}
+              <div style={{ borderLeft: "2px solid #e6a700", marginLeft: 8, paddingLeft: 18, display: "grid", gap: 12 }}>
+                {(byDay[sel] ?? []).slice().sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99")).map((it, i) => (
+                  <div key={i} style={{ position: "relative" }}>
+                    <span style={{ position: "absolute", left: -23.5, top: 4, width: 9, height: 9, borderRadius: "50%", background: (KIND_STYLE[it.kind] ?? KIND_STYLE.OTHER).dot, boxShadow: `0 0 8px ${(KIND_STYLE[it.kind] ?? KIND_STYLE.OTHER).dot}` }} />
+                    <div className="uaf-mono" style={{ fontSize: 11, opacity: .7 }}>{it.time ?? "all day"}</div>
+                    <div style={{ fontWeight: 650, fontSize: 14 }}>{it.title}</div>
+                    <div className="uaf-muted" style={{ fontSize: 12 }}>{(KIND_STYLE[it.kind] ?? KIND_STYLE.OTHER).label}{it.sub ? ` · ${it.sub}` : ""}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Panel>
+        )}
+
+        {wtab === "meetings" && (
+          <Panel title={`Meetings (${meetings.length})`} badge={<span className="uaf-status">next 90 days</span>}>
+            <div className="uaf-table-wrap">
+              <table className="uaf-table">
+                <thead><tr><th>When</th><th>Meeting</th><th>Location</th><th>Scope</th><th>Organizer</th></tr></thead>
+                <tbody>
+                  {meetings.map((m: any) => (
+                    <tr key={m.id}>
+                      <td className="uaf-mono">{new Date(m.start).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                      <td><strong>{m.title}</strong>{m.description && <div className="uaf-muted" style={{ fontSize: 11 }}>{m.description}</div>}</td>
+                      <td>{m.location || "—"}</td>
+                      <td><span className="uaf-status">{m.scope.toLowerCase()}</span></td>
+                      <td className="uaf-muted">{m.owner_name || "—"}</td>
+                    </tr>
+                  ))}
+                  {meetings.length === 0 && <tr><td colSpan={5} className="uaf-muted">No meetings scheduled.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        )}
+
+        {wtab === "calendar" && (
         <div className="uaf-grid" style={{ gridTemplateColumns: "2.1fr 1fr", alignItems: "start" }}>
           {/* month grid */}
           <Panel title={cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
@@ -199,6 +267,7 @@ export default function WorkspacePage() {
             </Panel>
           </div>
         </div>
+        )}
       </section>
     </>
   );
