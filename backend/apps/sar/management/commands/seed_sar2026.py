@@ -33,6 +33,10 @@ class Command(BaseCommand):
                 for extra in ("group", "note", "is_input_only"):
                     if extra in p:
                         rule[extra] = p[extra]
+                if p["key"] in T.PARAM_GROUPS:
+                    rule["group"] = T.PARAM_GROUPS[p["key"]]
+                if p["key"] in T.PARAM_NOTES:
+                    rule["note"] = T.PARAM_NOTES[p["key"]]
                 FormParameter.objects.update_or_create(
                     section=s, key=p["key"],
                     defaults={

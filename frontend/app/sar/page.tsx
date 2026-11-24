@@ -27,6 +27,7 @@ type Section = {
   title: string;
   max_marks?: string | null;
   help_text?: string;
+  group_meta?: Record<string, { title?: string; max?: string; help?: string }>;
   parameters: Param[];
 };
 
@@ -322,6 +323,11 @@ function SARPage() {
           {p.requires_evidence && (
             <span className="uaf-status" style={{ marginLeft: 8 }}>evidence req.</span>
           )}
+          {p.rule?.note && (
+            <div className="uaf-muted" style={{ fontSize: 11, marginTop: 3 }}>
+              {p.rule.note}
+            </div>
+          )}
           {(v.rows?.length ?? 0) > 0 && (
             <div className="uaf-muted" style={{ fontSize: 11, marginTop: 4 }}>
               {v.rows!.slice(0, 3).map((r: any) => r.title).join(" · ")}
@@ -407,14 +413,17 @@ function SARPage() {
   function renderSection(sec: Section) {
     const isOpen = open.has(sec.key);
     const secScore_ = secScore(sec.key);
-    const groups = groupParams(sec.parameters);
-    const visibleGroups = groups.map((g) => ({
-      ...g,
-      params: g.params.filter((p) =>
-        showEmpty[sec.key] || p.requires_evidence || !isEmptyValue(draft[p.id])),
-    })).filter((g) => g.params.length > 0);
-    const hiddenCount = sec.parameters.length -
-      visibleGroups.reduce((n, g) => n + g.params.length, 0);
+    // bucket params by sub-section band (A1/A2, F1–F4…) in template order
+    const buckets: { key: string; params: Param[] }[] = [];
+    for (const p of sec.parameters) {
+      const g = (p.rule?.group as string) ?? "";
+      const last = buckets[buckets.length - 1];
+      if (last && last.key === g) last.params.push(p);
+      else buckets.push({ key: g, params: [p] });
+    }
+    const keep = (p: Param) =>
+      showEmpty[sec.key] || p.requires_evidence || !isEmptyValue(draft[p.id]);
+    const hiddenCount = sec.parameters.filter((p) => !keep(p)).length;
 
     return (
       <Panel key={sec.key}
@@ -425,14 +434,27 @@ function SARPage() {
             {hasVerified && <> · verified <strong>{verifiedSubtotal(sec.key).toFixed(1)}</strong></>}
           </span>
         }>
+        {/* long-bar section toggle */}
         <button className="uaf-step"
           data-state={isOpen ? "active" : "idle"}
-          style={{ width: "100%", justifyContent: "space-between", marginBottom: isOpen ? 8 : 0 }}
+          style={{
+            width: "100%", justifyContent: "flex-start", gap: 14,
+            padding: "14px 18px", fontSize: 15, fontWeight: 600,
+            marginBottom: isOpen ? 10 : 0, borderRadius: 8,
+          }}
           onClick={() => toggle(sec.key)}>
-          <span>{isOpen ? "▾" : "▸"} Category {sec.key}</span>
-          <span className="uaf-muted" style={{ fontSize: 11 }}>
-            {sec.parameters.length} parameters{hiddenCount > 0 && isOpen ? ` · ${hiddenCount} empty hidden` : ""}
+          <span style={{
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            width: 34, height: 34, borderRadius: 6, fontWeight: 700, fontSize: 16,
+            background: "var(--uaf-accent, #6b8e23)", color: "#fff", flexShrink: 0,
+          }}>{sec.key}</span>
+          <span style={{ textAlign: "left" }}>
+            {sec.title}
+            <span className="uaf-muted" style={{ display: "block", fontSize: 11, fontWeight: 400 }}>
+              max {secScore_?.max ?? sec.max_marks} · {sec.parameters.length} parameters
+            </span>
           </span>
+          <span style={{ marginLeft: "auto", fontSize: 18 }}>{isOpen ? "▾" : "▸"}</span>
         </button>
 
         {isOpen && sec.help_text && (
@@ -446,46 +468,81 @@ function SARPage() {
         )}
 
         {isOpen && sec.key !== "G" && (
-          <div className="uaf-table-wrap">
-            <table className="uaf-table">
-              <thead>
-                <tr>
-                  <th>Parameter</th>
-                  <th style={{ width: 60 }}>Wt</th>
-                  <th style={{ width: 100 }}>{sec.parameters.some((p) => p.field_type === "MONEY_MILLION") ? "No. / M Rs" : "No."}</th>
-                  <th style={{ width: 80 }}>Score</th>
-                  <th style={{ width: 100 }}>Verified</th>
-                  <th>Evidence</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleGroups.map((g) => (
-                  <Fragment key={g.title}>
-                    {g.params.length > 1 && (
-                      <tr>
-                        <td colSpan={6} className="uaf-muted"
-                          style={{ fontWeight: 600, fontSize: 12, paddingTop: 10, background: "transparent" }}>
-                          {g.title}
-                        </td>
-                      </tr>
-                    )}
-                    {g.params.map((p) => renderRow(p, g.params.length > 1))}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            {buckets.map((bucket) => {
+              const band = bucket.key ? sec.group_meta?.[bucket.key] : undefined;
+              const bParams = bucket.params.filter(keep);
+              if (!bParams.length) return null;
+              const groups = groupParams(bParams);
+              return (
+                <div key={bucket.key || "_"} style={{ marginBottom: 14 }}>
+                  {band && (
+                    <>
+                      <div style={{
+                        display: "flex", justifyContent: "space-between", alignItems: "center",
+                        padding: "10px 14px", borderRadius: 6,
+                        background: "var(--uaf-panel-alt, rgba(128,128,128,.08))",
+                        borderLeft: "4px solid var(--uaf-accent, #6b8e23)",
+                      }}>
+                        <strong style={{ fontSize: 14 }}>{bucket.key} · {band.title}</strong>
+                        {band.max && <span className="uaf-badge">max {band.max}</span>}
+                      </div>
+                      {band.help && (
+                        <p className="uaf-muted" style={{ fontSize: 12, lineHeight: 1.5, margin: "6px 4px 8px" }}>
+                          {band.help}
+                        </p>
+                      )}
+                    </>
+                  )}
+                  <div className="uaf-table-wrap">
+                    <table className="uaf-table">
+                      <thead>
+                        <tr>
+                          <th>Parameter</th>
+                          <th style={{ width: 60 }}>Wt</th>
+                          <th style={{ width: 100 }}>{sec.parameters.some((p) => p.field_type === "MONEY_MILLION") ? "No. / M Rs" : "No."}</th>
+                          <th style={{ width: 80 }}>Score</th>
+                          <th style={{ width: 100 }}>Verified</th>
+                          <th>Evidence</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {groups.map((g) => (
+                          <Fragment key={g.title}>
+                            {g.params.length > 1 && (
+                              <tr>
+                                <td colSpan={6} className="uaf-muted"
+                                  style={{ fontWeight: 600, fontSize: 12, paddingTop: 10, background: "transparent" }}>
+                                  {g.title}
+                                </td>
+                              </tr>
+                            )}
+                            {g.params.map((p) => renderRow(p, g.params.length > 1))}
+                          </Fragment>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
             {hiddenCount > 0 && (
-              <button className="uaf-button uaf-button-secondary uaf-btn--compact"
-                style={{ marginTop: 8 }}
+              <button
+                className="uaf-button uaf-button-secondary"
+                style={{
+                  width: "100%", padding: "13px 16px", fontSize: 14, fontWeight: 600,
+                  borderStyle: "dashed", marginTop: 4,
+                }}
                 onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: true }))}>
-                Show {hiddenCount} empty parameter{hiddenCount > 1 ? "s" : ""}
+                ▾ Show {hiddenCount} more parameter{hiddenCount > 1 ? "s" : ""} (empty)
               </button>
             )}
             {showEmpty[sec.key] && hiddenCount === 0 && (
-              <button className="uaf-button uaf-button-secondary uaf-btn--compact"
-                style={{ marginTop: 8 }}
+              <button
+                className="uaf-button uaf-button-secondary"
+                style={{ width: "100%", padding: "10px 16px", fontSize: 13, marginTop: 4 }}
                 onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: false }))}>
-                Hide empty parameters
+                ▴ Hide empty parameters
               </button>
             )}
           </div>
@@ -493,7 +550,22 @@ function SARPage() {
 
         {/* G — pen picture lives inside its own category, like the paper */}
         {isOpen && sec.key === "G" && (
-          reviewer ? (
+          <div>
+            {/* G1/G2/G3 band legend — who marks what */}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+              {Object.entries(sec.group_meta ?? {}).map(([gk, gm]) => (
+                <div key={gk} style={{
+                  flex: "1 1 160px", padding: "10px 12px", borderRadius: 6,
+                  background: "var(--uaf-panel-alt, rgba(128,128,128,.08))",
+                  borderLeft: "3px solid var(--uaf-accent, #6b8e23)",
+                }}>
+                  <strong style={{ fontSize: 13 }}>{gk} · {gm.title}</strong>
+                  {gm.max && <span className="uaf-badge" style={{ marginLeft: 8 }}>max {gm.max}</span>}
+                  {gm.help && <div className="uaf-muted" style={{ fontSize: 11, marginTop: 4 }}>{gm.help}</div>}
+                </div>
+              ))}
+            </div>
+          {reviewer ? (
             <div style={{ padding: "8px 4px" }}>
               <p className="uaf-muted" style={{ fontSize: 12, marginBottom: 12 }}>
                 Pen picture — confidential, authority only. You write <strong>{penKey}</strong> at this stage.
@@ -520,7 +592,8 @@ function SARPage() {
               Category G (pen picture) is written by your authorities — HoD, Dean, VC —
               and is never visible to you. It contributes up to {secScore_?.max ?? 10} marks.
             </p>
-          )
+          )}
+          </div>
         )}
       </Panel>
     );

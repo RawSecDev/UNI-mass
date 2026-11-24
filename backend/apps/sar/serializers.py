@@ -19,10 +19,16 @@ class ParameterSerializer(serializers.ModelSerializer):
 
 class SectionSerializer(serializers.ModelSerializer):
     parameters = ParameterSerializer(many=True, read_only=True)
+    group_meta = serializers.SerializerMethodField()
 
     class Meta:
         model = FormSection
         fields = "__all__"
+
+    def get_group_meta(self, obj):
+        """Sub-section bands (A1/A2, F1–F4, G1–G3) — the paper's own parts."""
+        from apps.sar import template2026 as T
+        return T.SECTION_GROUPS.get(obj.key, {})
 
 
 class TemplateSerializer(serializers.ModelSerializer):
