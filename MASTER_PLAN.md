@@ -208,6 +208,39 @@ actions are *signed by the person*, not merely logged:
 - Upgrades today's hash-stamp "e-sign" into a real signature;
   `cryptography` package, keys rotated on compromise via admin
 
+### 6.5 Authority search & employee dossier (jurisdiction-scoped)
+
+Seniors must pull any subordinate's record for evaluation — but only
+**within their jurisdiction** (privacy stays enforced):
+
+| Role | Can search & view |
+|---|---|
+| HoD | employees + SARs of **own department** |
+| Dean | employees + SARs of **own faculty** |
+| VC / Registrar / ORIC | university-wide |
+| Admin / auditor | everything (audited) |
+| Faculty | own only |
+
+- `GET /people/employees/?search=<name|p_no|email>` — opened to authority
+  scope (today HR-only); non-own results via masked public serializer
+- `GET /sar/sars/?search=<name|p_no>` + `?employee=<id>` — scoped the same
+  way (today: own + acted desks only)
+- **`GET /people/employees/<id>/dossier/`** — the "evaluate a person in one
+  screen" endpoint: masked profile + full SAR history (status, claimed/
+  verified totals, grade, dossier link) + 5-year track + ORIC record
+  counts — every access logged to audit (viewing is itself auditable)
+- ⚠ **Bug to fix first:** `GET /sar/sars/?all=1` currently returns every
+  SAR (incl. verified scores) to ANY authenticated user with no role
+  check — must be gated to authority scope immediately.
+
+### 6.6 Notification channels
+
+| Channel | Status |
+|---|---|
+| In-app bell (`TASK_OPENED`, progress/return/reject/lock, ORIC, SLA) | ✅ live |
+| Email via Celery + `EmailTemplate` + `NotificationPreference` | ✅ live (console backend until SMTP creds) |
+| **Browser/OS push** (service worker + Web Push, VAPID keys) | **build** — notification plumbing already fans out to channels; push becomes the third delivery path, no redesign needed |
+
 ## 7. Formula coverage audit (SAR-2026)
 
 **Implemented & tested:** A1.1 ratio `(taught ÷ approved) × 18` + practical
@@ -244,9 +277,13 @@ article vs D)
 | 9 | **Result Certificate** — signed digest + QR verify endpoint + daily anchor email (§6.3) | **build** |
 | 10 | **Per-employee digital signatures** — keypair on profile, sign actions, signature image on dossier (§6.4) | **build** |
 | 11 | DB-level immutability — REVOKE UPDATE/DELETE on audit + locked-SAR tables (§6.3 #6) | migration |
+| 12 | ⚠ **Fix `?all=1` SAR bypass** — any user reads all SARs today | **urgent** |
+| 13 | Jurisdiction-scoped employee+SAR search + employee dossier endpoint (§6.5) | **build** |
 
 ### Phase 2 — Institution-wide workflow
 - Role screens for Registrar/HR (today Django admin is the stopgap)
+- **Browser/OS push notifications** — service worker + Web Push/VAPID;
+  third delivery channel on the existing notification fanout (§6.6)
 - Reports pack: dept SAR completion, authority turnaround, increment list,
   ORIC by faculty/year (2/15 exports exist)
 - Minutes/agenda, leave, other paper forms → same form-engine (the
