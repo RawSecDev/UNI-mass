@@ -77,7 +77,7 @@ function SARPage() {
 
   const [sars, setSars] = useState<any[]>([]);
   const [sar, setSar] = useState<any>(null);
-  const [open, setOpen] = useState<Set<string>>(new Set(["A"]));
+  const [tab, setTab] = useState("A");
   const [showEmpty, setShowEmpty] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<Record<string, Value>>({});
   const [task, setTask] = useState<any>(null);
@@ -161,14 +161,6 @@ function SARPage() {
       return next;
     });
     setMsg("Verified scores copied from claimed — adjust where needed.");
-  }
-
-  function toggle(key: string) {
-    setOpen((o) => {
-      const n = new Set(o);
-      n.has(key) ? n.delete(key) : n.add(key);
-      return n;
-    });
   }
 
   async function save() {
@@ -411,7 +403,7 @@ function SARPage() {
   }
 
   function renderSection(sec: Section) {
-    const isOpen = open.has(sec.key);
+    const isOpen = tab === sec.key;
     const secScore_ = secScore(sec.key);
     // bucket params by sub-section band (A1/A2, F1–F4…) in template order
     const buckets: { key: string; params: Param[] }[] = [];
@@ -434,30 +426,7 @@ function SARPage() {
             {hasVerified && <> · verified <strong>{verifiedSubtotal(sec.key).toFixed(1)}</strong></>}
           </span>
         }>
-        {/* long-bar section toggle */}
-        <button className="uaf-step"
-          data-state={isOpen ? "active" : "idle"}
-          style={{
-            width: "100%", justifyContent: "flex-start", gap: 14,
-            padding: "14px 18px", fontSize: 15, fontWeight: 600,
-            marginBottom: isOpen ? 10 : 0, borderRadius: 8,
-          }}
-          onClick={() => toggle(sec.key)}>
-          <span style={{
-            display: "inline-flex", alignItems: "center", justifyContent: "center",
-            width: 34, height: 34, borderRadius: 6, fontWeight: 700, fontSize: 16,
-            background: "var(--uaf-accent, #6b8e23)", color: "#fff", flexShrink: 0,
-          }}>{sec.key}</span>
-          <span style={{ textAlign: "left" }}>
-            {sec.title}
-            <span className="uaf-muted" style={{ display: "block", fontSize: 11, fontWeight: 400 }}>
-              max {secScore_?.max ?? sec.max_marks} · {sec.parameters.length} parameters
-            </span>
-          </span>
-          <span style={{ marginLeft: "auto", fontSize: 18 }}>{isOpen ? "▾" : "▸"}</span>
-        </button>
-
-        {isOpen && sec.help_text && (
+        {sec.help_text && (
           <p className="uaf-muted" style={{
             fontSize: 12, lineHeight: 1.5, margin: "2px 0 10px",
             padding: "8px 12px", borderLeft: "3px solid var(--uaf-accent, #888)",
@@ -467,7 +436,7 @@ function SARPage() {
           </p>
         )}
 
-        {isOpen && sec.key !== "G" && (
+        {sec.key !== "G" && (
           <div>
             {buckets.map((bucket) => {
               const band = bucket.key ? sec.group_meta?.[bucket.key] : undefined;
@@ -563,7 +532,7 @@ function SARPage() {
         )}
 
         {/* G — pen picture lives inside its own category, like the paper */}
-        {isOpen && sec.key === "G" && (
+        {sec.key === "G" && (
           <div>
             {/* G1/G2/G3 band legend — who marks what */}
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
@@ -718,8 +687,42 @@ function SARPage() {
               </div>
             )}
 
-            {/* ---------- category accordions ---------- */}
-            {sections.map(renderSection)}
+            {/* ---------- category tabs ---------- */}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "6px 0 16px" }}>
+              {sections.map((s) => {
+                const active = tab === s.key;
+                const sc = secScore(s.key);
+                return (
+                  <button key={s.key}
+                    onClick={() => setTab(s.key)}
+                    style={{
+                      display: "flex", alignItems: "center", gap: 9,
+                      padding: "10px 16px", borderRadius: 9, cursor: "pointer",
+                      fontSize: 13, fontWeight: active ? 700 : 500,
+                      background: active ? "#ffae00" : "var(--uaf-panel-alt, rgba(128,128,128,.08))",
+                      color: active ? "#2a1a00" : "inherit",
+                      border: active ? "1.5px solid #d98e00" : "1.5px solid var(--uaf-gray-400, rgba(128,128,128,.35))",
+                      boxShadow: active ? "0 2px 10px rgba(255,174,0,.35)" : "none",
+                      transition: "all .15s ease",
+                    }}>
+                    <span style={{
+                      display: "inline-flex", alignItems: "center", justifyContent: "center",
+                      width: 24, height: 24, borderRadius: 6, fontWeight: 800, fontSize: 13,
+                      background: active ? "#2a1a00" : "var(--uaf-gray-1000, #666)",
+                      color: active ? "#ffae00" : "var(--uaf-background-100, #fff)",
+                    }}>{s.key}</span>
+                    <span style={{ textAlign: "left" }}>{s.title}</span>
+                    <span style={{
+                      fontSize: 11, fontFamily: "monospace",
+                      opacity: 0.75, fontWeight: 600,
+                    }}>{sc?.claimed?.toFixed(0) ?? "0"}/{sc?.max ?? s.max_marks}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* ---------- active category panel ---------- */}
+            {sections.filter((s) => s.key === tab).map(renderSection)}
 
             {/* ---------- actions ---------- */}
             <div className="uaf-actions" style={{ marginTop: 20 }}>
