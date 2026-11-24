@@ -156,7 +156,7 @@ claim **provable, verifiable, and permanently recorded**.
 | 3 | Source badges (manual / prefilled / authority) — verifier knows which rows need scrutiny | ✅ live |
 | 4 | Verified-score column per parameter — authority accepts, not rubber-stamps | ✅ live |
 | 5 | Wrong claim → Reject + mandatory reason → DISQUALIFIED (proforma rule) | ✅ live |
-| 6 | **External-link evidence (`external_url`)** — faculty attaches clickable proof: journal/DOI page (D), award-letter URL (B), **LMS course link (A1.2 — the proforma itself demands "evidence available on LMS")**, NCBI accession (C6), conference page, Scopus/WoS profile. Verifier clicks → opens source → marks row | **build** |
+| 6 | **External-link evidence (`external_url`)** — faculty attaches clickable proof: journal/DOI page (D), award-letter URL (B), **LMS course link (A1.2 — the proforma itself demands "evidence available on LMS")**, NCBI accession (C6), conference page, Scopus/WoS profile. Verifier clicks → opens source → marks row | ✅ built — `EvidenceLink.url` + `POST /sars/{id}/evidence_url` + 🔗 attach/chips |
 | 7 | **Verifier checklist UI** — `claim · evidence → verified` per row, ✓ per row + "Accept all" | in §5 spec |
 | 8 | **ORIC cross-reference panel** — prefilled rows expand to the underlying verified register record | in §5 spec |
 | 9 | **Duplicate-claim detection** — same publication/grant claimed by two employees → flag on DOI/title/award-no match | **build** |
