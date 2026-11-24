@@ -69,6 +69,16 @@ class SARApiTest(TestCase):
                         format="json")
         self.c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
 
+    @staticmethod
+    def _fill(sar):
+        """One filled parameter so the SAR is submittable."""
+        from apps.forms.models import FormParameter
+        from apps.sar.models import SARValue
+        p = FormParameter.objects.filter(
+            section__template=sar.cycle.template, field_type="COUNT_WEIGHT"
+        ).exclude(rule__has_key="formula").first()
+        SARValue.objects.create(sar=sar, parameter=p, number=1)
+
     def test_owner_can_fetch_own_sar(self):
         u = _user("a@t.edu")
         emp = _employee(u, "T-A", self.dept, self.fac)
@@ -102,6 +112,7 @@ class SARApiTest(TestCase):
         emp = _employee(u, "T-A", self.dept, self.fac)
         sar = SAR.objects.create(
             cycle=self.cycle, employee=emp, status=SARStatus.REOPENED)
+        self._fill(sar)
         self._auth("a@t.edu")
         r = self.c.post(f"/api/v1/sar/sars/{sar.pk}/submit")
         self.assertEqual(r.status_code, 200)
@@ -135,6 +146,17 @@ class SARApiTest(TestCase):
         r = self.c.post(f"/api/v1/sar/sars/{sar.pk}/pen_picture",
                         {"stage_key": "G1", "marks": 4}, format="json")
         self.assertEqual(r.status_code, 403)  # owner can't write own G marks
+
+    def test_empty_sar_cannot_submit(self):
+        u = _user("a@t.edu")
+        emp = _employee(u, "T-A", self.dept, self.fac)
+        sar = SAR.objects.create(cycle=self.cycle, employee=emp)
+        self._auth("a@t.edu")
+        r = self.c.post(f"/api/v1/sar/sars/{sar.pk}/submit")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("empty", r.data["detail"].lower())
+        sar.refresh_from_db()
+        self.assertEqual(sar.status, SARStatus.DRAFT)
 
     def test_list_has_no_breakdown_nplus1(self):
         u = _user("a@t.edu")
