@@ -279,6 +279,10 @@ article vs D)
 | 11 | DB-level immutability — REVOKE UPDATE/DELETE on audit + locked-SAR tables (§6.3 #6) | migration |
 | 12 | ⚠ **Fix `?all=1` SAR bypass** — any user reads all SARs today | **urgent** |
 | 13 | Jurisdiction-scoped employee+SAR search + employee dossier endpoint (§6.5) | **build** |
+| 14 | **Batch A workflow correctness** (§9.A): task-dedup on resubmit, vacant-post fallback+alert, skip-self rule, `save_verified` pending-task gate | **build** |
+| 15 | **Batch B access hygiene** (§9.A): ORIC evidence scoping, link validation, prefill merge, jurisdiction on reopen/grieve | **build** |
+| 16 | **Batch C hardening** (§9.A): upload caps, repair governance, cooldowns, retention job | next cycle |
+| 17 | Bulk authority actions + per-SAR activity timeline (§9.B) | next cycle |
 
 ### Phase 2 — Institution-wide workflow
 - Role screens for Registrar/HR (today Django admin is the stopgap)
@@ -296,7 +300,69 @@ article vs D)
 - Hardening: field encryption (CNIC/bank), CSP, load test, a11y
 - Arts/Hum/SS proforma (**still needs the document**)
 
-## 9. Risks / things only you can supply
+## 9. Engineering audit — findings & fix batches (2026-11-24)
+
+Full code-path review (all viewsets, workflow services, engine, evidence ACL,
+models). Items verified clean are listed so the review's coverage is clear.
+
+### A. Confirmed bugs
+
+| # | Issue | Where | Impact |
+|---|---|---|---|
+| 1 | `?all=1` returns ALL SARs+verified scores to any authenticated user — no role check | `sar/views.py get_queryset` | confidentiality breach — **live now** |
+| 2 | Resubmit after RETURN → duplicate pending tasks: RETURN re-opens prev-stage task AND `start_workflow` opens a new task on a new instance; stale task acts on dead instance | `services.act` RETURN + `sar/views.submit` | same SAR twice on one desk |
+| 3 | `assignee=None` dead-end — vacant post → invisible task → SAR stuck forever, no alert | `services._open_task` (assignees=[None]) | silent stall at 50-dept scale |
+| 4 | Self-verification: post-holder IS the subject → task lands on own desk; `act()` has no owner check → self-approve (proforma requires superior) | `services.resolve_assignees` + `act` | violates the paper's own rule |
+| 5 | `save_verified` not stage-gated — anyone with read access (incl. already-acted authorities) can rewrite verified scores post-action | `sar/views.save_verified` | silent post-hoc score edits |
+| 6 | ORIC blanket evidence access — `_can_view` gives ORIC role every file, linked or not | `evidence/views._can_view` | over-broad download rights |
+| 7 | Evidence `link` unvalidated — any model+object_id → attach files to others' records | `evidence/views.link` | record pollution / fake proof |
+| 8 | `prefill` overwrites user-typed values silently (`update_or_create` unconditional) | `sar/engine.prefill_sar` | data loss on click |
+| 9 | `decide_reopen`/`decide_grievance` role-only — Dean of Faculty A can reopen Faculty B's SAR | `sar/views` | jurisdiction leak |
+| 10 | Upload: no size cap, no MIME whitelist | `evidence/views.upload` | storage exhaustion / bad types |
+| 11 | `verify_audit --repair` silently re-chains — could mask tampering | `verify_audit` | governance hole — repair must itself be audited |
+| 12 | Reopen/grievance spam — no cooldown | `sar/views` | queue flooding |
+
+**Fix batches:**
+- **Batch A (workflow correctness):** #1 scope-gate, #2 cancel old pending
+  tasks on resubmit (+RETURN lands on owner, not prev stage), #3 vacant-post
+  fallback → next resolvable authority + admin alert, #4 skip-self → superior,
+  #5 pending-task gate on save_verified
+- **Batch B (access hygiene):** #6 ORIC evidence→linked-records only, #7
+  validate link targets are editable by caller, #8 prefill merges (never
+  overwrites user edits — fill empty only, mark conflicts), #9 jurisdiction
+  on reopen/grievance decisions
+- **Batch C (hardening):** #10 upload caps+MIME list, #11 repair governance
+  (confirm + audit the repair), #12 cooldowns, delegation-loop guard,
+  audit/notification retention job
+
+### B. Scale / UX gaps (tender lens)
+
+- **Bulk authority actions** — Dean verifying ~80 SARs one-by-one won't fly;
+  need bulk "accept claimed" + filtered queue
+- **Per-SAR activity timeline** — audit data exists; surface "who touched
+  this SAR when" on the SAR page for owner+authorities (trust feature)
+- **Delegation loops** (A→B→A) unguarded
+- **Retention jobs** — audit/notifications unbounded (§15 wants retention config)
+- **Cycle management UI** — open/close cycles, deadlines, routing rules:
+  Django admin today, needs HR screens
+- **JWT in localStorage** — XSS-exfiltable; rotation+blacklist pending
+- **e-sign stamp** = sha256 of public inputs — forgeable (superseded by §6.4)
+- **Employee transfer mid-cycle** — resolves authority at task-open (new
+  dept's HoD gets it) — accepted behavior, document it
+
+### C. Verified clean this pass
+
+Deadline keys match seed (`faculty`/`hod_review`/`dean_review`/`vc_review` —
+submit gate works) · snapshots preserved across relock · `pick_definition`
+priority+fallback · inbox `?all=1` staff-gated · `save_verified` blocks the
+subject · `SARPerformanceYear` idempotent on relock · parallel-stage
+sibling-cancel · section weights = docx (A40 B15 C7 D13 E5 F10 G10 = 100)
+· 80 params seeded
+
+**Still unverified:** param-by-param seed vs docx text diff (weights/labels)
+— needs SME review pass; A2 conditional caps + proportionate-A live behavior.
+
+## 10. Risks / things only you can supply
 
 1. **Real employee master data** (P.No, CNIC, email, dept, designation) —
    `import_employees` is ready; we need their HR export
@@ -307,8 +373,16 @@ article vs D)
    replacing? Worth asking before the demo
 6. **Grade-band merged cells** (Assoc/Prof ≤40, 70–79 — confirm my reading)
 7. **Where it runs** — on-prem server vs hosted; affects install/backup plan
+8. **SME review of seeded proforma** — 80 params seeded vs docx; needs a
+   domain expert's line-by-line pass (labels, weights, caps, footnotes)
+9. **Signature images** — for §6.4 dossier stamps, collect faculty scanned
+   signatures (private evidence type, HR upload)
+10. **Signing-key policy** (§6.4) — server KEK (simple) vs password-wrapped
+    keys (stronger, re-wrap on password change) — decide before build
+11. **Push provider** — self-hosted Web Push (VAPID, free) vs a paid
+    service; works offline-PWA either way
 
-## 10. My recommended next moves (in order)
+## 11. My recommended next moves (in order)
 
 1. **Rebuild `/sar` as the paper-faithful form (§5)** — biggest perceived-value
    win; it's what they'll judge in the demo
