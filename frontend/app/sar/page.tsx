@@ -527,32 +527,37 @@ function SARPage() {
               );
             })}
             {hiddenCount > 0 && (
-              <button
-                className="uaf-button"
-                style={{
-                  width: "100%", padding: "14px 16px", fontSize: 14, fontWeight: 600,
-                  marginTop: 6, borderRadius: 8, letterSpacing: 0.2,
-                  background: "var(--uaf-amber-100)",
-                  border: "1.5px solid var(--uaf-amber-900)",
-                  color: "var(--uaf-amber-900)",
-                }}
-                onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: true }))}>
-                ▾ &nbsp;Show {hiddenCount} more parameter{hiddenCount > 1 ? "s" : ""} — tap to expand
-              </button>
+              <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
+                <button
+                  className="uaf-button"
+                  style={{
+                    padding: "11px 26px", fontSize: 14, fontWeight: 700,
+                    borderRadius: 8, letterSpacing: 0.3,
+                    background: "#ffae00",
+                    border: "1px solid #d98e00",
+                    color: "#2a1a00",
+                    boxShadow: "0 2px 8px rgba(255, 174, 0, 0.3)",
+                  }}
+                  onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: true }))}>
+                  ▾ &nbsp;Show {hiddenCount} more parameter{hiddenCount > 1 ? "s" : ""}
+                </button>
+              </div>
             )}
             {showEmpty[sec.key] && hiddenCount === 0 && (
-              <button
-                className="uaf-button"
-                style={{
-                  width: "100%", padding: "12px 16px", fontSize: 13, fontWeight: 600,
-                  marginTop: 6, borderRadius: 8,
-                  background: "var(--uaf-amber-100)",
-                  border: "1.5px solid color-mix(in srgb, var(--uaf-amber-900) 40%, transparent)",
-                  color: "var(--uaf-amber-900)",
-                }}
-                onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: false }))}>
-                ▴ &nbsp;Hide empty parameters
-              </button>
+              <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
+                <button
+                  className="uaf-button"
+                  style={{
+                    padding: "9px 22px", fontSize: 13, fontWeight: 700,
+                    borderRadius: 8,
+                    background: "#ffcf5c",
+                    border: "1px solid #d98e00",
+                    color: "#2a1a00",
+                  }}
+                  onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: false }))}>
+                  ▴ &nbsp;Hide empty parameters
+                </button>
+              </div>
             )}
           </div>
         )}
