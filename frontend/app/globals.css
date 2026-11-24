@@ -129,7 +129,7 @@ body {
 	align-items: center;
 	flex-direction: row;
 	justify-content: flex-start;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	gap: 10px 24px;
 	width: 100%;
 	height: auto;
@@ -162,12 +162,17 @@ body {
 	clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
+.uaf-topbar > * {
+	flex-shrink: 0;
+}
+
 .uaf-nav {
 	display: flex;
 	align-items: center;
 	flex-direction: row;
 	gap: 4px;
-	flex: 1;
+	flex: 1 1 auto;
+	min-width: 0;
 	width: auto;
 	margin-left: 0;
 	overflow-x: auto;
