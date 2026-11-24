@@ -97,6 +97,7 @@ body {
 
 .uaf-shell {
 	display: block;
+	box-sizing: border-box;
 	width: 100%;
 	max-width: none;
 	min-height: 100vh;
