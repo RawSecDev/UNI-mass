@@ -139,6 +139,11 @@ class AuditFixTest(TestCase):
         stale = inst.tasks.get()
         sar.status = SARStatus.RETURNED  # status_hint advanced it; restore
         sar.save(update_fields=["status"])
+        from apps.forms.models import FormParameter
+        p = FormParameter.objects.filter(
+            section__template=self.cycle.template, field_type="COUNT_WEIGHT"
+        ).exclude(rule__has_key="formula").first()
+        SARValue.objects.create(sar=sar, parameter=p, number=1)
         self._auth("a@t.edu")
         r = self.c.post(f"/api/v1/sar/sars/{sar.pk}/submit")
         self.assertEqual(r.status_code, 200)

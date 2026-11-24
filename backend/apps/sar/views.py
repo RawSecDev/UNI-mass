@@ -152,6 +152,14 @@ class SARViewSet(viewsets.ModelViewSet):
             return response.Response(
                 {"detail": f"Faculty submission closed on {dl.due_date}."}, status=400
             )
+        # empty reports must not be sent — at least one parameter filled
+        def _filled(v):
+            return (v.number is not None or v.amount_million is not None
+                    or v.rows or v.option_value or v.text)
+        if not any(_filled(v) for v in sar.values.all()):
+            return response.Response(
+                {"detail": "Cannot submit an empty SAR — fill at least "
+                           "one parameter first."}, status=400)
         # evidence-required parameters must carry at least one link
         missing_ev = (
             sar.values.filter(parameter__requires_evidence=True)
@@ -172,6 +180,9 @@ class SARViewSet(viewsets.ModelViewSet):
         ).update(status=TaskStatus.CANCELLED)
         # score + persist claimed totals before routing
         breakdown = score_sar(sar)
+        if not breakdown["grand"]:
+            return response.Response(
+                {"detail": "SAR total is 0 — nothing to evaluate."}, status=400)
         sar.total_claimed = breakdown["grand"]
         instance = start_workflow(sar, submitted_by=request.user, doc_type="SAR")
         sar.workflow_instance = instance
