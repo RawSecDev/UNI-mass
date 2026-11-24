@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { Hero, Panel, StatusPill } from "@/components/bits";
@@ -31,7 +31,9 @@ type Section = {
 
 type Value = {
   parameter: string; number?: string | null; amount_million?: string | null;
+  option_value?: string; text?: string;
   rows?: any[]; verified_score?: string | null; verifier_comment?: string;
+  source?: string;
   evidence?: { file_id: string; name: string; sha256?: string }[];
 };
 
@@ -39,15 +41,42 @@ const PEN_STAGE: Record<string, string> = {
   hod_review: "G1", dean_review: "G2", vc_review: "G3",
 };
 
+/** Group adjacent params sharing a label prefix before " — " into paper-style
+ * sub-tables: "PhD theses produced — Supervisor/Co-supervisor/Member" becomes
+ * one sub-table titled "PhD theses produced" with three role rows. */
+function groupParams(params: Param[]) {
+  const groups: { title: string; params: Param[] }[] = [];
+  for (const p of params) {
+    const prefix = p.label.includes(" — ") ? p.label.split(" — ")[0] : p.label;
+    const last = groups[groups.length - 1];
+    if (last && last.title === prefix) last.params.push(p);
+    else groups.push({ title: prefix, params: [p] });
+  }
+  return groups;
+}
+
+const rowLabel = (p: Param, grouped: boolean) =>
+  grouped && p.label.includes(" — ") ? p.label.split(" — ").slice(1).join(" — ") : p.label;
+
+function isEmptyValue(v?: Value) {
+  if (!v) return true;
+  return (
+    (v.number === undefined || v.number === null || v.number === "") &&
+    (v.amount_million === undefined || v.amount_million === null || v.amount_million === "") &&
+    !(v.rows?.length) && !v.option_value && !v.text && !(v.evidence?.length)
+  );
+}
+
 function SARPage() {
   const params = useSearchParams();
   const reviewId = params.get("id");
 
   const [sars, setSars] = useState<any[]>([]);
   const [sar, setSar] = useState<any>(null);
-  const [cat, setCat] = useState("A");
+  const [open, setOpen] = useState<Set<string>>(new Set(["A"]));
+  const [showEmpty, setShowEmpty] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<Record<string, Value>>({});
-  const [task, setTask] = useState<any>(null);   // my pending task for this SAR
+  const [task, setTask] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [pen, setPen] = useState({ marks: "", comments: "" });
@@ -74,7 +103,9 @@ function SARPage() {
     (s.values ?? []).forEach((v: any) => {
       map[v.parameter] = {
         parameter: v.parameter, number: v.number, amount_million: v.amount_million,
-        rows: v.rows, verified_score: v.verified_score, verifier_comment: v.verifier_comment,
+        option_value: v.option_value, text: v.text,
+        rows: v.rows, verified_score: v.verified_score,
+        verifier_comment: v.verifier_comment, source: v.source,
         evidence: v.evidence ?? [],
       };
     });
@@ -82,14 +113,58 @@ function SARPage() {
   }
 
   const sections: Section[] = useMemo(() => sar?.template?.sections ?? [], [sar]);
-  const active = sections.find((s) => s.key === cat);
   const breakdown = sar?.breakdown;
-  const reviewer = !!task;                    // I hold a pending task on this SAR
+  const reviewer = !!task;
   const editable = sar && !reviewer && ["DRAFT", "RETURNED", "REOPENED"].includes(sar.status);
   const penKey = PEN_STAGE[task?.stage_key ?? ""] ?? "G";
 
+  const pscore = (k: string) => breakdown?.params?.[k];
+  const secScore = (k: string) => breakdown?.sections?.[k];
+
+  /** Verified subtotal per section: verified ?? claimed, capped at max —
+   * same rule as save_verified on the backend. */
+  function verifiedSubtotal(key: string) {
+    const ps = breakdown?.params ?? {};
+    let sum = 0;
+    for (const p of Object.values<any>(ps)) {
+      if (p.section !== key) continue;
+      sum += p.verified ?? p.claimed ?? 0;
+    }
+    const max = secScore(key)?.max;
+    return max !== undefined && max !== null ? Math.min(sum, max) : sum;
+  }
+
+  const hasVerified = (breakdown?.params ?? {}) &&
+    Object.values<any>(breakdown?.params ?? {}).some((p) => p.verified != null);
+
   function setVal(paramId: string, patch: Partial<Value>) {
     setDraft((d) => ({ ...d, [paramId]: { ...d[paramId], parameter: paramId, ...patch } }));
+  }
+
+  function acceptAllClaimed() {
+    if (!sar) return;
+    const ps = breakdown?.params ?? {};
+    setDraft((d) => {
+      const next = { ...d };
+      for (const sec of sections) {
+        for (const p of sec.parameters) {
+          const claimed = ps[p.key]?.claimed;
+          if (claimed && claimed > 0) {
+            next[p.id] = { ...next[p.id], parameter: p.id, verified_score: String(claimed) };
+          }
+        }
+      }
+      return next;
+    });
+    setMsg("Verified scores copied from claimed — adjust where needed.");
+  }
+
+  function toggle(key: string) {
+    setOpen((o) => {
+      const n = new Set(o);
+      n.has(key) ? n.delete(key) : n.add(key);
+      return n;
+    });
   }
 
   async function save() {
@@ -139,13 +214,17 @@ function SARPage() {
 
   async function actOnTask(action: string) {
     if (!task) return;
+    const comment = (action === "RETURN" || action === "REJECT")
+      ? prompt(`${action === "RETURN" ? "Return" : "Reject"} reason (required):`) ?? ""
+      : "";
+    if ((action === "RETURN" || action === "REJECT") && !comment.trim()) return;
     setActing(true);
     try {
       await api(`/v1/workflow/inbox/${task.id}/act`, {
-        method: "POST", body: JSON.stringify({ action }),
+        method: "POST", body: JSON.stringify({ action, comment }),
       });
       setTask(null);
-      setMsg(`${action} — moved to next stage.`);
+      setMsg(`${action} — moved on.`);
       await loadSar(sar.id);
     } catch (e: any) { setMsg(e.message); }
     setActing(false);
@@ -156,7 +235,7 @@ function SARPage() {
     setSaving(true); setMsg("");
     try {
       const r = await api<any>(`/v1/sar/sars/${sar.id}/prefill`, { method: "POST" });
-      setMsg(`Prefilled ${r.created + r.updated} parameters from verified records.`);
+      setMsg(`Prefilled ${r.created + r.updated} parameters from verified records (typed values kept).`);
       await loadSar(sar.id);
     } catch (e: any) { setMsg(e.message); }
     setSaving(false);
@@ -192,9 +271,6 @@ function SARPage() {
     } catch (e: any) { setMsg(e.message); }
   }
 
-  const pscore = (k: string) => breakdown?.params?.[k];
-  const secScore = (k: string) => breakdown?.sections?.[k];
-
   async function uploadEvidence(paramId: string, file: File) {
     if (!sar || !file) return;
     const fd = new FormData();
@@ -215,6 +291,199 @@ function SARPage() {
     }
   }
 
+  function renderRow(p: Param, grouped: boolean) {
+    const v = draft[p.id] ?? {};
+    const isMoney = p.field_type === "MONEY_MILLION";
+    const claimed = pscore(p.key)?.claimed;
+    const verified = pscore(p.key)?.verified;
+    const hasW = p.weight !== null && p.weight !== undefined;
+    return (
+      <tr key={p.id}>
+        <td style={{ maxWidth: 380, paddingLeft: grouped ? 18 : undefined }}>
+          {rowLabel(p, grouped)}
+          {p.requires_evidence && (
+            <span className="uaf-status" style={{ marginLeft: 8 }}>evidence req.</span>
+          )}
+          {(v.rows?.length ?? 0) > 0 && (
+            <div className="uaf-muted" style={{ fontSize: 11, marginTop: 4 }}>
+              {v.rows!.slice(0, 3).map((r: any) => r.title).join(" · ")}
+              {v.rows!.length > 3 && ` +${v.rows!.length - 3} more`}
+            </div>
+          )}
+        </td>
+        {/* wt × no = score — the paper's arithmetic, shown inline */}
+        <td className="uaf-mono uaf-muted" style={{ whiteSpace: "nowrap" }}>
+          {hasW ? `${Number(p.weight)} ×` : "—"}
+        </td>
+        <td style={{ width: 100 }}>
+          {p.data_source === "AUTHORITY" ? (
+            <span className="uaf-muted">authority</span>
+          ) : (
+            <input
+              className="uaf-input uaf-mono" type="number" step="any" min={0}
+              style={{ height: 32 }} disabled={!editable}
+              placeholder="0"
+              value={(isMoney ? v.amount_million : v.number) ?? ""}
+              onChange={(e) => setVal(p.id, isMoney
+                ? { amount_million: e.target.value || null }
+                : { number: e.target.value || null })}
+            />
+          )}
+        </td>
+        <td className="uaf-mono" style={{ whiteSpace: "nowrap" }}>
+          {claimed !== undefined && claimed !== null ? `= ${claimed.toFixed(2)}` : "= —"}
+        </td>
+        <td style={{ width: 100 }}>
+          {reviewer ? (
+            <input
+              className="uaf-input uaf-mono" type="number" step="any" min={0}
+              style={{ height: 32 }}
+              value={v.verified_score ?? ""}
+              placeholder={claimed?.toFixed(1)}
+              onChange={(e) => setVal(p.id, { verified_score: e.target.value || null })}
+            />
+          ) : (
+            <span className="uaf-mono">{verified?.toFixed(2) ?? "—"}</span>
+          )}
+        </td>
+        <td style={{ minWidth: 110 }}>
+          {(v.evidence ?? []).map((ev) => (
+            <a key={ev.file_id} className="uaf-status uaf-status-verified"
+              style={{ display: "block", marginBottom: 4, textDecoration: "none" }}
+              href={`/api/v1/evidence/files/${ev.file_id}/download`}
+              title={`sha256 ${ev.sha256 ?? ""}`}>
+              ⤓ {ev.name.length > 20 ? ev.name.slice(0, 18) + "…" : ev.name}
+            </a>
+          ))}
+          {(editable || reviewer) && (
+            <label className="uaf-button uaf-button-secondary uaf-btn--compact"
+              style={{ cursor: "pointer" }} title="Attach evidence">
+              📎
+              <input type="file" hidden
+                onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
+            </label>
+          )}
+          {v.source === "PREFILLED" && (
+            <span className="uaf-status uaf-status-verified" style={{ marginLeft: 4 }}
+              title="Prefilled from ORIC-verified records">✓</span>
+          )}
+        </td>
+      </tr>
+    );
+  }
+
+  function renderSection(sec: Section) {
+    const isOpen = open.has(sec.key);
+    const secScore_ = secScore(sec.key);
+    const groups = groupParams(sec.parameters);
+    const visibleGroups = groups.map((g) => ({
+      ...g,
+      params: g.params.filter((p) =>
+        showEmpty[sec.key] || p.requires_evidence || !isEmptyValue(draft[p.id])),
+    })).filter((g) => g.params.length > 0);
+    const hiddenCount = sec.parameters.length -
+      visibleGroups.reduce((n, g) => n + g.params.length, 0);
+
+    return (
+      <Panel key={sec.key}
+        title={`${sec.key} · ${sec.title}`}
+        badge={
+          <span className="uaf-mono" style={{ fontSize: 12 }}>
+            claimed <strong>{secScore_?.claimed?.toFixed(1) ?? "0"}</strong> / {secScore_?.max ?? sec.max_marks}
+            {hasVerified && <> · verified <strong>{verifiedSubtotal(sec.key).toFixed(1)}</strong></>}
+          </span>
+        }>
+        <button className="uaf-step"
+          data-state={isOpen ? "active" : "idle"}
+          style={{ width: "100%", justifyContent: "space-between", marginBottom: isOpen ? 8 : 0 }}
+          onClick={() => toggle(sec.key)}>
+          <span>{isOpen ? "▾" : "▸"} Category {sec.key}</span>
+          <span className="uaf-muted" style={{ fontSize: 11 }}>
+            {sec.parameters.length} parameters{hiddenCount > 0 && isOpen ? ` · ${hiddenCount} empty hidden` : ""}
+          </span>
+        </button>
+
+        {isOpen && sec.key !== "G" && (
+          <div className="uaf-table-wrap">
+            <table className="uaf-table">
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th style={{ width: 60 }}>Wt</th>
+                  <th style={{ width: 100 }}>{sec.parameters.some((p) => p.field_type === "MONEY_MILLION") ? "No. / M Rs" : "No."}</th>
+                  <th style={{ width: 80 }}>Score</th>
+                  <th style={{ width: 100 }}>Verified</th>
+                  <th>Evidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleGroups.map((g) => (
+                  <Fragment key={g.title}>
+                    {g.params.length > 1 && (
+                      <tr>
+                        <td colSpan={6} className="uaf-muted"
+                          style={{ fontWeight: 600, fontSize: 12, paddingTop: 10, background: "transparent" }}>
+                          {g.title}
+                        </td>
+                      </tr>
+                    )}
+                    {g.params.map((p) => renderRow(p, g.params.length > 1))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+            {hiddenCount > 0 && (
+              <button className="uaf-button uaf-button-secondary uaf-btn--compact"
+                style={{ marginTop: 8 }}
+                onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: true }))}>
+                Show {hiddenCount} empty parameter{hiddenCount > 1 ? "s" : ""}
+              </button>
+            )}
+            {showEmpty[sec.key] && hiddenCount === 0 && (
+              <button className="uaf-button uaf-button-secondary uaf-btn--compact"
+                style={{ marginTop: 8 }}
+                onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: false }))}>
+                Hide empty parameters
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* G — pen picture lives inside its own category, like the paper */}
+        {isOpen && sec.key === "G" && (
+          reviewer ? (
+            <div style={{ padding: "8px 4px" }}>
+              <p className="uaf-muted" style={{ fontSize: 12, marginBottom: 12 }}>
+                Pen picture — confidential, authority only. You write <strong>{penKey}</strong> at this stage.
+              </p>
+              <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+                <div className="uaf-field" style={{ width: 140 }}>
+                  <label>Marks (0–10)</label>
+                  <input className="uaf-input uaf-mono" type="number" step="any" min={0} max={10}
+                    value={pen.marks} onChange={(e) => setPen({ ...pen, marks: e.target.value })} />
+                </div>
+                <div className="uaf-field" style={{ flex: 1, minWidth: 280 }}>
+                  <label>Comments</label>
+                  <input className="uaf-input" value={pen.comments}
+                    onChange={(e) => setPen({ ...pen, comments: e.target.value })}
+                    placeholder="Overall assessment — teaching, research, conduct…" />
+                </div>
+                <button className="uaf-button uaf-button-primary" onClick={savePen} disabled={!pen.marks}>
+                  Save pen picture
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="uaf-muted" style={{ padding: "8px 4px", fontSize: 12 }}>
+              Category G (pen picture) is written by your authorities — HoD, Dean, VC —
+              and is never visible to you. It contributes up to {secScore_?.max ?? 10} marks.
+            </p>
+          )
+        )}
+      </Panel>
+    );
+  }
+
   return (
     <>
       <Topbar />
@@ -226,202 +495,179 @@ function SARPage() {
           sar ? (
             <>
               {sar.employee_name} · {sar.cycle_name} — <StatusPill status={sar.status} />
-              <br />
-              Claimed {sar.total_claimed ?? "—"} · Verified {sar.total_verified ?? "—"} of 100
               {reviewer && <><br /><span className="uaf-status uaf-status-pending">{task.stage_label}</span></>}
             </>
           ) : "Loading…"
         }
       />
       <section className="uaf-section">
-        <div className="uaf-stepper" style={{ marginBottom: 8 }}>
-          {sections.map((s) => (
-            <button key={s.key} className="uaf-step" data-state={cat === s.key ? "active" : "idle"} onClick={() => setCat(s.key)}>
-              <span className="uaf-step-dot" />
-              {s.key}
-              <span className="uaf-muted uaf-mono">
-                {secScore(s.key)?.claimed?.toFixed(1) ?? "0"} / {secScore(s.key)?.max ?? s.max_marks}
-              </span>
-            </button>
-          ))}
-          <span style={{ marginLeft: "auto", alignSelf: "center" }} className="uaf-mono">
-            Grand: <strong>{breakdown?.grand?.toFixed(1) ?? "0"}</strong> / 100
-          </span>
-        </div>
+        {sar && (
+          <>
+            {/* ---------- paper header — mirrors the proforma page-1 block ---------- */}
+            <Panel title="Self Assessment Report (SAR) — 2026"
+              badge={<span className="uaf-badge">UAF proforma</span>} padded>
+              <div style={{
+                display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: "8px 24px", fontSize: 13,
+              }}>
+                <div><span className="uaf-muted">Name</span><br /><strong>{sar.employee_name}</strong></div>
+                <div><span className="uaf-muted">P.No</span><br /><strong className="uaf-mono">{sar.p_no}</strong></div>
+                <div><span className="uaf-muted">Designation</span><br /><strong>{sar.employee_designation ?? "—"}</strong></div>
+                <div><span className="uaf-muted">Cadre</span><br /><strong>{sar.appointment_type ?? "—"}</strong></div>
+                <div><span className="uaf-muted">Department</span><br /><strong>{sar.employee_dept ?? "—"}</strong></div>
+                <div><span className="uaf-muted">Faculty</span><br /><strong>{sar.employee_faculty ?? "—"}</strong></div>
+                <div><span className="uaf-muted">Reporting period</span><br /><strong>{sar.cycle_name}</strong></div>
+                <div><span className="uaf-muted">Status</span><br /><StatusPill status={sar.status} /></div>
+              </div>
+            </Panel>
 
-        {active && (
-          <Panel
-            title={`Category ${active.key} — ${active.title}`}
-            badge={<span className="uaf-badge">max {secScore(active.key)?.max ?? active.max_marks}</span>}
-          >
-            <div className="uaf-table-wrap">
-              <table className="uaf-table">
-                <thead>
-                  <tr>
-                    <th>Parameter</th><th>Wt.</th>
-                    <th>{active.parameters.some((p) => p.field_type === "MONEY_MILLION") ? "Count / M Rs" : "Count"}</th>
-                    <th>Score</th><th>Verified</th><th>Source</th><th>Evidence</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {active.parameters.map((p) => {
-                    const v = draft[p.id] ?? {};
-                    const isMoney = p.field_type === "MONEY_MILLION";
-                    const prefilled = (v.rows?.length ?? 0) > 0;
-                    return (
-                      <tr key={p.id}>
-                        <td style={{ maxWidth: 420 }}>
-                          {p.label}
-                          {p.requires_evidence && <span className="uaf-status" style={{ marginLeft: 8 }}>evidence</span>}
-                          {prefilled && (
-                            <div className="uaf-muted" style={{ fontSize: 11, marginTop: 4 }}>
-                              {v.rows!.slice(0, 3).map((r: any) => r.title).join(" · ")}
-                              {v.rows!.length > 3 && ` +${v.rows!.length - 3} more`}
-                            </div>
-                          )}
+            {/* ---------- summary sheet — the paper's single A–G row ---------- */}
+            <Panel title="Summary sheet" badge={
+              <span className="uaf-muted" style={{ fontSize: 11 }}>
+                HoD marks A · G by authorities · increments per rules
+              </span>} padded>
+              <div className="uaf-table-wrap">
+                <table className="uaf-table" style={{ textAlign: "center" }}>
+                  <thead>
+                    <tr>
+                      <th style={{ textAlign: "left" }}></th>
+                      {["A", "B", "C", "D", "E", "F", "G"].map((k) => <th key={k} style={{ textAlign: "center" }}>{k}</th>)}
+                      <th style={{ textAlign: "center" }}>Grand</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td style={{ textAlign: "left" }} className="uaf-muted">Self-assessment</td>
+                      {["A", "B", "C", "D", "E", "F"].map((k) => (
+                        <td key={k} className="uaf-mono">
+                          {secScore(k)?.claimed?.toFixed(1) ?? "0"}
+                          <div className="uaf-muted" style={{ fontSize: 10 }}>/ {secScore(k)?.max ?? "—"}</div>
                         </td>
-                        <td className="uaf-mono uaf-muted">{p.weight ?? "—"}</td>
-                        <td style={{ width: 110 }}>
-                          {p.data_source === "AUTHORITY" ? (
-                            <span className="uaf-muted">authority</span>
-                          ) : (
-                            <input
-                              className="uaf-input uaf-mono" type="number" step="any" min={0}
-                              style={{ height: 32 }} disabled={!editable}
-                              value={(isMoney ? v.amount_million : v.number) ?? ""}
-                              onChange={(e) => setVal(p.id, isMoney
-                                ? { amount_million: e.target.value || null }
-                                : { number: e.target.value || null })}
-                            />
-                          )}
-                        </td>
-                        <td className="uaf-mono">{pscore(p.key)?.claimed?.toFixed(2) ?? "—"}</td>
-                        <td style={{ width: 110 }}>
-                          {reviewer ? (
-                            <input
-                              className="uaf-input uaf-mono" type="number" step="any" min={0}
-                              style={{ height: 32 }}
-                              value={v.verified_score ?? ""}
-                              placeholder={pscore(p.key)?.claimed?.toFixed(1)}
-                              onChange={(e) => setVal(p.id, { verified_score: e.target.value || null })}
-                            />
-                          ) : (
-                            <span className="uaf-mono uaf-muted">{pscore(p.key)?.verified?.toFixed(2) ?? "—"}</span>
-                          )}
-                        </td>
-                        <td>
-                          {p.data_source === "ACTIVITY" && (
-                            <span className={`uaf-status ${prefilled ? "uaf-status-verified" : ""}`}>
-                              {prefilled ? "prefilled" : "auto"}
-                            </span>
-                          )}
-                          {p.data_source === "MANUAL" && <span className="uaf-muted">manual</span>}
-                          {p.data_source === "AUTHORITY" && <span className="uaf-muted">{p.verifier_role}</span>}
-                        </td>
-                        <td style={{ minWidth: 140 }}>
-                          {(v.evidence ?? []).map((ev) => (
-                            <a key={ev.file_id} className="uaf-status uaf-status-verified"
-                              style={{ display: "block", marginBottom: 4, textDecoration: "none" }}
-                              href={`/api/v1/evidence/files/${ev.file_id}/download`}
-                              title={`sha256 ${ev.sha256 ?? ""}`}>
-                              ⤓ {ev.name.length > 22 ? ev.name.slice(0, 20) + "…" : ev.name}
-                            </a>
-                          ))}
-                          {(editable || reviewer) && p.requires_evidence !== false && (
-                            <label className="uaf-button uaf-button-secondary uaf-btn--compact" style={{ cursor: "pointer" }}>
-                              attach
-                              <input type="file" hidden
-                                onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
-                            </label>
-                          )}
+                      ))}
+                      <td className="uaf-mono">
+                        {sar.pen_picture_total ?? "—"}
+                        <div className="uaf-muted" style={{ fontSize: 10 }}>/ 10</div>
+                      </td>
+                      <td className="uaf-mono"><strong>{breakdown?.grand?.toFixed(1) ?? "0"}</strong>
+                        <div className="uaf-muted" style={{ fontSize: 10 }}>/ 100</div></td>
+                    </tr>
+                    {(hasVerified || sar.total_verified != null) && (
+                      <tr>
+                        <td style={{ textAlign: "left" }} className="uaf-muted">Verified</td>
+                        {["A", "B", "C", "D", "E", "F"].map((k) => (
+                          <td key={k} className="uaf-mono">{verifiedSubtotal(k).toFixed(1)}</td>
+                        ))}
+                        <td className="uaf-mono">{sar.pen_picture_total ?? "—"}</td>
+                        <td className="uaf-mono">
+                          <strong>{sar.total_verified ?? "—"}</strong>
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
-        )}
-
-        {/* ---------- reviewer: pen picture ---------- */}
-        {reviewer && cat === "G" && (
-          <Panel title={`Pen picture — ${penKey} (confidential)`} badge={<span className="uaf-status uaf-status-pending">authority only</span>} padded>
-            <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
-              <div className="uaf-field" style={{ width: 140 }}>
-                <label>Marks (0–10)</label>
-                <input className="uaf-input uaf-mono" type="number" step="any" min={0} max={10}
-                  value={pen.marks} onChange={(e) => setPen({ ...pen, marks: e.target.value })} />
+                    )}
+                  </tbody>
+                </table>
               </div>
-              <div className="uaf-field" style={{ flex: 1, minWidth: 280 }}>
-                <label>Comments</label>
-                <input className="uaf-input" value={pen.comments}
-                  onChange={(e) => setPen({ ...pen, comments: e.target.value })}
-                  placeholder="Overall assessment — teaching, research, conduct…" />
-              </div>
-              <button className="uaf-button uaf-button-primary" onClick={savePen} disabled={!pen.marks}>Save pen picture</button>
-            </div>
-          </Panel>
-        )}
-
-        <div className="uaf-actions" style={{ marginTop: 20 }}>
-          {msg && <span className="uaf-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
-          {editable && (
-            <>
-              <button className="uaf-button uaf-button-secondary" onClick={save} disabled={saving}>
-                {saving ? "Saving…" : "Save draft"}
-              </button>
-              <button className="uaf-button uaf-button-secondary" onClick={prefill} disabled={saving}>
-                Prefill from verified records
-              </button>
-              <button className="uaf-button uaf-button-primary" onClick={submit}>Submit to HoD</button>
-            </>
-          )}
-          {sar && (
-            <a className="uaf-button uaf-button-secondary" href={`/api/v1/sar/sars/${sar.id}/dossier`}>
-              ⤓ Dossier PDF
-            </a>
-          )}
-          {sar && !reviewer && ["LOCKED", "RETURNED", "DISQUALIFIED"].includes(sar.status) && (
-            <>
-              <button className="uaf-button uaf-button-secondary" onClick={requestReopen}>Request reopen</button>
-              <button className="uaf-button uaf-button-secondary" onClick={fileGrievance}>File grievance</button>
-            </>
-          )}
-          {reviewer && (
-            <>
-              <button className="uaf-button uaf-button-secondary" onClick={saveVerified} disabled={saving}>
-                {saving ? "Saving…" : "Save verified scores"}
-              </button>
-              {(task.allowed_actions ?? []).map((a: string) => (
-                <button key={a} className={`uaf-button ${a === "RETURN" || a === "REJECT" ? "uaf-button-secondary" : "uaf-button-primary"}`}
-                  disabled={acting} onClick={() => actOnTask(a)}>
-                  {a.charAt(0) + a.slice(1).toLowerCase()}
-                </button>
-              ))}
-            </>
-          )}
-        </div>
-
-        {/* ---------- 5-year performance track ---------- */}
-        {sar?.track?.length > 0 && (
-          <Panel title="Performance track — last 5 years" badge={<span className="uaf-status">locked SARs + legacy</span>} padded>
-            <div style={{ display: "flex", gap: 18, alignItems: "flex-end" }}>
-              {[...sar.track].sort((a: any, b: any) => a.year - b.year).map((t: any) => (
-                <div key={t.year} style={{ textAlign: "center" }}>
-                  <div className="uaf-mono" style={{ fontSize: 20, fontWeight: 600 }}>
-                    {Number(t.total_marks).toFixed(0)}
-                  </div>
-                  <div className="uaf-progress" style={{ width: 56, marginTop: 6 }}>
-                    <span style={{ width: `${Math.min(100, Number(t.total_marks))}%` }} />
-                  </div>
-                  <div className="uaf-muted uaf-mono" style={{ fontSize: 11, marginTop: 4 }}>
-                    {t.year}{t.source === "LEGACY" ? " · legacy" : ""}
-                  </div>
+              {sar.grade_label && (
+                <div style={{ marginTop: 10, fontSize: 13 }}>
+                  Outcome: <strong>{sar.grade_label}</strong>
+                  {sar.increment_eligible != null && <> · increment {sar.increment_eligible ? "✓" : "✗"}</>}
+                  {sar.appreciation_letter && <> · appreciation letter</>}
+                  {sar.extra_increment && <> · extra increment</>}
                 </div>
-              ))}
+              )}
+            </Panel>
+
+            {/* ---------- reviewer toolbar ---------- */}
+            {reviewer && (
+              <div className="uaf-actions" style={{ margin: "4px 0 12px" }}>
+                <button className="uaf-button uaf-button-secondary" onClick={acceptAllClaimed}>
+                  Accept all claimed
+                </button>
+                <span className="uaf-muted" style={{ fontSize: 12, alignSelf: "center" }}>
+                  Verify each claimed row; blank rows hidden per section.
+                </span>
+              </div>
+            )}
+
+            {/* ---------- category accordions ---------- */}
+            {sections.map(renderSection)}
+
+            {/* ---------- actions ---------- */}
+            <div className="uaf-actions" style={{ marginTop: 20 }}>
+              {msg && <span className="uaf-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
+              {editable && (
+                <>
+                  <button className="uaf-button uaf-button-secondary" onClick={save} disabled={saving}>
+                    {saving ? "Saving…" : "Save draft"}
+                  </button>
+                  <button className="uaf-button uaf-button-secondary" onClick={prefill} disabled={saving}>
+                    Prefill from verified records
+                  </button>
+                  <button className="uaf-button uaf-button-primary" onClick={submit}>Submit to HoD</button>
+                </>
+              )}
+              {sar && (
+                <a className="uaf-button uaf-button-secondary" href={`/api/v1/sar/sars/${sar.id}/dossier`}>
+                  ⤓ Dossier PDF
+                </a>
+              )}
+              {sar && !reviewer && ["LOCKED", "RETURNED", "DISQUALIFIED"].includes(sar.status) && (
+                <>
+                  <button className="uaf-button uaf-button-secondary" onClick={requestReopen}>Request reopen</button>
+                  <button className="uaf-button uaf-button-secondary" onClick={fileGrievance}>File grievance</button>
+                </>
+              )}
+              {reviewer && (
+                <>
+                  <button className="uaf-button uaf-button-secondary" onClick={saveVerified} disabled={saving}>
+                    {saving ? "Saving…" : "Save verified scores"}
+                  </button>
+                  {(task.allowed_actions ?? []).map((a: string) => (
+                    <button key={a}
+                      className={`uaf-button ${a === "RETURN" || a === "REJECT" ? "uaf-button-secondary" : "uaf-button-primary"}`}
+                      disabled={acting} onClick={() => actOnTask(a)}>
+                      {a.charAt(0) + a.slice(1).toLowerCase()}
+                    </button>
+                  ))}
+                </>
+              )}
             </div>
-          </Panel>
+
+            {/* ---------- other SARs / years ---------- */}
+            {sars.length > 1 && (
+              <Panel title="Your other SARs" padded>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {sars.map((s) => (
+                    <a key={s.id} href={`/sar?id=${s.id}`}
+                      className={`uaf-status ${s.id === sar.id ? "uaf-status-verified" : ""}`}
+                      style={{ textDecoration: "none" }}>
+                      {s.cycle_name} — {s.status}
+                    </a>
+                  ))}
+                </div>
+              </Panel>
+            )}
+
+            {/* ---------- 5-year performance track ---------- */}
+            {sar?.track?.length > 0 && (
+              <Panel title="Performance track — last 5 years" badge={<span className="uaf-status">locked SARs + legacy</span>} padded>
+                <div style={{ display: "flex", gap: 18, alignItems: "flex-end" }}>
+                  {[...sar.track].sort((a: any, b: any) => a.year - b.year).map((t: any) => (
+                    <div key={t.year} style={{ textAlign: "center" }}>
+                      <div className="uaf-mono" style={{ fontSize: 20, fontWeight: 600 }}>
+                        {Number(t.total_marks).toFixed(0)}
+                      </div>
+                      <div className="uaf-progress" style={{ width: 56, marginTop: 6 }}>
+                        <span style={{ width: `${Math.min(100, Number(t.total_marks))}%` }} />
+                      </div>
+                      <div className="uaf-muted uaf-mono" style={{ fontSize: 11, marginTop: 4 }}>
+                        {t.year}{t.source === "LEGACY" ? " · legacy" : ""}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+            )}
+          </>
         )}
       </section>
     </>
