@@ -5,13 +5,35 @@ from rest_framework import decorators, parsers, response, status, viewsets
 from .models import EvidenceFile, EvidenceLink, EvidenceVersion
 from .serializers import EvidenceFileSerializer
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_MIME = {
+    "application/pdf", "image/jpeg", "image/png", "image/webp",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "text/plain", "text/csv", "application/zip",
+}
+
+
+def validate_upload(blob):
+    """Shared size/type gate for every file-intake endpoint. Returns an
+    error string or None."""
+    if blob.size > MAX_UPLOAD_BYTES:
+        return (f"File too large ({blob.size} bytes — "
+                f"max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+    if blob.content_type and blob.content_type not in ALLOWED_MIME:
+        return f"File type '{blob.content_type}' is not allowed."
+    return None
+
 
 def _can_view(user, ev_file):
-    """Private file ACL: owner, staff, ORIC office, or an authority holding a task on the linked SAR."""
+    """Private file ACL: owner, staff, ORIC office (linked institutional
+    evidence only), or an authority holding a task on the linked SAR."""
     if user.is_staff or ev_file.owner_id == user.id:
         return True
     if user.roles.filter(role="ORIC").exists():
-        return True
+        return ev_file.links.exists()
     from apps.workflow.models import TaskStatus, WorkflowTask
     for link in ev_file.links.select_related("content_type"):
         try:
@@ -43,6 +65,8 @@ class EvidenceFileViewSet(viewsets.ReadOnlyModelViewSet):
         blob = request.FILES.get("file")
         if not blob:
             return response.Response({"detail": "file is required."}, status=400)
+        if err := validate_upload(blob):
+            return response.Response({"detail": err}, status=400)
         note = request.data.get("note", "")
         f = EvidenceFile.objects.create(
             owner=request.user,
@@ -78,5 +102,17 @@ class EvidenceFileViewSet(viewsets.ReadOnlyModelViewSet):
             ct = ContentType.objects.get(model=model_name.split(".")[-1].lower())
         except ContentType.DoesNotExist:
             return response.Response({"detail": f"Unknown model '{model_name}'."}, status=400)
+        try:
+            record = ct.get_object_for_this_type(pk=object_id)
+        except Exception:
+            return response.Response({"detail": "Link target not found."}, status=400)
+        if not request.user.is_staff:
+            # caller may only link files to records they own
+            sar = getattr(record, "sar", None)
+            emp = getattr(sar if sar is not None else record, "employee", None)
+            if getattr(emp, "user_id", None) != request.user.id:
+                return response.Response(
+                    {"detail": "You can only link evidence to your own records."},
+                    status=403)
         EvidenceLink.objects.create(file=f, content_type=ct, object_id=str(object_id), label=label)
         return response.Response(EvidenceFileSerializer(f).data)

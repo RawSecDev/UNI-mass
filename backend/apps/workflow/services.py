@@ -3,6 +3,7 @@ import hashlib
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.db import models
 from django.utils import timezone
 
 from apps.accounts.models import Role
@@ -128,21 +129,62 @@ def _subject_owner(instance):
     return getattr(emp, "user", None) if emp else None
 
 
+def _resolve_delegate(user):
+    """Follow the delegation chain (A→B→C lands on C). A delegation cycle
+    keeps the original assignee rather than looping forever."""
+    seen = {user.pk}
+    current = user
+    for _ in range(5):
+        deleg = _active_delegation(current)
+        if not deleg:
+            break
+        if deleg.to_user_id in seen:
+            return user, None  # loop — stay with the original holder
+        seen.add(deleg.to_user_id)
+        current = deleg.to_user
+    if current.pk == user.pk:
+        return user, None
+    return current, user
+
+
 def _open_task(instance, stage):
     """Open the stage's task(s). Parallel stages open one per assignee —
     the stage completes only when every pending task has been acted on."""
     due = None
     if stage.sla_days:
         due = timezone.now().date() + timezone.timedelta(days=stage.sla_days)
-    assignees = resolve_assignees(stage, instance) if stage.is_parallel else [resolve_assignee(stage, instance)]
+    assignees = (
+        resolve_assignees(stage, instance)
+        if stage.is_parallel else [resolve_assignee(stage, instance)]
+    )
+    # the subject can never hold a verification task on their own file
+    owner = _subject_owner(instance)
+    owner_id = getattr(owner, "pk", None)
+    assignees = [u for u in assignees if u and u.pk != owner_id]
     if not assignees:
-        assignees = [None]
+        # vacant post (or the only resolvable holder is the subject) — park on
+        # the admin desk and alert, never silently stall the file
+        from apps.notifications.services import notify
+        fallback = User.objects.filter(
+            is_staff=True, is_active=True).order_by("pk").first()
+        if fallback:
+            assignees = [fallback]
+            for admin in User.objects.filter(
+                models.Q(is_staff=True) | models.Q(roles__role="REGISTRAR"),
+                is_active=True,
+            ).distinct():
+                notify(
+                    admin, "ROUTING_GAP",
+                    f"Routing gap — {stage.label}",
+                    f"{instance.subject}: no active post-holder resolved; "
+                    f"task parked on the admin desk.",
+                    link=_subject_link(instance),
+                )
+        else:
+            assignees = [None]
     tasks = []
     for user in assignees:
-        assignee, on_behalf = user, None
-        deleg = _active_delegation(user)
-        if deleg:
-            assignee, on_behalf = deleg.to_user, deleg.from_user
+        assignee, on_behalf = _resolve_delegate(user) if user else (None, None)
         tasks.append(WorkflowTask.objects.create(
             instance=instance, stage=stage,
             assignee=assignee, on_behalf_of=on_behalf, due_at=due,
@@ -210,18 +252,14 @@ def act(task, actor, action, comment="", payload=None, ip=None):
             return instance  # others must still act — stage stays open
 
     if action == StageAction.RETURN:
-        prev = (
-            instance.tasks.filter(stage__order__lt=stage.order)
-            .order_by("-stage__order").first()
-        )
+        # RETURN = back to the owner for corrections; resubmission starts a
+        # fresh instance and cancels any stale pending tasks (see sar.views)
         instance.status = InstanceStatus.RETURNED
         instance.save(update_fields=["status"])
         _sync_subject_status(instance, terminal="RETURNED")
         if owner:
             notify(owner, "RETURNED", f"{instance.definition.doc_type} returned",
                    f"{stage.label}: {comment}", link=_subject_link(instance))
-        if prev:
-            _open_task(instance, prev.stage)
         return instance
     if action in (StageAction.REJECT,):
         instance.status = InstanceStatus.REJECTED
