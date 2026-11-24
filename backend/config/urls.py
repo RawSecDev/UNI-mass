@@ -24,5 +24,6 @@ urlpatterns = [
     path("api/v1/oric/", include("apps.oric.urls")),
     path("api/v1/evidence/", include("apps.evidence.urls")),
     path("api/v1/notifications/", include("apps.notifications.urls")),
+    path("api/v1/workspace/", include("apps.workspace.urls")),
     path("api/v1/", include("apps.core.urls")),
 ]

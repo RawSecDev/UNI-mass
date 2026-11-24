@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.sar",
     "apps.oric",
     "apps.notifications",
+    "apps.workspace",
 ]
 
 MIDDLEWARE = [
