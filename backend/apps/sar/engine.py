@@ -233,9 +233,13 @@ def prefill_sar(sar):
             amount = None
         if number == 0 and not rows:
             continue
+        existing = SARValue.objects.filter(sar=sar, parameter=p).first()
+        if existing and existing.source == "MANUAL":
+            continue  # merge, never clobber values the faculty typed themselves
         _, was_created = SARValue.objects.update_or_create(
             sar=sar, parameter=p,
-            defaults={"number": number, "amount_million": amount, "rows": rows},
+            defaults={"number": number, "amount_million": amount, "rows": rows,
+                      "source": "PREFILLED"},
         )
         created += was_created
         updated += (not was_created)

@@ -116,6 +116,7 @@ class SARValue(TimeStampedModel):
     text = models.TextField(blank=True)
     rows = models.JSONField(default=list, blank=True)  # record refs [{model,id,title}]
     claimed_score = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    source = models.CharField(max_length=12, default="MANUAL")  # MANUAL | PREFILLED
     verified_score = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     verifier_comment = models.CharField(max_length=300, blank=True)
     links = GenericRelation("evidence.EvidenceLink")

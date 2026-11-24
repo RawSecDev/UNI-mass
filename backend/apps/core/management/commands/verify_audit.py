@@ -9,6 +9,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--repair", action="store_true")
+        parser.add_argument("--yes", action="store_true",
+                            help="required with --repair: confirms re-chaining")
 
     def handle(self, *args, **opts):
         entries = AuditEntry.objects.order_by("created_at", "pk").iterator()
@@ -33,6 +35,11 @@ class Command(BaseCommand):
                 break
             prev = e.entry_hash
         if broken and opts["repair"]:
+            if not opts["yes"]:
+                self.stderr.write(self.style.ERROR(
+                    "--repair re-chains the log and can mask tampering. "
+                    "Confirm intent by re-running with --repair --yes."))
+                raise SystemExit(2)
             self.stdout.write("Re-chaining all entries…")
             prev = ""
             for e in AuditEntry.objects.order_by("created_at", "pk"):
@@ -40,6 +47,10 @@ class Command(BaseCommand):
                 e.entry_hash = e.compute_hash()
                 e.save(update_fields=["prev_hash", "entry_hash"])
                 prev = e.entry_hash
+            # the repair itself becomes a permanent, chained audit event
+            from apps.audit.services import log
+            log(None, "AUDIT_REPAIR", "AuditEntry", "",
+                after={"entries_rechained": checked, "new_tip": prev})
             self.stdout.write(self.style.SUCCESS(
                 f"Repaired {checked} entries, tip {prev[:16]}…"))
             return

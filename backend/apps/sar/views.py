@@ -31,8 +31,21 @@ class SARViewSet(viewsets.ModelViewSet):
         qs = SAR.objects.select_related(
             "employee", "cycle", "cycle__template"
         ).prefetch_related("values").order_by("-created_at")
-        if self.request.user.is_staff or self.request.query_params.get("all") == "1":
+        user = self.request.user
+        if user.is_staff:
             return qs
+        if self.request.query_params.get("all") == "1":
+            # jurisdiction-scoped "all" (MASTER_PLAN §6.5): uni-wide roles see
+            # everything; Dean → own faculty; HoD → own department; anyone
+            # else falls through to their desk-scoped list
+            if user.roles.filter(role__in=(
+                    "VC", "REGISTRAR", "ORIC", "AUDITOR", "GRIEVANCE")).exists():
+                return qs
+            emp = Employee.objects.filter(user=user).first()
+            if emp and user.roles.filter(role="DEAN").exists() and emp.faculty_id:
+                return qs.filter(employee__faculty_id=emp.faculty_id)
+            if emp and user.roles.filter(role="HOD").exists() and emp.org_unit_id:
+                return qs.filter(employee__org_unit_id=emp.org_unit_id)
         # my own SARs + SARs on my desk now + SARs I've acted on before
         from apps.workflow.models import TaskStatus, WorkflowTask
         sar_instances = WorkflowTask.objects.filter(
@@ -102,6 +115,7 @@ class SARViewSet(viewsets.ModelViewSet):
                     "option_value": d.get("option_value", ""),
                     "text": d.get("text", ""),
                     "rows": d.get("rows", []),
+                    "source": "MANUAL",
                 },
             )
         return response.Response(SARSerializer(sar).data)
@@ -149,6 +163,13 @@ class SARViewSet(viewsets.ModelViewSet):
             return response.Response(
                 {"detail": "Evidence required for: "
                            + ", ".join(missing_ev[:5])}, status=400)
+        # cancel stale pending tasks from a previous instance (e.g. after RETURN)
+        from apps.workflow.models import TaskStatus, WorkflowTask
+        WorkflowTask.objects.filter(
+            status=TaskStatus.PENDING,
+            instance__subject_type__model="sar",
+            instance__subject_id=str(sar.pk),
+        ).update(status=TaskStatus.CANCELLED)
         # score + persist claimed totals before routing
         breakdown = score_sar(sar)
         sar.total_claimed = breakdown["grand"]
@@ -169,6 +190,18 @@ class SARViewSet(viewsets.ModelViewSet):
         sar = self.get_object()
         if sar.employee.user_id == request.user.id:
             return response.Response({"detail": "Authorities verify, not the subject."}, status=403)
+        # only the current desk-holder may write verified scores — acting
+        # once does not grant permanent edit rights (pen_picture has the
+        # same gate)
+        from apps.workflow.models import TaskStatus, WorkflowTask
+        holds_desk = WorkflowTask.objects.filter(
+            assignee=request.user, status=TaskStatus.PENDING,
+            instance__subject_type__model="sar", instance__subject_id=str(sar.pk),
+        ).exists()
+        if not holds_desk and not request.user.is_staff:
+            return response.Response(
+                {"detail": "Only the authority with this SAR on their desk "
+                           "may write verified scores."}, status=403)
         items = request.data.get("values", [])
         if not isinstance(items, list):
             return response.Response({"detail": "values must be a list."}, status=400)
@@ -224,6 +257,9 @@ class SARViewSet(viewsets.ModelViewSet):
         param_id = request.data.get("parameter")
         if not blob or not param_id:
             return response.Response({"detail": "file and parameter are required."}, status=400)
+        from apps.evidence.views import validate_upload
+        if err := validate_upload(blob):
+            return response.Response({"detail": err}, status=400)
         value = sar.values.filter(parameter_id=param_id).first()
         if not value:
             value = SARValue.objects.create(sar=sar, parameter_id=param_id)
@@ -310,6 +346,13 @@ class SARViewSet(viewsets.ModelViewSet):
         ).exists()
         if not allowed:
             return response.Response({"detail": "Not authorized."}, status=403)
+        uni_wide = request.user.is_staff or request.user.roles.filter(
+            role__in=("VC", "REGISTRAR", "GRIEVANCE")).exists()
+        if not uni_wide:  # a Dean decides only within their own faculty
+            me = Employee.objects.filter(user=request.user).first()
+            if not me or me.faculty_id != sar.employee.faculty_id:
+                return response.Response(
+                    {"detail": "Outside your faculty's jurisdiction."}, status=403)
         req = sar.reopen_requests.filter(approved__isnull=True).order_by("-created_at").first()
         if not req:
             return response.Response({"detail": "No pending reopen request."}, status=400)
@@ -336,6 +379,8 @@ class SARViewSet(viewsets.ModelViewSet):
         complaint = request.data.get("complaint", "").strip()
         if not complaint:
             return response.Response({"detail": "Complaint text required."}, status=400)
+        if sar.grievances.filter(decided_at__isnull=True).exists():
+            return response.Response({"detail": "A grievance is already open."}, status=400)
         from .models import SARGrievance
         SARGrievance.objects.create(sar=sar, filed_by=request.user, complaint=complaint)
         return response.Response({"detail": "Grievance filed."})
