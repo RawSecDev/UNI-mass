@@ -65,3 +65,30 @@ class ClaimFlowTest(TestCase):
                         {"p_no": "T-CLM", "cnic": "9999999999999",
                          "email": "x@t.edu"}, format="json")
         self.assertEqual(r.status_code, 404)
+
+
+class AttendanceTest(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user(
+            username="att1", email="att@t.edu", password="pw12345678")
+        self.c = APIClient()
+        self.c.force_authenticate(self.user)
+
+    def test_mark_present_idempotent(self):
+        r1 = self.c.post("/api/v1/accounts/attendance/present/")
+        self.assertEqual(r1.status_code, 201)
+        r2 = self.c.post("/api/v1/accounts/attendance/present/")
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r1.data["id"], r2.data["id"])
+
+    def test_today_and_duty_end(self):
+        self.c.post("/api/v1/accounts/attendance/present/")
+        r = self.c.get("/api/v1/accounts/attendance/today/")
+        self.assertIsNotNone(r.data["record"])
+        from datetime import datetime
+        ci = datetime.fromisoformat(r.data["record"]["check_in"])
+        de = datetime.fromisoformat(r.data["record"]["duty_end"])
+        self.assertEqual((de - ci).total_seconds(), 8 * 3600)
+        lst = self.c.get("/api/v1/accounts/attendance/")
+        self.assertEqual(len(lst.data), 1)

@@ -1,5 +1,6 @@
 import secrets
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
@@ -102,3 +103,29 @@ class OTPChallenge(TimeStampedModel):
     @property
     def valid(self):
         return not self.consumed and timezone.now() < self.expires_at
+
+
+DUTY_HOURS = 8
+
+
+class AttendanceRecord(TimeStampedModel):
+    """Daily presence — employee marks 'present' on login; duty is DUTY_HOURS."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="attendance"
+    )
+    date = models.DateField(default=timezone.localdate)
+    check_in = models.DateTimeField(default=timezone.now)
+    check_out = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        unique_together = ("user", "date")
+        ordering = ["-date"]
+
+    @property
+    def duty_end(self):
+        return self.check_in + timezone.timedelta(hours=DUTY_HOURS)
+
+    def __str__(self):
+        return f"{self.user} · {self.date}"

@@ -11,8 +11,13 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from apps.audit.services import log
 from apps.people.models import Employee
 
-from .models import AccountClaimRequest, ClaimStatus, OTPChallenge
-from .serializers import ClaimStartSerializer, ClaimVerifySerializer, UserSerializer
+from .models import AccountClaimRequest, AttendanceRecord, ClaimStatus, OTPChallenge
+from .serializers import (
+    AttendanceSerializer,
+    ClaimStartSerializer,
+    ClaimVerifySerializer,
+    UserSerializer,
+)
 
 User = get_user_model()
 OTP_RESEND_COOLDOWN = 60  # seconds
@@ -21,6 +26,41 @@ OTP_RESEND_COOLDOWN = 60  # seconds
 class MeView(APIView):
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class AttendanceTodayView(APIView):
+    """Today's presence record for the logged-in employee (+ server time)."""
+
+    def get(self, request):
+        rec = AttendanceRecord.objects.filter(
+            user=request.user, date=timezone.localdate()
+        ).first()
+        return Response({
+            "record": AttendanceSerializer(rec).data if rec else None,
+            "server_now": timezone.now().isoformat(),
+        })
+
+
+class AttendancePresentView(APIView):
+    """Mark present — first call of the day sets check_in (idempotent)."""
+
+    def post(self, request):
+        rec, created = AttendanceRecord.objects.get_or_create(
+            user=request.user, date=timezone.localdate(),
+            defaults={"check_in": timezone.now()},
+        )
+        log(request.user, "ATTENDANCE_PRESENT", "AttendanceRecord", str(rec.id),
+            after={"date": str(rec.date), "created": created})
+        return Response(
+            AttendanceSerializer(rec).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class AttendanceListView(APIView):
+    def get(self, request):
+        recs = AttendanceRecord.objects.filter(user=request.user)[:30]
+        return Response(AttendanceSerializer(recs, many=True).data)
 
 
 class ThrottledTokenObtainPairView(TokenObtainPairView):

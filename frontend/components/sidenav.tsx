@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/", label: "Dashboard", icon: "◆" },
   { href: "/pending", label: "My Pending", icon: "◈" },
   { href: "/sar", label: "SAR Proforma", icon: "▤" },
+  { href: "/attendance", label: "Presence", icon: "◷" },
   { href: "/oric", label: "ORIC Records", icon: "◉" },
   { href: "/profile", label: "My Profile", icon: "◍" },
   { href: "/admin", label: "Admin", icon: "⚙" },
