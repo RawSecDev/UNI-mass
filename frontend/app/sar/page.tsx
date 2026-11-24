@@ -528,21 +528,30 @@ function SARPage() {
             })}
             {hiddenCount > 0 && (
               <button
-                className="uaf-button uaf-button-secondary"
+                className="uaf-button"
                 style={{
-                  width: "100%", padding: "13px 16px", fontSize: 14, fontWeight: 600,
-                  borderStyle: "dashed", marginTop: 4,
+                  width: "100%", padding: "14px 16px", fontSize: 14, fontWeight: 600,
+                  marginTop: 6, borderRadius: 8, letterSpacing: 0.2,
+                  background: "var(--uaf-amber-100)",
+                  border: "1.5px solid var(--uaf-amber-900)",
+                  color: "var(--uaf-amber-900)",
                 }}
                 onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: true }))}>
-                ▾ Show {hiddenCount} more parameter{hiddenCount > 1 ? "s" : ""} (empty)
+                ▾ &nbsp;Show {hiddenCount} more parameter{hiddenCount > 1 ? "s" : ""} — tap to expand
               </button>
             )}
             {showEmpty[sec.key] && hiddenCount === 0 && (
               <button
-                className="uaf-button uaf-button-secondary"
-                style={{ width: "100%", padding: "10px 16px", fontSize: 13, marginTop: 4 }}
+                className="uaf-button"
+                style={{
+                  width: "100%", padding: "12px 16px", fontSize: 13, fontWeight: 600,
+                  marginTop: 6, borderRadius: 8,
+                  background: "var(--uaf-amber-100)",
+                  border: "1.5px solid color-mix(in srgb, var(--uaf-amber-900) 40%, transparent)",
+                  color: "var(--uaf-amber-900)",
+                }}
                 onClick={() => setShowEmpty((s) => ({ ...s, [sec.key]: false }))}>
-                ▴ Hide empty parameters
+                ▴ &nbsp;Hide empty parameters
               </button>
             )}
           </div>
