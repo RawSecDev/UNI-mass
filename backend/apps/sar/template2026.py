@@ -436,3 +436,109 @@ SECTION_HELP = {
           "is mandatory for increment. Outstanding 9–10 · Excellent 7–8 · "
           "Good 5–6 · Satisfactory 4 · Unsatisfactory 1–3."),
 }
+
+# Sub-section bands — the paper's lettered/numbered parts inside each category.
+SECTION_GROUPS = {
+    "A": {
+        "A1": {"title": "Teaching", "max": "25",
+               "help": ("Credit-hours ratio × 18 — practicals: 1.5 cr per "
+                        "3-contact-hour session (joint-teach only). Course-file/"
+                        "LMS/OBE items are awarded by the HoD with the "
+                        "Departmental OBE Committee; student-evaluation/QEC "
+                        "max 2.")},
+        "A2": {"title": "Student Supervision", "max": "15",
+               "help": ("PhD produced 4/3/1 · ongoing post-comprehensive "
+                        "2/1/0.5 (member ≤3) · MS produced 2 or 2.5 with ISSN "
+                        "article /1/0.5 (member ≤3) · seminar ≤2 · FYP ≤5 "
+                        "(≤10 if under 4 MS students). ISSN-article claims "
+                        "can't re-claim in D.")},
+    },
+    "F": {
+        "F1": {"title": "Academic administrative assignments",
+               "help": ("Dean/asst-VC 8 · Director/Chairperson/ORIC/QEC/"
+                        "Academics/Principals 6 · in-charge/additional "
+                        "director 4 — counted from verified post records.")},
+        "F2": {"title": "Statutory non-academic assignments — min 7 months",
+               "max": "8",
+               "help": ("Principal officers, Chief/Hall Warden, DSA, Senior "
+                        "Tutor, Director 6 · deputy/assoc wardens, ethics/"
+                        "unfair-means chairs, assoc DSA/tutor, station head "
+                        "4 · society/club in-charge, tutor, hostel "
+                        "superintendent 3 · co-advisors/co-tutors/asst "
+                        "superintendent 2.")},
+        "F3": {"title": "Dean/Director/Chairman assignments — ≥8 months, semester basis",
+               "max": "4",
+               "help": ("2 marks per assignment — Area/Farm in-charge, "
+                        "Synopsis Scrutiny convener, permanent store "
+                        "in-charge, Secretary BOS/Faculty Board, exam "
+                        "coordinator, OBE convener/member…")},
+        "F4": {"title": "Other short-term notified assignments", "max": "4",
+               "help": ("1 mark each — notified by competent authority / "
+                        "Dean / Director / Chairman / Principal.")},
+    },
+    "G": {
+        "G1": {"title": "HoD", "max": "5",
+               "help": ("Professionalism, integrity, leadership, discipline, "
+                        "teamwork, workplace ethics & conduct. Constituent "
+                        "colleges: Chairperson 2 + Principal 3.")},
+        "G2": {"title": "Dean", "max": "3",
+               "help": "Same parameters as G1 — awarded by the Dean."},
+        "G3": {"title": "Vice-Chancellor", "max": "2",
+               "help": "Same parameters — awarded by the Vice-Chancellor."},
+    },
+}
+
+# Which sub-section band each parameter belongs to (A already carries inline
+# "group" on its params — these fill in the rest).
+PARAM_GROUPS = {
+    "f1_dean": "F1", "f1_director": "F1", "f1_incharge": "F1",
+    "f2_principal_officer": "F2", "f2_deputy": "F2",
+    "f2_society": "F2", "f2_coadvisor": "F2",
+    "f3_dept_assignment": "F3", "f4_short_term": "F4",
+    "g1_chair": "G1", "g1_principal": "G1",
+    "g2_dean": "G2", "g3_vc": "G3",
+}
+
+# Per-row footnotes — the conditions the paper prints next to each item.
+PARAM_NOTES = {
+    "a2_phd_prod_mem": "max 3 marks",
+    "a2_phd_on_mem": "max 3 marks",
+    "a2_ms_prod_mem": "max 3 marks",
+    "a2_ms_prod_sup_pub": "ISSN article required — cannot re-claim in D",
+    "a2_seminar": "max 2 marks",
+    "a2_fyp": "≤5 marks; becomes ≤10 if fewer than 4 MS students supervised",
+    "b3_oric_screened": "PI only · max 4 projects",
+    "c4_certified_ip": "marks to the main filer/PI",
+    "c5_submitted_ip": "ORIC-verified · max 2",
+    "c6_ncbi": "max 4",
+    "c7_policy_brief": "verified by Center for Agri. Policy, Law & Governance · max 4",
+    "d3_if2_lead": "max 4",
+    "d3_if2_co": "max 4",
+    "d4_nonif_lead": "max 3",
+    "d4_nonif_co": "max 3",
+    "d5_popular_lead": "max 2",
+    "d5_popular_co": "max 2",
+    "d6_abstracts": "max 1",
+    "d7_book_foreign": "foreign publisher · max 3",
+    "d7_book_local": "local publisher · max 3",
+    "d8_chapters": "max 3",
+    "e1_farm": "report essential — through ORIC or TT Unit",
+    "e2_conf2_org_intl": "max 2 activities · intl = ≥3 foreign speakers",
+    "e2_conf2_org_natl": "max 2 activities · natl = ≥3 outside-UAF speakers",
+    "e3_conf2_mem_intl": "max 2 activities · intl = ≥3 foreign speakers",
+    "e3_conf2_mem_natl": "max 2 activities · natl = ≥3 outside-UAF speakers",
+    "e4_conf1_org_intl": "max 2 activities · intl = ≥2 foreign speakers",
+    "e4_conf1_org_natl": "max 2 activities · natl = ≥3 outside-UAF speakers",
+    "e5_conf1_mem_intl": "max 2 activities · intl = ≥2 foreign speakers",
+    "e5_conf1_mem_natl": "max 2 activities · natl = ≥3 outside-UAF speakers",
+    "e6_presentation_foreign": "max 4",
+    "e6_presentation_local": "max 4",
+    "e7_webinar": "max 2",
+    "e8_trainings": "university-approved only · max 2",
+    "e9_sponsored": "max 2",
+    "e10_editor": "max 2",
+    "e11_media": "max 2",
+    "e12_reviews": "evidence essential · max 1",
+    "e13_linkage_intl": "UAF-approved MoU/LOI · max 1",
+    "e14_linkage_natl": "UAF-approved MoU/LOI · max 1",
+}
