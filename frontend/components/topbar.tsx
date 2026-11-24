@@ -12,6 +12,7 @@ const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/pending", label: "My Pending" },
   { href: "/workspace", label: "Workspace" },
+  { href: "/reports", label: "Reports" },
   { href: "/profile", label: "Profile" },
   { href: "/sar", label: "SAR" },
   { href: "/attendance", label: "Presence" },
