@@ -14,29 +14,44 @@ class Command(BaseCommand):
             doc_type=T.DOC_TYPE, version=1,
             defaults={"name": T.TPL_NAME, "is_active": True},
         )
-        tpl.sections.all().delete()  # rebuild parameters idempotently
-
+        # update-in-place by key — SARValues PROTECT-reference parameters, so
+        # sections/params are upserted, never wholesale deleted
         for sec in T.SECTIONS:
             extra_rule = dict(sec.get("rule") or {})
-            s = FormSection.objects.create(
-                template=tpl, key=sec["key"], title=sec["title"],
-                order=sec["order"], max_marks=sec["max_marks"], rule=extra_rule,
+            s, _ = FormSection.objects.update_or_create(
+                template=tpl, key=sec["key"],
+                defaults={
+                    "title": sec["title"], "order": sec["order"],
+                    "max_marks": sec["max_marks"], "rule": extra_rule,
+                    "help_text": T.SECTION_HELP.get(sec["key"], ""),
+                },
             )
+            seen = set()
             for p in sec["parameters"]:
+                seen.add(p["key"])
                 rule = dict(p.get("rule") or {})
                 for extra in ("group", "note", "is_input_only"):
                     if extra in p:
                         rule[extra] = p[extra]
-                FormParameter.objects.create(
-                    section=s, key=p["key"], label=p["label"],
-                    field_type=p["field_type"], order=p["order"],
-                    data_source=p.get("data_source", "MANUAL"),
-                    source_spec=p.get("source_spec", {}),
-                    weight=p.get("weight"), cap=p.get("cap"),
-                    rule=rule,
-                    requires_evidence=p.get("requires_evidence", False),
-                    verifier_role=p.get("verifier_role", ""),
+                FormParameter.objects.update_or_create(
+                    section=s, key=p["key"],
+                    defaults={
+                        "label": p["label"], "field_type": p["field_type"],
+                        "order": p["order"],
+                        "data_source": p.get("data_source", "MANUAL"),
+                        "source_spec": p.get("source_spec", {}),
+                        "weight": p.get("weight"), "cap": p.get("cap"),
+                        "rule": rule,
+                        "requires_evidence": p.get("requires_evidence", False),
+                        "verifier_role": p.get("verifier_role", ""),
+                    },
                 )
+            # drop params removed from the proforma — only if unreferenced
+            for stale in s.parameters.exclude(key__in=seen):
+                try:
+                    stale.delete()
+                except Exception:
+                    pass
 
         GradeBand.objects.filter(template=tpl).delete()
         for b in T.GRADE_BANDS:

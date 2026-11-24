@@ -26,15 +26,18 @@ type Section = {
   key: string;
   title: string;
   max_marks?: string | null;
+  help_text?: string;
   parameters: Param[];
 };
+
+type Evidence = { file_id?: string; name?: string; sha256?: string; url?: string; label?: string };
 
 type Value = {
   parameter: string; number?: string | null; amount_million?: string | null;
   option_value?: string; text?: string;
   rows?: any[]; verified_score?: string | null; verifier_comment?: string;
   source?: string;
-  evidence?: { file_id: string; name: string; sha256?: string }[];
+  evidence?: Evidence[];
 };
 
 const PEN_STAGE: Record<string, string> = {
@@ -271,6 +274,21 @@ function SARPage() {
     } catch (e: any) { setMsg(e.message); }
   }
 
+  async function attachUrl(paramId: string) {
+    if (!sar) return;
+    const url = prompt(
+      "Evidence link — journal page, DOI, LMS course link, conference page, NCBI accession…\n\nPaste the URL:");
+    if (!url?.trim()) return;
+    try {
+      await api(`/v1/sar/sars/${sar.id}/evidence_url`, {
+        method: "POST",
+        body: JSON.stringify({ parameter: paramId, url: url.trim() }),
+      });
+      setMsg("Evidence link attached.");
+      await loadSar(sar.id);
+    } catch (e: any) { setMsg(`Link failed: ${e.message}`); }
+  }
+
   async function uploadEvidence(paramId: string, file: File) {
     if (!sar || !file) return;
     const fd = new FormData();
@@ -347,21 +365,35 @@ function SARPage() {
           )}
         </td>
         <td style={{ minWidth: 110 }}>
-          {(v.evidence ?? []).map((ev) => (
+          {(v.evidence ?? []).map((ev, i) => ev.url ? (
+            <a key={`u${i}`} className="uaf-status"
+              style={{ display: "block", marginBottom: 4, textDecoration: "none" }}
+              href={ev.url} target="_blank" rel="noopener noreferrer"
+              title={ev.url}>
+              🔗 {(ev.label || ev.url).length > 20 ? (ev.label || ev.url)!.slice(0, 18) + "…" : (ev.label || ev.url)}
+            </a>
+          ) : (
             <a key={ev.file_id} className="uaf-status uaf-status-verified"
               style={{ display: "block", marginBottom: 4, textDecoration: "none" }}
               href={`/api/v1/evidence/files/${ev.file_id}/download`}
               title={`sha256 ${ev.sha256 ?? ""}`}>
-              ⤓ {ev.name.length > 20 ? ev.name.slice(0, 18) + "…" : ev.name}
+              ⤓ {(ev.name ?? "").length > 20 ? ev.name!.slice(0, 18) + "…" : ev.name}
             </a>
           ))}
           {(editable || reviewer) && (
-            <label className="uaf-button uaf-button-secondary uaf-btn--compact"
-              style={{ cursor: "pointer" }} title="Attach evidence">
-              📎
-              <input type="file" hidden
-                onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
-            </label>
+            <>
+              <label className="uaf-button uaf-button-secondary uaf-btn--compact"
+                style={{ cursor: "pointer" }} title="Attach file evidence">
+                📎
+                <input type="file" hidden
+                  onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
+              </label>
+              <button className="uaf-button uaf-button-secondary uaf-btn--compact"
+                style={{ marginLeft: 4 }} title="Attach external link (DOI, LMS, journal page…)"
+                onClick={() => attachUrl(p.id)}>
+                🔗
+              </button>
+            </>
           )}
           {v.source === "PREFILLED" && (
             <span className="uaf-status uaf-status-verified" style={{ marginLeft: 4 }}
@@ -402,6 +434,16 @@ function SARPage() {
             {sec.parameters.length} parameters{hiddenCount > 0 && isOpen ? ` · ${hiddenCount} empty hidden` : ""}
           </span>
         </button>
+
+        {isOpen && sec.help_text && (
+          <p className="uaf-muted" style={{
+            fontSize: 12, lineHeight: 1.5, margin: "2px 0 10px",
+            padding: "8px 12px", borderLeft: "3px solid var(--uaf-accent, #888)",
+            background: "var(--uaf-panel-alt, rgba(128,128,128,.06))", borderRadius: 4,
+          }}>
+            {sec.help_text}
+          </p>
+        )}
 
         {isOpen && sec.key !== "G" && (
           <div className="uaf-table-wrap">
@@ -524,7 +566,8 @@ function SARPage() {
             {/* ---------- summary sheet — the paper's single A–G row ---------- */}
             <Panel title="Summary sheet" badge={
               <span className="uaf-muted" style={{ fontSize: 11 }}>
-                HoD marks A · G by authorities · increments per rules
+                HoD marks A · 'Good' (≥5) in G mandatory for increment ·
+                wrong claims → disqualification
               </span>} padded>
               <div className="uaf-table-wrap">
                 <table className="uaf-table" style={{ textAlign: "center" }}>
