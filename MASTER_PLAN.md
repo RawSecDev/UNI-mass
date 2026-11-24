@@ -110,7 +110,7 @@ why it feels confusing — not because "structured vs manual".
 │       Co-Supervisor                3   [ _ ]    —             │
 │       Member                       1   [ 1 ]    1.0           │
 │  rows with claims shown; empty params under "show all" toggle │
-│  evidence = paperclip on the row → attach drawer              │
+│  evidence = paperclip on the row → attach drawer (file OR url)│
 └───────────────────────────────────────────────────────────────┘
 ┌─ Sticky footer ───────────────────────────────────────────────┐
 │ Grand: 21.0/100   [Save draft]   [Submit to HoD]              │
@@ -118,27 +118,82 @@ why it feels confusing — not because "structured vs manual".
 ```
 
 **Authority view (HoD/Dean/VC) — same page, different skin:**
-- Claimed rows as a **checklist**: `claimed 8.0 → [verified __]` with
-  "Accept all" button; blank claims hidden
+- Claimed rows as a **verification checklist**:
+  `claimed 8.0 · [evidence: 📎file 🔗link] → [verified __] ✓/✗` per row —
+  click the link/file → opens the actual proof → mark verified.
+  "Accept all claimed" bulk button; blank claims hidden.
+- **ORIC cross-reference**: rows fed by prefills expand to show the
+  underlying VERIFIED register record (publication, grant…) — the
+  institution already vouched for it, distinct from raw typed claims.
 - Pen picture as a panel (not buried in a tab)
 - The summary sheet shows their verified row filling up
 - Verify/Return/Reject + mandatory reason inline
 
-**Backend: zero changes needed** — the API already returns sections,
-subtotals, verified scores, prefills. This is a `sar/page.tsx` rewrite +
-small serializer tweaks (group key for sub-tables).
+**Backend: small additions only** — API already returns sections,
+subtotals, verified scores, prefills. Needs: `sar/page.tsx` rewrite,
+sub-table grouping key on parameters, and the `external_url` evidence
+type (§6.2).
 
-## 6. Roadmap — the sellable product
+## 6. Trust model — CIA triad + verification-of-truth
+
+Typed entries are claims, never facts. The system's job is to make every
+claim **provable, verifiable, and permanently recorded**.
+
+### 6.1 CIA on the SAR — what's enforced today
+
+| Pillar | Implemented | Gaps (Phase-7) |
+|---|---|---|
+| **Confidentiality** | SAR visible to owner + current desk + acted authorities (ro) + ORIC/auditor/admin; faculty → 404 on others' SARs; G-stage pen pictures stage-scoped; CNIC/bank masked | field encryption at rest; TLS; TOTP |
+| **Integrity** | hash-chained `AuditEntry` on every action (`verify_audit` proves tampering); sha256 evidence version chains; frozen `SARSnapshot` on lock; claimed immutable post-submit; verified stored separately; server-side assignee resolution | — |
+| **Availability** | Docker stack, Postgres, Redis, volume persistence | backups, monitoring, HA |
+
+### 6.2 Verification-of-truth — the layered model
+
+| # | Layer | Status |
+|---|---|---|
+| 1 | `requires_evidence` params — submit blocked until proof attached | ✅ live |
+| 2 | ORIC prefill — year-round records already VERIFIED by ORIC feed claims; `prefilled` badge = institution-vouched | ✅ live |
+| 3 | Source badges (manual / prefilled / authority) — verifier knows which rows need scrutiny | ✅ live |
+| 4 | Verified-score column per parameter — authority accepts, not rubber-stamps | ✅ live |
+| 5 | Wrong claim → Reject + mandatory reason → DISQUALIFIED (proforma rule) | ✅ live |
+| 6 | **External-link evidence (`external_url`)** — faculty attaches clickable proof: journal/DOI page (D), award-letter URL (B), **LMS course link (A1.2 — the proforma itself demands "evidence available on LMS")**, NCBI accession (C6), conference page, Scopus/WoS profile. Verifier clicks → opens source → marks row | **build** |
+| 7 | **Verifier checklist UI** — `claim · evidence → verified` per row, ✓ per row + "Accept all" | in §5 spec |
+| 8 | **ORIC cross-reference panel** — prefilled rows expand to the underlying verified register record | in §5 spec |
+| 9 | **Duplicate-claim detection** — same publication/grant claimed by two employees → flag on DOI/title/award-no match | **build** |
+
+## 7. Formula coverage audit (SAR-2026)
+
+**Implemented & tested:** A1.1 ratio `(taught ÷ approved) × 18` + practical
+1.5cr rule · `weight × count` role matrices with per-item caps ·
+MONEY_MILLION (marks-per-million × amount) · category caps + grand /100 ·
+**dept override** (Math&Stat: B=10, E=10 via `alt_max_org_codes`) ·
+cadre grade bands · increment thresholds (BPS 50/55/60/65 · TTS
+60/70/75/80 + AP year-1-2 via designation history) · appreciation ≥80/85 ·
+extra increment ≥90/95 · mandatory-G-"good" · no-double-claim (thesis ISSN
+article vs D)
+
+**Edge rules to verify against live data / harden:**
+- A2 conditional: *<4 MS students → FYP cap becomes 10*; *<2 PG students or
+  no MS/PhD program → weight = (teachers in dept ÷ BS students) × 15*
+- Proportionate-A for TTS year-1/2 (no teaching/supervision yet)
+- G1 constituent-college split (2 chair + 3 principal) — config exists,
+  needs a seeded test
+- "HoD marks A" on the summary sheet — our model: faculty claims A rows,
+  HoD verifies + owns A1.2 authority-entered marks. Semantics match.
+
+## 8. Roadmap — the sellable product
 
 ### Phase 1 — SAR pilot (NOW — the tender deliverable)
 | # | Task | Status |
 |---|---|---|
-| 1 | `/sar` paper-faithful redesign (§5) | **next** |
-| 2 | Real employee import (HR CSV of ~686 records) | ✅ cmd exists — needs their real file |
-| 3 | Real SMTP for OTP (their mail server creds) | config only |
-| 4 | UAT with 1 department (e.g. Agronomy, ~20 faculty) | needs their nod |
-| 5 | Dossier PDF = exact paper print (7-pager, signatures row) | partially done |
-| 6 | Constituent-college split (G1: 2 chair + 3 principal) | model supports; needs seed config |
+| 1 | `/sar` paper-faithful redesign (§5) — summary sheet, sub-tables, link-evidence, verifier checklist | **next** |
+| 2 | `external_url` evidence type + duplicate-claim detection (§6.2 #6/#9) | **next** |
+| 3 | Real employee import (HR CSV of ~686 records) | ✅ cmd exists — needs their real file |
+| 4 | Real SMTP for OTP (their mail server creds) | config only |
+| 5 | UAT with 1 department (e.g. Agronomy, ~20 faculty) | needs their nod |
+| 6 | Dossier PDF = exact paper print (7-pager, signatures row) | partially done |
+| 7 | Constituent-college split (G1: 2 chair + 3 principal) | model supports; needs seed config |
+| 8 | Harden edge formulas (§7): A2 conditional caps, proportionate-A, verify each on live data | needs testing |
 
 ### Phase 2 — Institution-wide workflow
 - Role screens for Registrar/HR (today Django admin is the stopgap)
@@ -154,7 +209,7 @@ small serializer tweaks (group key for sub-tables).
 - Hardening: field encryption (CNIC/bank), CSP, load test, a11y
 - Arts/Hum/SS proforma (**still needs the document**)
 
-## 7. Risks / things only you can supply
+## 9. Risks / things only you can supply
 
 1. **Real employee master data** (P.No, CNIC, email, dept, designation) —
    `import_employees` is ready; we need their HR export
@@ -166,12 +221,15 @@ small serializer tweaks (group key for sub-tables).
 6. **Grade-band merged cells** (Assoc/Prof ≤40, 70–79 — confirm my reading)
 7. **Where it runs** — on-prem server vs hosted; affects install/backup plan
 
-## 8. My recommended next moves (in order)
+## 10. My recommended next moves (in order)
 
 1. **Rebuild `/sar` as the paper-faithful form (§5)** — biggest perceived-value
    win; it's what they'll judge in the demo
-2. **Get 1 real department's data** + import → real UAT
-3. **Dossier pixel-match to the paper 7-pager** (signature rows, tick boxes)
-4. **Show them the audit + evidence chain** — that's the "can't do on paper"
+2. **`external_url` evidence + verifier checklist (§6.2)** — turns "typed
+   claims" into "clickable proof" — answers the exact question raised in
+   discussion (how does the hierarchy verify truth)
+3. **Get 1 real department's data** + import → real UAT
+4. **Dossier pixel-match to the paper 7-pager** (signature rows, tick boxes)
+5. **Show them the audit + evidence chain** — that's the "can't do on paper"
    moment that sells digitalization
-5. Lock down Phase-1 scope, then Phase-2 forms via the template engine
+6. Lock down Phase-1 scope, then Phase-2 forms via the template engine
