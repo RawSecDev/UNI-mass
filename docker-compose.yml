@@ -87,7 +87,11 @@ services:
       redis: { condition: service_healthy }
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # rewrites bake at `next build` — must be a build arg, not runtime env
+        API_INTERNAL_URL: http://api:8000
     environment:
       API_INTERNAL_URL: http://api:8000
     ports:
