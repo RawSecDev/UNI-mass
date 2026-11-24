@@ -480,6 +480,132 @@ body {
 	box-shadow: 0 0 12px rgba(255, 190, 60, 0.4);
 }
 
+/* ---------- left sidenav ---------- */
+.uaf-shell {
+	padding-left: var(--sidenav-w, 0px);
+	transition: padding-left 0.22s ease;
+}
+
+.uaf-sidenav {
+	position: fixed;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 66px;
+	z-index: 50;
+	display: flex;
+	flex-direction: column;
+	padding: 78px 10px 14px;
+	background: var(--uaf-background-100);
+	border-right: 1px solid var(--uaf-gray-400);
+	transition: width 0.22s ease;
+	overflow: visible;
+}
+
+.uaf-sidenav.open {
+	width: 224px;
+}
+
+.uaf-sidenav-menu {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.uaf-sidenav a {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	padding: 10px 9px;
+	border-radius: 9px;
+	border: 1.5px solid transparent;
+	font-size: 13.5px;
+	font-weight: 500;
+	color: var(--uaf-gray-900);
+	white-space: nowrap;
+	overflow: hidden;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.uaf-sidenav a:hover {
+	border-color: rgba(230, 167, 0, 0.55);
+	box-shadow: 0 0 10px rgba(255, 190, 60, 0.25);
+}
+
+.uaf-sidenav a.uaf-active {
+	background: linear-gradient(180deg, rgba(255, 200, 80, 0.32), rgba(255, 174, 0, 0.24));
+	border-color: #e6a700;
+	color: var(--uaf-gray-1000);
+	font-weight: 650;
+	box-shadow: 0 0 12px rgba(255, 190, 60, 0.3);
+}
+
+.uaf-sidenav-ico {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	flex-shrink: 0;
+	border-radius: 8px;
+	font-size: 14px;
+	background: var(--uaf-panel-alt, rgba(128, 128, 128, 0.1));
+	color: inherit;
+	transition: background 0.15s ease, color 0.15s ease;
+}
+
+.uaf-sidenav a.uaf-active .uaf-sidenav-ico {
+	background: #ffae00;
+	color: #2a1a00;
+}
+
+.uaf-sidenav-lbl {
+	opacity: 0;
+	transition: opacity 0.15s ease;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.uaf-sidenav.open .uaf-sidenav-lbl {
+	opacity: 1;
+}
+
+/* fancy fold button — floating pill on the rail edge */
+.uaf-sidenav-fold {
+	position: absolute;
+	right: -15px;
+	top: 108px;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(180deg, #ffc84f, #ffae00);
+	color: #2a1a00;
+	font-size: 11px;
+	border: 2px solid var(--uaf-background-100);
+	cursor: pointer;
+	box-shadow: 0 2px 10px rgba(255, 174, 0, 0.45), 0 0 0 1px rgba(217, 142, 0, 0.5);
+	transition: transform 0.25s ease, box-shadow 0.2s ease;
+	z-index: 51;
+}
+
+.uaf-sidenav-fold:hover {
+	transform: scale(1.12);
+	box-shadow: 0 2px 14px rgba(255, 174, 0, 0.6), 0 0 0 1px rgba(217, 142, 0, 0.6);
+}
+
+.uaf-sidenav-chev {
+	display: inline-block;
+	transition: transform 0.25s ease;
+	transform: rotate(180deg);
+}
+
+.uaf-sidenav:not(.open) .uaf-sidenav-chev {
+	transform: rotate(0deg);
+}
+
 .uaf-card {
 	display: flex;
 	flex-direction: column;
