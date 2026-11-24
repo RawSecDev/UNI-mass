@@ -62,6 +62,14 @@ class SARValueInputSerializer(serializers.Serializer):
 class SARSerializer(serializers.ModelSerializer):
     employee_name = serializers.CharField(source="employee.full_name", read_only=True)
     p_no = serializers.CharField(source="employee.p_no", read_only=True)
+    employee_designation = serializers.CharField(
+        source="employee.designation", read_only=True)
+    employee_dept = serializers.CharField(
+        source="employee.org_unit.name", read_only=True)
+    employee_faculty = serializers.CharField(
+        source="employee.faculty.name", read_only=True)
+    appointment_type = serializers.CharField(
+        source="employee.appointment_type", read_only=True)
     cycle_name = serializers.CharField(source="cycle.name", read_only=True)
     template = TemplateSerializer(source="cycle.template", read_only=True)
     values = SARValueSerializer(many=True, read_only=True)
