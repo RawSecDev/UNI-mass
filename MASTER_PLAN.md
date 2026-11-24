@@ -161,6 +161,53 @@ claim **provable, verifiable, and permanently recorded**.
 | 8 | **ORIC cross-reference panel** — prefilled rows expand to the underlying verified register record | in §5 spec |
 | 9 | **Duplicate-claim detection** — same publication/grant claimed by two employees → flag on DOI/title/award-no match | **build** |
 
+### 6.3 Result Certificate — unchallengeable final rating
+
+The evaluated result (score/grade/increment) feeds promotions — it must be
+**provable, not just stored**. Internal chains alone can't defeat a
+malicious DBA; unchallengeability requires proof anchored **outside** the
+system. Six layers:
+
+| # | Layer | Mechanism |
+|---|---|---|
+| 1 | Base (done) | hash-chained audit · sha256 evidence · frozen snapshot · role-scoped writes · claimed/verified separation |
+| 2 | **Signed result digest** | `ResultCertificate` on lock: `{sar_id, canonical result digest (sha256 of frozen snapshot JSON), template_version, chain_tip_hash, locked_at}` → **RSA-signed with server key**. Nobody can mint a valid signature for altered content. |
+| 3 | **Public verification endpoint** | `/verify/<code>` — recomputes digest of frozen snapshot + signature check → `AUTHENTIC · locked <date> · outcome X`. Dossier PDF embeds **QR + certificate code** — any committee member scans and confirms the printed result is genuine (degree-verification model). |
+| 4 | **External anchoring** | daily job signs audit-chain tip + all locked-result digests → **emailed to Registrar + ORIC + external mailbox**. Rewriting history then requires breaking the chain AND forging the key AND explaining the emailed digests — an off-system witness. |
+| 5 | **Reproducible scoring proof** | `prove_result <sar>` re-scores from frozen inputs + the **template hash recorded at evaluation time** → math re-derives the grade. "Rules as they were on evaluation day" is provable. |
+| 6 | **DB-level immutability** | Postgres: `REVOKE UPDATE,DELETE` on `auditentry`, `sarvalue`, `penpicture`, `evidenceversion`; LOCKED SARs reject updates except via reopen procedure — survives a compromised app account. |
+
+Plus: dossier prints per category `claimed → verified → evidence sha256 →
+verifier → timestamp → chain entry id` — every mark on the final rating
+traces to a named authority + proof.
+
+**Honest limit:** "absolute" is impossible for any software — this makes
+fraud require simultaneous compromise of the signing key + database +
+every external digest recipient, the standard e-notary/courts accept.
+
+### 6.4 Per-employee digital signatures (e-sign, non-repudiation)
+
+Every employee gets a **cryptographic identity stored on their profile** —
+actions are *signed by the person*, not merely logged:
+
+- **Keypair per user** at claim/onboarding: RSA-2048; public key on the
+  profile (`signing_public_key`); private key stored **encrypted**
+  (Fernet under a master KEK from env `SIGNING_KEK`, or wrapped by a
+  password-derived key — design tradeoff: password-wrapped needs re-wrap
+  on password change, KEK is simpler and still safe against DB-only theft)
+- **Sign every decisive action** — submit / verify / approve / reject /
+  pen-picture: `signature = RSA-sign(private_key, canonical(sar_id | action
+  | score_digest | utc_timestamp))` stored on `WorkflowAction` + audit
+  entry → **non-repudiation**: nobody can deny their act; signature
+  verifies against their profile public key
+- **Signature image** (private file on profile): stamped visually on the
+  dossier beside "Digitally signed by <name> · cert <serial>" — human +
+  cryptographic layer together
+- **Certificate serial per user** — printable on documents; links the
+  signature to their employee record
+- Upgrades today's hash-stamp "e-sign" into a real signature;
+  `cryptography` package, keys rotated on compromise via admin
+
 ## 7. Formula coverage audit (SAR-2026)
 
 **Implemented & tested:** A1.1 ratio `(taught ÷ approved) × 18` + practical
@@ -194,6 +241,9 @@ article vs D)
 | 6 | Dossier PDF = exact paper print (7-pager, signatures row) | partially done |
 | 7 | Constituent-college split (G1: 2 chair + 3 principal) | model supports; needs seed config |
 | 8 | Harden edge formulas (§7): A2 conditional caps, proportionate-A, verify each on live data | needs testing |
+| 9 | **Result Certificate** — signed digest + QR verify endpoint + daily anchor email (§6.3) | **build** |
+| 10 | **Per-employee digital signatures** — keypair on profile, sign actions, signature image on dossier (§6.4) | **build** |
+| 11 | DB-level immutability — REVOKE UPDATE/DELETE on audit + locked-SAR tables (§6.3 #6) | migration |
 
 ### Phase 2 — Institution-wide workflow
 - Role screens for Registrar/HR (today Django admin is the stopgap)
