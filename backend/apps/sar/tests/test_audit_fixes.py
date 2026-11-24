@@ -332,6 +332,28 @@ class AuditFixTest(TestCase):
                         {"approve": True}, format="json")
         self.assertEqual(r.status_code, 200)
 
+    # --- external-link evidence -------------------------------------------
+
+    def test_evidence_url_attach_and_serialized(self):
+        from apps.forms.models import FormParameter
+        u1 = _user("a@t.edu")
+        e1 = _employee(u1, "T-A", self.dept, self.fac)
+        sar = SAR.objects.create(cycle=self.cycle, employee=e1)
+        p = FormParameter.objects.filter(
+            section__template=self.cycle.template).first()
+        self._auth("a@t.edu")
+        bad = self.c.post(f"/api/v1/sar/sars/{sar.pk}/evidence_url",
+                          {"parameter": str(p.pk), "url": "javascript:x"},
+                          format="json")
+        self.assertEqual(bad.status_code, 400)          # http/https only
+        ok = self.c.post(f"/api/v1/sar/sars/{sar.pk}/evidence_url",
+                         {"parameter": str(p.pk),
+                          "url": "https://doi.org/10.1/x"}, format="json")
+        self.assertEqual(ok.status_code, 200)
+        r = self.c.get(f"/api/v1/sar/sars/{sar.pk}/")
+        ev = r.data["values"][0]["evidence"]
+        self.assertEqual(ev[0]["url"], "https://doi.org/10.1/x")
+
     # --- fix 12: grievance dedupe ------------------------------------------
 
     def test_second_open_grievance_rejected(self):

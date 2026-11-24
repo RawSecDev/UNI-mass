@@ -41,13 +41,19 @@ class SARValueSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
     def get_evidence(self, obj):
-        from django.contrib.contenttypes.models import ContentType
-        ct = ContentType.objects.get_for_model(obj)
-        return [
-            {"file_id": str(l.file_id), "name": l.file.original_name,
-             "sha256": l.file.versions.order_by("-created_at").values_list("sha256", flat=True).first()}
-            for l in obj.links.select_related("file") if l.file_id
-        ] if hasattr(obj, "links") else []
+        if not hasattr(obj, "links"):
+            return []
+        out = []
+        for l in obj.links.select_related("file"):
+            if l.file_id:
+                out.append({
+                    "file_id": str(l.file_id), "name": l.file.original_name,
+                    "sha256": l.file.versions.order_by("-created_at")
+                              .values_list("sha256", flat=True).first(),
+                })
+            elif l.url:
+                out.append({"url": l.url, "label": l.label or l.url})
+        return out
 
 
 class SARValueInputSerializer(serializers.Serializer):

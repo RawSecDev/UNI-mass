@@ -289,6 +289,36 @@ class SARViewSet(viewsets.ModelViewSet):
             after={"file": blob.name, "sar": str(sar.pk)}, ip=request.META.get("REMOTE_ADDR"))
         return response.Response({"detail": "Uploaded.", "file_id": str(f.pk), "value_id": str(value.pk)})
 
+    @decorators.action(detail=True, methods=["post"], url_path="evidence_url")
+    def attach_evidence_url(self, request, pk=None):
+        """Attach an external link as evidence on a parameter — journal page,
+        DOI, LMS course link, NCBI accession, conference page…"""
+        sar = self.get_object()
+        url = (request.data.get("url") or "").strip()
+        param_id = request.data.get("parameter")
+        if not url or not param_id:
+            return response.Response(
+                {"detail": "url and parameter are required."}, status=400)
+        from urllib.parse import urlparse
+        if urlparse(url).scheme not in ("http", "https"):
+            return response.Response(
+                {"detail": "URL must start with http:// or https://"}, status=400)
+        value = sar.values.filter(parameter_id=param_id).first()
+        if not value:
+            value = SARValue.objects.create(sar=sar, parameter_id=param_id)
+        from apps.evidence.models import EvidenceLink
+        EvidenceLink.objects.create(
+            file=None, url=url,
+            content_type=ContentType.objects.get_for_model(SARValue),
+            object_id=str(value.pk),
+            label=(request.data.get("label") or "external link")[:120],
+        )
+        from apps.audit.services import log
+        log(request.user, "EVIDENCE_URL", "SARValue", str(value.pk),
+            after={"url": url[:200], "sar": str(sar.pk)},
+            ip=request.META.get("REMOTE_ADDR"))
+        return response.Response({"detail": "Link attached.", "value_id": str(value.pk)})
+
     @decorators.action(detail=True, methods=["post"])
     def pen_picture(self, request, pk=None):
         """Authority writes G1/G2/G3 marks + comments. Confidential.

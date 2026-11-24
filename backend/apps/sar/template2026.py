@@ -388,3 +388,51 @@ PEN_PICTURE_GRADES = [
     ("Outstanding", 9, 10), ("Excellent", 7, 8), ("Good", 5, 6),
     ("Satisfactory with remarks", 4, 4), ("Unsatisfactory/Warning", 1, 3),
 ]
+
+# Category narration — condensed from the official 7-page proforma so users
+# know what each section asks for (rendered on the /sar accordions).
+SECTION_HELP = {
+    "A": ("Teaching (A1, max 25) + supervision (A2, max 15). A1: credit-hours "
+          "ratio × 18 (1.5 cr per 3-contact-hr practical, joint-teach only); "
+          "LMS/OBE course-file items are awarded by the HoD with the OBE "
+          "Committee; student-evaluation/QEC max 2. A2: PhD produced 4/3/1 "
+          "(sup/co-sup/member), ongoing post-comprehensive 2/1/0.5 (member "
+          "≤3), MS produced 2 or 2.5 with ISSN article /1/0.5 (member ≤3), "
+          "seminar ≤2, FYP ≤5 (≤10 if under 4 MS students). ISSN-article "
+          "claims can't re-claim in D. Proportionate A1/A2 for TTS year 1–2."),
+    "B": ("Funding × marks/million — PI 1, Co-PI 0.25 (max 5); ORIC-screened "
+          "submissions 0.5/project (max 4); UAF consultancy ≥0.5 M → 2; "
+          "industry MoU → 1; international award 5, national award 4 (max 4). "
+          "Earned/ongoing/completed grants within the year; no "
+          "double-counting; dev projects need an R&D component."),
+    "C": ("Marks to the main filer/PI. BIC/NIC lead startup 3 / co-lead 2 / "
+          "supervised student-led startup 2 (min turnover 0.25 M); certified "
+          "patent/variety/breed/technology/trademark/whole-genome 7; "
+          "submitted patent (ORIC-verified) 1 (max 2); NCBI accession 1 "
+          "(max 4); policy brief 1 (max 4)."),
+    "D": ("Impact factor ≥4: lead/corresponding 6, co-author 3 · IF 2–<4: "
+          "4 / 2 · IF <2: 2 / 1 (max 4) · HEC-recognized no-IF: 0.5 / 0.25 "
+          "(max 3) · popular/editorial 0.5 / 0.25 (max 2) · abstracts 0.25 "
+          "(max 1) · book 3 foreign / 1.5 local (max 3) · book chapter 1 "
+          "(max 3)."),
+    "E": ("On-farm demo full cycle 4/activity (report essential) · 2-day "
+          "event organizer intl 4 / natl 2, member 2 / 1 · 1-day organizer "
+          "2 / 1, member 1 / 0.5 (max 2 activities) · oral/poster/keynote "
+          "foreign 2 / local 1 (max 4) · webinar 0.25 (max 2) · trainings/"
+          "field day 1 (max 2) · sponsored events 2 (max 2) · journal "
+          "editor 2 (max 2) · radio/TV 1 (max 2) · reviews 1 (max 1) · "
+          "linkages intl 1 / natl 0.5 (max 1). Intl = foreign speakers "
+          "(2 for 1-day, 3 for 2-day); natl ≥3 outside-UAF speakers."),
+    "F": ("Marks verified by the office that assigned the duty. Dean/"
+          "asst-VC 8 · Director/Chair/ORIC/QEC/Principal 6 · in-charge/"
+          "addl director 4 · statutory non-academic ≥7 months (max 8): "
+          "officers/warden/DSA 6, deputies/ethics chairs 4, society/"
+          "tutor/superintendent 3, co-advisors 2 · Dean-assigned ≥8 months "
+          "2/assignment (max 4) · short-term notified assignments 1 (max 4)."),
+    "G": ("Confidential — written by authorities, never visible to the "
+          "subject. G1 HoD 5 (constituent colleges: Chair 2 + Principal 3) · "
+          "G2 Dean 3 · G3 VC 2. Professors: VC writes all of G; if the HoD "
+          "is an Assoc Prof, Dean writes G1+G2 for Assoc Profs. 'Good' (≥5) "
+          "is mandatory for increment. Outstanding 9–10 · Excellent 7–8 · "
+          "Good 5–6 · Satisfactory 4 · Unsatisfactory 1–3."),
+}

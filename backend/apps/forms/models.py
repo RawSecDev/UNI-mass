@@ -42,6 +42,7 @@ class FormSection(TimeStampedModel):
     title = models.CharField(max_length=160)
     order = models.PositiveIntegerField()
     max_marks = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    help_text = models.TextField(blank=True)  # proforma narration — what this category is
     rule = models.JSONField(default=dict, blank=True)  # e.g. Math&Stat alt_max variant
 
     class Meta:

@@ -44,8 +44,10 @@ class EvidenceVersion(TimeStampedModel):
 
 
 class EvidenceLink(TimeStampedModel):
-    """Tag a file to the record it supports (any entity)."""
-    file = models.ForeignKey(EvidenceFile, on_delete=models.CASCADE, related_name="links")
+    """Tag a file — or an external URL — to the record it supports."""
+    file = models.ForeignKey(EvidenceFile, on_delete=models.CASCADE, related_name="links",
+                             null=True, blank=True)
+    url = models.URLField(max_length=500, blank=True)  # external evidence (DOI, LMS, journal page…)
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
     object_id = models.CharField(max_length=64)
     record = GenericForeignKey("content_type", "object_id")
