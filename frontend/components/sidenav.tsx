@@ -45,6 +45,10 @@ export function Sidenav() {
 
   return (
     <aside className={`uaf-sidenav${open ? " open" : ""}`} aria-label="Main menu">
+      <Link className="uaf-sidenav-brand" href="/">
+        <span className="uaf-brand-mark" aria-hidden="true" />
+        <span className="uaf-sidenav-lbl uaf-sidenav-brand-name">UNI-MASS</span>
+      </Link>
       <nav className="uaf-sidenav-menu">
         {ITEMS.map((it) => {
           const active = it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);

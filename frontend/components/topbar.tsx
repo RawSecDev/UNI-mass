@@ -63,10 +63,6 @@ export function Topbar() {
 
   return (
     <nav className="uaf-topbar" aria-label="Portal navigation">
-      <Link className="uaf-brand" href="/">
-        <span className="uaf-brand-mark" aria-hidden="true" />
-        <span>UNI-MASS</span>
-      </Link>
       <div className="uaf-nav">
         {NAV.map((n) => (
           <Link
