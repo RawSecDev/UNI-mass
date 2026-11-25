@@ -46,10 +46,8 @@ export function Sidenav() {
   return (
     <aside className={`uaf-sidenav${open ? " open" : ""}`} aria-label="Main menu">
       <Link className="uaf-sidenav-brand" href="/">
-        <span className="uaf-logo-badge" aria-hidden="true">U</span>
-        <span className="uaf-sidenav-lbl uaf-sidenav-brand-name">
-          UNI<span className="uaf-logo-mass">·MASS</span>
-        </span>
+        <span className="uaf-sidenav-logo" aria-hidden="true">U</span>
+        <span className="uaf-sidenav-lbl uaf-sidenav-brand-name">UNI<span className="uaf-sidenav-brand-accent">-MASS</span></span>
       </Link>
       <nav className="uaf-sidenav-menu">
         {ITEMS.map((it) => {
