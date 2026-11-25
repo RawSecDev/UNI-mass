@@ -353,37 +353,41 @@ function SARPage() {
             <span className="uaf-mono">{verified?.toFixed(2) ?? "—"}</span>
           )}
         </td>
-        <td style={{ minWidth: 110 }}>
+        <td style={{ minWidth: 96, maxWidth: 150 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
           {(v.evidence ?? []).map((ev, i) => ev.url ? (
             <a key={`u${i}`} className="uaf-status"
-              style={{ display: "block", marginBottom: 4, textDecoration: "none" }}
+              style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
               href={ev.url} target="_blank" rel="noopener noreferrer"
               title={ev.url}>
-              🔗 {(ev.label || ev.url).length > 20 ? (ev.label || ev.url)!.slice(0, 18) + "…" : (ev.label || ev.url)}
+              🔗 {(ev.label || ev.url).length > 16 ? (ev.label || ev.url)!.slice(0, 14) + "…" : (ev.label || ev.url)}
             </a>
           ) : (
             <a key={ev.file_id} className="uaf-status uaf-status-verified"
-              style={{ display: "block", marginBottom: 4, textDecoration: "none" }}
+              style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
               href={`/api/v1/evidence/files/${ev.file_id}/download`}
               title={`sha256 ${ev.sha256 ?? ""}`}>
-              ⤓ {(ev.name ?? "").length > 20 ? ev.name!.slice(0, 18) + "…" : ev.name}
+              ⤓ {(ev.name ?? "").length > 16 ? ev.name!.slice(0, 14) + "…" : ev.name}
             </a>
           ))}
           {(editable || reviewer) && (
             <>
-              <label className="uaf-button uaf-button-secondary uaf-btn--compact"
-                style={{ cursor: "pointer" }} title="Attach file evidence">
+              <label className="uaf-button uaf-button-secondary"
+                style={{ cursor: "pointer", minHeight: 24, padding: "0 8px", fontSize: 12, lineHeight: 1 }}
+                title="Attach file evidence">
                 📎
                 <input type="file" hidden
                   onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
               </label>
-              <button className="uaf-button uaf-button-secondary uaf-btn--compact"
-                style={{ marginLeft: 4 }} title="Attach external link (DOI, LMS, journal page…)"
+              <button className="uaf-button uaf-button-secondary"
+                style={{ minHeight: 24, padding: "0 8px", fontSize: 12, lineHeight: 1 }}
+                title="Attach external link (DOI, LMS, journal page…)"
                 onClick={() => attachUrl(p.id)}>
                 🔗
               </button>
             </>
           )}
+          </div>
           {v.source === "PREFILLED" && (
             <span className="uaf-status uaf-status-verified" style={{ marginLeft: 4 }}
               title="Prefilled from ORIC-verified records">✓</span>
