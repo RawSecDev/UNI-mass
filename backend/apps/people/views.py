@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import decorators, permissions, response, status, viewsets
 
@@ -31,6 +32,25 @@ def _is_staff_or_registrar(user):
     return user.is_staff or user.roles.filter(role__in=("REGISTRAR", "ADMIN")).exists()
 
 
+def _jurisdiction_employee_filter(user):
+    """Org-scope a user can inspect, from their current authority posts:
+    DEAN-kind posts -> whole faculty; other posts -> own org unit + children.
+    Returns a Q() or None when the user holds no posts."""
+    from apps.org.models import AuthorityAssignment
+    posts = AuthorityAssignment.objects.filter(
+        user=user, end_date__isnull=True).select_related("post__org_unit")
+    q = Q()
+    for a in posts:
+        ou = a.post.org_unit
+        if not ou:
+            continue
+        if a.post.kind == "DEAN" and ou.faculty_id:
+            q |= Q(faculty_id=ou.faculty_id)
+        else:
+            q |= Q(org_unit_id=ou.id) | Q(org_unit__parent_id=ou.id)
+    return q if q else None
+
+
 class EmployeeViewSet(viewsets.ModelViewSet):
     queryset = Employee.objects.select_related("org_unit", "faculty", "user").order_by("p_no")
     serializer_class = EmployeeSerializer
@@ -39,10 +59,18 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        # non-privileged users may only ever see their own record
-        if not _is_staff_or_registrar(self.request.user):
-            return qs.filter(user=self.request.user)
-        return qs
+        user = self.request.user
+        if _is_staff_or_registrar(user):
+            return qs
+        # university-wide mandates see everyone
+        if user.roles.filter(role__in=("VC", "ORIC")).exists():
+            return qs
+        # post holders see their jurisdiction (dept for HoD, faculty for Dean)
+        jq = _jurisdiction_employee_filter(user)
+        if jq is not None:
+            return qs.filter(jq)
+        # everyone else may only ever see their own record
+        return qs.filter(user=user)
 
     def get_serializer_class(self):
         user = self.request.user
