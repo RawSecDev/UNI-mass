@@ -517,9 +517,8 @@ body {
 	align-items: center;
 	justify-content: center;
 	gap: 10px;
-	padding: 4px 9px 14px;
-	margin-bottom: 10px;
-	border-bottom: 1px solid var(--uaf-gray-400);
+	padding: 4px 9px 10px;
+	margin-bottom: 6px;
 	font-size: 24px;
 	font-weight: 800;
 	letter-spacing: -0.02em;
