@@ -16,9 +16,20 @@ const NAV = [
   { href: "/profile", label: "Profile" },
   { href: "/sar", label: "SAR" },
   { href: "/attendance", label: "Presence" },
-  { href: "/oric", label: "ORIC" },
-  { href: "/admin", label: "Admin" },
+  { href: "/oric", label: "ORIC", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
+  { href: "/admin", label: "Admin", roles: ["ADMIN", "REGISTRAR"] },
 ];
+
+export function roleCodes(user: any): string[] {
+  return (user?.roles ?? []).map((r: any) => r?.role ?? r);
+}
+
+export function canSeeNav(item: { roles?: string[] }, user: any): boolean {
+  if (!item.roles) return true;
+  if (!user) return false;
+  const rs = roleCodes(user);
+  return item.roles.some((r) => rs.includes(r));
+}
 
 export function Topbar() {
   const pathname = usePathname();
@@ -64,7 +75,7 @@ export function Topbar() {
   return (
     <nav className="uaf-topbar" aria-label="Portal navigation">
       <div className="uaf-nav">
-        {NAV.map((n) => (
+        {NAV.filter((n) => canSeeNav(n, user)).map((n) => (
           <Link
             key={n.href}
             href={n.href}

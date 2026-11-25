@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { api } from "@/lib/api";
+import { canSeeNav } from "./topbar";
+
 const ITEMS = [
   { href: "/", label: "Dashboard", icon: "◆" },
   { href: "/pending", label: "My Pending", icon: "◈" },
@@ -11,9 +14,9 @@ const ITEMS = [
   { href: "/reports", label: "My Report", icon: "▥" },
   { href: "/sar", label: "SAR Proforma", icon: "▤" },
   { href: "/attendance", label: "Presence", icon: "◷" },
-  { href: "/oric", label: "ORIC Records", icon: "◉" },
+  { href: "/oric", label: "ORIC Records", icon: "◉", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
   { href: "/profile", label: "My Profile", icon: "◍" },
-  { href: "/admin", label: "Admin", icon: "⚙" },
+  { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
 ];
 
 const HIDE_ON = ["/login", "/claim"];
@@ -22,7 +25,10 @@ export function Sidenav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(true);
   const [ready, setReady] = useState(false);
+  const [user, setUser] = useState<any>(null);
   const hide = HIDE_ON.some((p) => pathname.startsWith(p));
+
+  useEffect(() => { api<any>("/v1/accounts/me").then(setUser).catch(() => {}); }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem("unimass_sidebar");
@@ -50,7 +56,7 @@ export function Sidenav() {
         <span className="uaf-sidenav-lbl uaf-sidenav-brand-name">UNI-MASS</span>
       </Link>
       <nav className="uaf-sidenav-menu">
-        {ITEMS.map((it) => {
+        {ITEMS.filter((it) => canSeeNav(it, user)).map((it) => {
           const active = it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);
           return (
             <Link key={it.href} href={it.href}
