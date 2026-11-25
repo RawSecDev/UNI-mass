@@ -519,7 +519,7 @@ body {
 	padding: 4px 9px 14px;
 	margin-bottom: 10px;
 	border-bottom: 1px solid var(--uaf-gray-400);
-	font-size: 19px;
+	font-size: 22px;
 	font-weight: 800;
 	letter-spacing: -0.02em;
 	white-space: nowrap;
@@ -528,6 +528,8 @@ body {
 
 .uaf-sidenav-brand .uaf-brand-mark {
 	flex-shrink: 0;
+	width: 26px;
+	height: 26px;
 }
 
 .uaf-sidenav-menu {
