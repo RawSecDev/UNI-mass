@@ -300,6 +300,8 @@ class SARViewSet(viewsets.ModelViewSet):
             return response.Response(
                 {"detail": "url and parameter are required."}, status=400)
         from urllib.parse import urlparse
+        if "://" not in url:
+            url = "https://" + url  # bare domain pasted — assume https
         if urlparse(url).scheme not in ("http", "https"):
             return response.Response(
                 {"detail": "URL must start with http:// or https://"}, status=400)
