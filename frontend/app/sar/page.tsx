@@ -263,10 +263,12 @@ function SARPage() {
     const url = prompt(
       "Evidence link — journal page, DOI, LMS course link, conference page, NCBI accession…\n\nPaste the URL:");
     if (!url?.trim()) return;
+    let link = url.trim();
+    if (!link.includes("://")) link = `https://${link}`;
     try {
       await api(`/v1/sar/sars/${sar.id}/evidence_url`, {
         method: "POST",
-        body: JSON.stringify({ parameter: paramId, url: url.trim() }),
+        body: JSON.stringify({ parameter: paramId, url: link }),
       });
       setMsg("Evidence link attached.");
       await loadSar(sar.id);
@@ -411,7 +413,7 @@ function SARPage() {
 
 
     return (
-      <Panel key={sec.key}
+      <Panel key={sec.key} padded
         title={`${sec.key} · ${sec.title}`}
         badge={
           <span className="uaf-mono" style={{ fontSize: 12 }}>
@@ -421,7 +423,7 @@ function SARPage() {
         }>
         {sec.help_text && (
           <p className="uaf-muted" style={{
-            fontSize: 12, lineHeight: 1.5, margin: "2px 14px 10px",
+            fontSize: 12, lineHeight: 1.5, margin: "0 0 10px",
             padding: "8px 12px", borderLeft: "3px solid var(--uaf-accent, #888)",
             background: "var(--uaf-panel-alt, rgba(128,128,128,.06))", borderRadius: 4,
           }}>
@@ -430,7 +432,7 @@ function SARPage() {
         )}
 
         {sec.key !== "G" && (
-          <div style={{ padding: "0 14px 8px" }}>
+          <div>
             {buckets.map((bucket) => {
               const band = bucket.key ? sec.group_meta?.[bucket.key] : undefined;
               const bParams = bucket.params;
