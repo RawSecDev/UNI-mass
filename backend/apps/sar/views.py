@@ -4,15 +4,18 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.http import HttpResponse
 from django.utils import timezone
-from rest_framework import decorators, parsers, response, status, viewsets
+from rest_framework import decorators, response, viewsets
 
 from apps.people.models import Employee
 from apps.workflow.services import start_workflow
 
 from .engine import prefill_sar, resolve_outcome, score_sar
-from .models import EvaluationCycle, PenPicture, SAR, SARStatus, SARValue
+from .models import SAR, EvaluationCycle, PenPicture, SARStatus, SARValue
 from .serializers import (
-    CycleSerializer, SARSerializer, SARValueInputSerializer, TemplateSerializer,
+    CycleSerializer,
+    SARSerializer,
+    SARValueInputSerializer,
+    TemplateSerializer,
 )
 
 
@@ -227,8 +230,8 @@ class SARViewSet(viewsets.ModelViewSet):
         sec_totals = {}
         for key, p in breakdown["params"].items():
             v = p["verified"] if p["verified"] is not None else p["claimed"]
-            sec_totals[p["section"]] = sec_totals.get(p["section"], Decimal("0")) + Decimal(str(v))
-        verified_grand = Decimal("0")
+            sec_totals[p["section"]] = sec_totals.get(p["section"], Decimal(0)) + Decimal(str(v))
+        verified_grand = Decimal(0)
         for skey, total in sec_totals.items():
             cap = breakdown["sections"].get(skey, {}).get("max") or 0
             verified_grand += min(total, Decimal(str(cap)))
@@ -251,7 +254,9 @@ class SARViewSet(viewsets.ModelViewSet):
         """Official SAR proforma PDF."""
         sar = self.get_object()
         import io
+
         from django.http import FileResponse
+
         from .dossier import generate_dossier_pdf
         pdf = generate_dossier_pdf(sar)
         return FileResponse(
@@ -299,9 +304,17 @@ class SARViewSet(viewsets.ModelViewSet):
         if not url or not param_id:
             return response.Response(
                 {"detail": "url and parameter are required."}, status=400)
+        import re
         from urllib.parse import urlparse
         if "://" not in url:
-            url = "https://" + url  # bare domain pasted — assume https
+            # bare domain pasted — assume https; but "scheme:payload" inputs
+            # (javascript:, data:, mailto:) must not be laundered into https
+            head = url.split("/", 1)[0]
+            if ":" in head and not re.match(r"^[^/]*:\d", url):
+                return response.Response(
+                    {"detail": "URL must start with http:// or https://"},
+                    status=400)
+            url = "https://" + url
         if urlparse(url).scheme not in ("http", "https"):
             return response.Response(
                 {"detail": "URL must start with http:// or https://"}, status=400)
@@ -473,5 +486,5 @@ class SARViewSet(viewsets.ModelViewSet):
 
 class TemplateViewSet(viewsets.ReadOnlyModelViewSet):
     from apps.forms.models import FormTemplate
-    queryset = FormTemplate.objects.filter(is_active=True)
+    queryset = FormTemplate.objects.filter(is_active=True).order_by("name")
     serializer_class = TemplateSerializer

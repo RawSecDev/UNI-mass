@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import CalendarEvent, EventKind, EventScope
+from .models import CalendarEvent, EventScope
 
 
 class CalendarEventSerializer(serializers.ModelSerializer):
@@ -45,14 +45,8 @@ class CalendarEventSerializer(serializers.ModelSerializer):
         validated["owner"] = request.user
         attendees = validated.pop("attendees", [])
         scope = validated.get("scope")
-        emp = getattr(request.user, "employee_profile", None) or getattr(
-            request.user, "employee", None)
-        emp = emp if emp is not None else getattr(request.user, "profile", None)
-        try:
-            from apps.people.models import Employee
-            emp = Employee.objects.filter(user=request.user).first()
-        except Exception:
-            emp = None
+        from apps.people.models import Employee
+        emp = Employee.objects.filter(user=request.user).first()
         if scope == EventScope.DEPARTMENT and not validated.get("org_unit") and emp:
             validated["org_unit"] = emp.org_unit
         if scope == EventScope.FACULTY and not validated.get("faculty") and emp:
