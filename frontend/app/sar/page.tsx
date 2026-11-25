@@ -421,7 +421,7 @@ function SARPage() {
         }>
         {sec.help_text && (
           <p className="uaf-muted" style={{
-            fontSize: 12, lineHeight: 1.5, margin: "2px 0 10px",
+            fontSize: 12, lineHeight: 1.5, margin: "2px 14px 10px",
             padding: "8px 12px", borderLeft: "3px solid var(--uaf-accent, #888)",
             background: "var(--uaf-panel-alt, rgba(128,128,128,.06))", borderRadius: 4,
           }}>
@@ -430,7 +430,7 @@ function SARPage() {
         )}
 
         {sec.key !== "G" && (
-          <div>
+          <div style={{ padding: "0 14px 8px" }}>
             {buckets.map((bucket) => {
               const band = bucket.key ? sec.group_meta?.[bucket.key] : undefined;
               const bParams = bucket.params;
