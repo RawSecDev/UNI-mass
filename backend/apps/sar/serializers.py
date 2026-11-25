@@ -53,12 +53,12 @@ class SARValueSerializer(serializers.ModelSerializer):
         for l in obj.links.select_related("file"):
             if l.file_id:
                 out.append({
-                    "file_id": str(l.file_id), "name": l.file.original_name,
+                    "id": str(l.id), "file_id": str(l.file_id), "name": l.file.original_name,
                     "sha256": l.file.versions.order_by("-created_at")
                               .values_list("sha256", flat=True).first(),
                 })
             elif l.url:
-                out.append({"url": l.url, "label": l.label or l.url})
+                out.append({"id": str(l.id), "url": l.url, "label": l.label or l.url})
         return out
 
 
