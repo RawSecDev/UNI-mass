@@ -31,7 +31,7 @@ type Section = {
   parameters: Param[];
 };
 
-type Evidence = { file_id?: string; name?: string; sha256?: string; url?: string; label?: string };
+type Evidence = { id?: string; file_id?: string; name?: string; sha256?: string; url?: string; label?: string };
 
 type Value = {
   parameter: string; number?: string | null; amount_million?: string | null;
@@ -275,6 +275,18 @@ function SARPage() {
     } catch (e: any) { setMsg(`Link failed: ${e.message}`); }
   }
 
+  async function removeEvidence(linkId?: string) {
+    if (!sar || !linkId) return;
+    if (!confirm("Remove this evidence?")) return;
+    try {
+      await api(`/v1/sar/sars/${sar.id}/remove_evidence`, {
+        method: "POST", body: JSON.stringify({ link_id: linkId }),
+      });
+      setMsg("Evidence removed.");
+      await loadSar(sar.id);
+    } catch (e: any) { setMsg(`Remove failed: ${e.message}`); }
+  }
+
   async function uploadEvidence(paramId: string, file: File) {
     if (!sar || !file) return;
     const fd = new FormData();
@@ -357,20 +369,33 @@ function SARPage() {
         </td>
         <td style={{ minWidth: 96, maxWidth: 150 }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
-          {(v.evidence ?? []).map((ev, i) => ev.url ? (
-            <a key={`u${i}`} className="uaf-status"
-              style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-              href={ev.url} target="_blank" rel="noopener noreferrer"
-              title={ev.url}>
-              🔗 {(ev.label || ev.url).length > 16 ? (ev.label || ev.url)!.slice(0, 14) + "…" : (ev.label || ev.url)}
-            </a>
-          ) : (
-            <a key={ev.file_id} className="uaf-status uaf-status-verified"
-              style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-              href={`/api/v1/evidence/files/${ev.file_id}/download`}
-              title={`sha256 ${ev.sha256 ?? ""}`}>
-              ⤓ {(ev.name ?? "").length > 16 ? ev.name!.slice(0, 14) + "…" : ev.name}
-            </a>
+          {(v.evidence ?? []).map((ev, i) => (
+            <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+              {ev.url ? (
+                <a className="uaf-status"
+                  style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                  href={ev.url} target="_blank" rel="noopener noreferrer"
+                  title={ev.url}>
+                  🔗 {(ev.label || ev.url).length > 16 ? (ev.label || ev.url)!.slice(0, 14) + "…" : (ev.label || ev.url)}
+                </a>
+              ) : (
+                <a className="uaf-status uaf-status-verified"
+                  style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                  href={`/api/v1/evidence/files/${ev.file_id}/download`}
+                  title={`sha256 ${ev.sha256 ?? ""}`}>
+                  ⤓ {(ev.name ?? "").length > 16 ? ev.name!.slice(0, 14) + "…" : ev.name}
+                </a>
+              )}
+              {editable && ev.id && (
+                <button type="button" title="Remove evidence"
+                  onClick={() => removeEvidence(ev.id)}
+                  style={{
+                    border: "none", background: "none", cursor: "pointer",
+                    fontSize: 11, lineHeight: 1, padding: 1, opacity: 0.55,
+                    color: "inherit",
+                  }}>✕</button>
+              )}
+            </span>
           ))}
           {(editable || reviewer) && (
             <>

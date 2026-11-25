@@ -322,6 +322,27 @@ class SARViewSet(viewsets.ModelViewSet):
         return response.Response({"detail": "Link attached.", "value_id": str(value.pk)})
 
     @decorators.action(detail=True, methods=["post"])
+    def remove_evidence(self, request, pk=None):
+        """Remove an attached evidence link/file — owner only, while editable."""
+        sar = self.get_object()
+        if sar.status not in (SARStatus.DRAFT, SARStatus.RETURNED, SARStatus.REOPENED):
+            return response.Response({"detail": "SAR is not editable."}, status=400)
+        link_id = request.data.get("link_id")
+        if not link_id:
+            return response.Response({"detail": "link_id required."}, status=400)
+        from apps.evidence.models import EvidenceLink
+        deleted, _ = EvidenceLink.objects.filter(
+            id=link_id, object_id__in=[str(v) for v in sar.values.values_list("id", flat=True)]
+        ).delete()
+        if not deleted:
+            return response.Response({"detail": "Evidence not found on this SAR."}, status=404)
+        from apps.audit.services import log
+        log(request.user, "EVIDENCE_REMOVE", "SAR", str(sar.pk),
+            after={"link_id": str(link_id)},
+            ip=request.META.get("REMOTE_ADDR"))
+        return response.Response({"detail": "Evidence removed."})
+
+    @decorators.action(detail=True, methods=["post"])
     def pen_picture(self, request, pk=None):
         """Authority writes G1/G2/G3 marks + comments. Confidential.
         Only the current desk-holder (pending task assignee) may write,
