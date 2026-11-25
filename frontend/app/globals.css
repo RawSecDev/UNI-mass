@@ -515,11 +515,12 @@ body {
 .uaf-sidenav-brand {
 	display: flex;
 	align-items: center;
+	justify-content: center;
 	gap: 10px;
 	padding: 4px 9px 14px;
 	margin-bottom: 10px;
 	border-bottom: 1px solid var(--uaf-gray-400);
-	font-size: 32px;
+	font-size: 24px;
 	font-weight: 800;
 	letter-spacing: -0.02em;
 	line-height: 1.1;
@@ -528,7 +529,7 @@ body {
 }
 
 .uaf-sidenav-brand-name {
-	font-size: 42px;
+	font-size: inherit;
 	font-weight: 800;
 	line-height: 1.1;
 }
@@ -599,6 +600,14 @@ body {
 
 .uaf-sidenav.open .uaf-sidenav-lbl {
 	opacity: 1;
+}
+
+.uaf-sidenav:not(.open) .uaf-sidenav-lbl {
+	display: none;
+}
+
+.uaf-sidenav:not(.open) .uaf-sidenav-menu a {
+	justify-content: center;
 }
 
 /* fancy fold button — floating pill on the rail edge */
