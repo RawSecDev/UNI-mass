@@ -26,12 +26,18 @@ class CalendarEventSerializer(serializers.ModelSerializer):
         if start and end and end < start:
             raise serializers.ValidationError({"end": "End must be after start."})
         scope = attrs.get("scope", getattr(self.instance, "scope", EventScope.PERSONAL))
-        if scope != EventScope.PERSONAL:
-            user = self.context["request"].user
+        user = self.context["request"].user
+        if scope == EventScope.UNIVERSITY:
             authoritative = user.is_staff or user.roles.exclude(role="FACULTY").exists()
             if not authoritative:
                 raise serializers.ValidationError(
-                    {"scope": "Only authorities can publish org-scoped events."})
+                    {"scope": "Only authorities can publish university-wide events."})
+        elif scope in (EventScope.DEPARTMENT, EventScope.FACULTY):
+            from apps.people.models import Employee
+            emp = Employee.objects.filter(user=user).first()
+            if not emp:
+                raise serializers.ValidationError(
+                    {"scope": "No employee record — cannot publish org-scoped events."})
         return attrs
 
     def create(self, validated):
