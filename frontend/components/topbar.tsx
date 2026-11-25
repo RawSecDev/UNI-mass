@@ -11,6 +11,7 @@ import { ThemeSwitch } from "./theme";
 const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/pending", label: "My Pending" },
+  { href: "/directory", label: "Directory", roles: ["HOD", "DEAN", "VC", "ORIC", "REGISTRAR", "ADMIN"] },
   { href: "/workspace", label: "Workspace" },
   { href: "/reports", label: "Reports" },
   { href: "/profile", label: "Profile" },

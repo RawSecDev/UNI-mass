@@ -95,3 +95,64 @@ class PeopleApiTest(TestCase):
         r = self.c.post("/api/v1/people/employees/me/request_change/",
                         {"field": "cell", "new_value": "0"}, format="json")
         self.assertEqual(r.status_code, 400)
+
+
+class DirectoryScopeTest(TestCase):
+    """Jurisdiction-scoped employee directory for post holders."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        from apps.org.models import (AuthorityAssignment, Campus, Faculty,
+                                     OrgUnit, Post)
+        self.c = APIClient()
+        campus = Campus.objects.create(name="Main", code="MAIN")
+        self.fac = Faculty.objects.create(name="F1", code="F1", campus=campus)
+        self.d1 = OrgUnit.objects.create(name="D1", code="D1", faculty=self.fac)
+        self.d2 = OrgUnit.objects.create(name="D2", code="D2", faculty=self.fac)
+        # HoD holds a post in D1; plain user holds nothing
+        self.hod = _user("hod@t.edu")
+        post = Post.objects.create(title="Chairman", kind="HOD", org_unit=self.d1)
+        AuthorityAssignment.objects.create(
+            user=self.hod, post=post, start_date="2026-01-01")
+        self.dean = _user("dean@t.edu")
+        post_d = Post.objects.create(title="Dean", kind="DEAN", org_unit=self.d1)
+        AuthorityAssignment.objects.create(
+            user=self.dean, post=post_d, start_date="2026-01-01")
+        self.plain = _user("plain@t.edu")
+        # employees in both depts
+        for pn, dept in (("T-D1", self.d1), ("T-D2", self.d2)):
+            Employee.objects.create(
+                p_no=pn, full_name=f"E {pn}", designation="LECTURER",
+                appointment_type="BPS_REGULAR", official_email=f"{pn}@t.edu",
+                org_unit=dept, faculty=self.fac, cnic="1", bank_account="x",
+                is_active=True)
+
+    def _auth(self, user):
+        r = self.c.post("/api/v1/auth/token/",
+                        {"email": user.email, "password": "x12345678"}, format="json")
+        self.c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
+
+    def test_hod_sees_own_dept_only(self):
+        self._auth(self.hod)
+        p_nos = [e["p_no"] for e in self.c.get("/api/v1/people/employees/").data["results"]]
+        self.assertEqual(p_nos, ["T-D1"])
+        # search across jurisdiction returns nothing outside it
+        r = self.c.get("/api/v1/people/employees/?search=D2")
+        self.assertEqual(len(r.data["results"]), 0)
+
+    def test_dean_sees_whole_faculty(self):
+        self._auth(self.dean)
+        p_nos = [e["p_no"] for e in self.c.get("/api/v1/people/employees/").data["results"]]
+        self.assertEqual(sorted(p_nos), ["T-D1", "T-D2"])
+
+    def test_plain_user_still_self_only(self):
+        self._auth(self.plain)
+        self.assertEqual(len(self.c.get("/api/v1/people/employees/").data["results"]), 0)
+
+    def test_vc_role_sees_all(self):
+        from apps.accounts.models import UserRole
+        vc = _user("vc@t.edu")
+        UserRole.objects.create(user=vc, role="VC")
+        self._auth(vc)
+        self.assertEqual(len(self.c.get("/api/v1/people/employees/").data["results"]), 2)
