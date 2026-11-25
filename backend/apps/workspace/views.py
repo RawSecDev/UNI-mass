@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import AttendanceRecord
 from apps.oric.models import Project, Publication, ResearchGrant
 from apps.people.models import Employee
-from apps.sar.models import EvaluationCycle, SAR
+from apps.sar.models import SAR, EvaluationCycle
 from apps.workflow.models import WorkflowTask
 
 from .models import CalendarEvent, EventScope

@@ -14,7 +14,7 @@ class InboxViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         qs = WorkflowTask.objects.select_related(
             "stage", "instance__definition", "assignee", "on_behalf_of"
-        )
+        ).order_by("due_at", "-created_at")
         if self.request.query_params.get("all") == "1" and self.request.user.is_staff:
             return qs
         user = self.request.user

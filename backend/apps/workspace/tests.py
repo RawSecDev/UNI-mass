@@ -23,14 +23,14 @@ class WorkspaceTest(TestCase):
         }, format="json")
         self.assertEqual(r.status_code, 201)
         r = self.c.get("/api/v1/workspace/events/")
-        self.assertEqual(len(r.data["results"] if "results" in r.data else r.data), 1)
+        self.assertEqual(len(r.data.get("results", r.data)), 1)
 
     def test_personal_hidden_from_others(self):
         CalendarEvent.objects.create(
             owner=self.u1, title="secret", start=timezone.now())
         c2 = APIClient(); c2.force_authenticate(self.u2)
         r = c2.get("/api/v1/workspace/events/")
-        data = r.data["results"] if "results" in r.data else r.data
+        data = r.data.get("results", r.data)
         self.assertEqual(len(data), 0)
 
     def test_university_visible_to_all(self):
@@ -39,7 +39,7 @@ class WorkspaceTest(TestCase):
             start=timezone.now())
         c2 = APIClient(); c2.force_authenticate(self.u2)
         r = c2.get("/api/v1/workspace/events/")
-        data = r.data["results"] if "results" in r.data else r.data
+        data = r.data.get("results", r.data)
         self.assertEqual(len(data), 1)
 
     def test_agenda_includes_event(self):
