@@ -181,8 +181,8 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 3600.0,  # hourly SLA sweep
     },
 }
-# tests have no broker — run tasks synchronously
-CELERY_TASK_ALWAYS_EAGER = "test" in sys.argv
+# no broker -> run tasks in-process (tests + brokerless/free-tier deploys)
+CELERY_TASK_ALWAYS_EAGER = "test" in sys.argv or not env("REDIS_URL")
 
 # Email (dev: console; prod: set EMAIL_BACKEND=smtp + EMAIL_* vars)
 EMAIL_BACKEND = env(
