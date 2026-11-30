@@ -23,3 +23,5 @@ out/
 # real personal data — never commit
 SalarySlip_*.pdf
 *.docx
+.vercel
+.env*

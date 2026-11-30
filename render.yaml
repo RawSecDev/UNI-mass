@@ -1,0 +1,36 @@
+# Render Blueprint — UNI-mass API (free tier).
+# Import: Render Dashboard -> New -> Blueprint -> point at this repo.
+services:
+  - type: web
+    name: unimass-api
+    runtime: docker
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/sar/templates/
+    startCommand: >
+      sh -c "python manage.py migrate --noinput &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
+    envVars:
+      - key: DATABASE_URL
+        sync: false          # paste Neon connection string in dashboard
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "0"
+      - key: ALLOWED_HOSTS
+        sync: false          # e.g. unimass-api.onrender.com
+      - key: AWS_S3_ENDPOINT_URL
+        sync: false          # Neon object storage endpoint
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_STORAGE_BUCKET_NAME
+        value: unimass-evidence
+      - key: AWS_S3_REGION_NAME
+        value: us-east-2
+      - key: AWS_S3_ADDRESSING_STYLE
+        value: path
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://uni-mass.vercel.app
