@@ -10,6 +10,7 @@ def health(request):
 
 
 urlpatterns = [
+    path("", health),
     path("health/", health, name="health"),
     path("admin/", admin.site.urls),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
