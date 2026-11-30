@@ -8,9 +8,6 @@ services:
     dockerfilePath: ./backend/Dockerfile
     plan: free
     healthCheckPath: /api/v1/sar/templates/
-    startCommand: >
-      sh -c "python manage.py migrate --noinput &&
-             gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
     envVars:
       - key: DATABASE_URL
         sync: false          # paste Neon connection string in dashboard
