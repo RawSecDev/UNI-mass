@@ -219,6 +219,7 @@ if AWS_S3_ENDPOINT_URL:
     AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", "minio12345")
     AWS_STORAGE_BUCKET_NAME = env("AWS_STORAGE_BUCKET_NAME", "unimass-evidence")
     AWS_S3_REGION_NAME = env("AWS_S3_REGION_NAME", "us-east-1")
+    AWS_S3_ADDRESSING_STYLE = env("AWS_S3_ADDRESSING_STYLE", "virtual")
     AWS_DEFAULT_ACL = None
     AWS_QUERYSTRING_AUTH = True
     STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}

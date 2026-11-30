@@ -19,3 +19,4 @@ ruff>=0.8
 Pillow>=11
 weasyprint>=70
 django-storages[s3]>=1.14
+gunicorn>=23
