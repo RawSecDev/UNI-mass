@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Q
 from rest_framework import decorators, response, status, viewsets
 
@@ -10,6 +12,14 @@ class InboxViewSet(viewsets.ReadOnlyModelViewSet):
     """"My Pending" — per-authority queue (incl. tasks delegated to me)."""
 
     serializer_class = TaskSerializer
+
+    def list(self, request, *args, **kwargs):
+        # brokerless deploys have no beat — sweep SLA breaches lazily,
+        # at most once per hour (cache.add is atomic across workers)
+        if settings.CELERY_TASK_ALWAYS_EAGER and cache.add("sla_sweep", 1, 3600):
+            from .services import escalate_overdue
+            escalate_overdue()
+        return super().list(request, *args, **kwargs)
 
     def get_queryset(self):
         qs = WorkflowTask.objects.select_related(
