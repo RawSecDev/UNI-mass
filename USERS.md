@@ -2,6 +2,8 @@
 
 **App**: https://uni-mass.vercel.app · **API/Admin**: https://unimass-api.vercel.app
 All data is fabricated. Never enter real CNICs, emails, or personal data.
+#
+https://unimass-api.vercel.app/admin/
 
 ## Accounts
 
@@ -33,7 +35,7 @@ Use the **Email** column on the sign-in page (`username` also works).
 
 ## Create more users (admin — no code needed)
 
-Go to **https://unimass-api.vercel.app/admin/** → log in `admin` / `admin123`.
+Click **API Admin** in the nav bar (admin/registrar only) → goes to https://uni-mass.vercel.app/sysadmin/ — Django admin inside the app domain. Log in with **email** `admin@demo.edu` / `admin123` (login field wants email, not username). The direct URL https://unimass-api.vercel.app/admin/ also works.
 
 ### Option A — create a user directly (fastest, always works)
 
