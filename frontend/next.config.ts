@@ -9,9 +9,8 @@ const nextConfig: NextConfig = {
     const api = process.env.API_INTERNAL_URL ?? "http://localhost:8001";
     return [
       { source: "/api/:path*", destination: `${api}/api/:path*` },
-      // Django admin proxied in-domain (mounted as sysadmin/ so it doesn't
-      // collide with the app's own /admin config page)
-      { source: "/sysadmin/:path*", destination: `${api}/sysadmin/:path*` },
+      // /sysadmin/* is handled by app/sysadmin/[[...path]]/route.ts (needs
+      // exact path+query preservation, which declarative rewrites can't do)
       { source: "/static/:path*", destination: `${api}/static/:path*` },
     ];
   },
