@@ -12,11 +12,10 @@ def health(request):
 urlpatterns = [
     path("", health),
     path("health/", health, name="health"),
-    path("admin/", admin.site.urls),
-    # Same admin mounted a second time — the frontend proxies /sysadmin/*
-    # here so admins stay on the app domain (admin/ on the site domain is the
-    # app's own config page).
+    # sysadmin first so reverse() generates /sysadmin/* URLs — those stay on
+    # the app domain via the frontend proxy (site /admin is the app's own page).
     path("sysadmin/", admin.site.urls),
+    path("admin/", admin.site.urls),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
     path("api/v1/auth/token/", ThrottledTokenObtainPairView.as_view(), name="token_obtain"),
