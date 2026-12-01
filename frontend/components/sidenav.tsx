@@ -18,6 +18,8 @@ const ITEMS = [
   { href: "/oric", label: "ORIC Records", icon: "◉", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
   { href: "/profile", label: "My Profile", icon: "◍" },
   { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
+  // Django admin proxied in-domain — plain <a>, not a Next route.
+  { href: "/sysadmin/", label: "API Admin", icon: "☁", roles: ["ADMIN", "REGISTRAR"], raw: true },
 ];
 
 const HIDE_ON = ["/login", "/claim"];
@@ -59,13 +61,18 @@ export function Sidenav() {
       <nav className="uaf-sidenav-menu">
         {ITEMS.filter((it) => canSeeNav(it, user)).map((it) => {
           const active = it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);
-          return (
-            <Link key={it.href} href={it.href}
-              className={active ? "uaf-active" : undefined}
-              title={open ? undefined : it.label}>
+          const cls = active ? "uaf-active" : undefined;
+          const body = (
+            <>
               <span className="uaf-sidenav-ico" aria-hidden="true">{it.icon}</span>
               <span className="uaf-sidenav-lbl">{it.label}</span>
-            </Link>
+            </>
+          );
+          return (it as { raw?: boolean }).raw ? (
+            <a key={it.href} href={it.href} className={cls} title={open ? undefined : it.label}>{body}</a>
+          ) : (
+            <Link key={it.href} href={it.href} className={cls}
+              title={open ? undefined : it.label}>{body}</Link>
           );
         })}
       </nav>
