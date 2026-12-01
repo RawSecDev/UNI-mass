@@ -19,6 +19,8 @@ const NAV = [
   { href: "/attendance", label: "Presence" },
   { href: "/oric", label: "ORIC", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
   { href: "/admin", label: "Admin", roles: ["ADMIN", "REGISTRAR"] },
+  // Django admin proxied in-domain — plain <a>, not a Next route.
+  { href: "/sysadmin/", label: "API Admin", roles: ["ADMIN", "REGISTRAR"], raw: true },
 ];
 
 export function roleCodes(user: any): string[] {
@@ -76,18 +78,22 @@ export function Topbar() {
   return (
     <nav className="uaf-topbar" aria-label="Portal navigation">
       <div className="uaf-nav">
-        {NAV.filter((n) => canSeeNav(n, user)).map((n) => (
-          <Link
-            key={n.href}
-            href={n.href}
-            className={pathname === n.href ? "uaf-active" : undefined}
-          >
-            {n.label}
-            {n.href === "/pending" && pending > 0 && (
-              <span className="uaf-badge" style={{ marginLeft: 6 }}>{pending}</span>
-            )}
-          </Link>
-        ))}
+        {NAV.filter((n) => canSeeNav(n, user)).map((n) =>
+          (n as { raw?: boolean }).raw ? (
+            <a key={n.href} href={n.href}>{n.label}</a>
+          ) : (
+            <Link
+              key={n.href}
+              href={n.href}
+              className={pathname === n.href ? "uaf-active" : undefined}
+            >
+              {n.label}
+              {n.href === "/pending" && pending > 0 && (
+                <span className="uaf-badge" style={{ marginLeft: 6 }}>{pending}</span>
+              )}
+            </Link>
+          ),
+        )}
       </div>
       <DutyClock />
       <ThemeSwitch />
