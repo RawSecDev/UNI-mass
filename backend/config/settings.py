@@ -171,6 +171,14 @@ CORS_ALLOWED_ORIGINS = env(
 ).split(",")
 CORS_ALLOW_CREDENTIALS = True
 
+# Served behind Vercel's edge proxy — Django needs the real scheme/host so
+# admin logins + redirects stay on the public domain.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+CSRF_TRUSTED_ORIGINS = env(
+    "CSRF_TRUSTED_ORIGINS",
+    "http://localhost:3000,http://127.0.0.1:3000,https://uni-mass.vercel.app",
+).split(",")
+
 # Celery
 CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL

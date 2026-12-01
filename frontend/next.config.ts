@@ -7,7 +7,13 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   async rewrites() {
     const api = process.env.API_INTERNAL_URL ?? "http://localhost:8001";
-    return [{ source: "/api/:path*", destination: `${api}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${api}/api/:path*` },
+      // Django admin proxied in-domain (mounted as sysadmin/ so it doesn't
+      // collide with the app's own /admin config page)
+      { source: "/sysadmin/:path*", destination: `${api}/sysadmin/:path*` },
+      { source: "/static/:path*", destination: `${api}/static/:path*` },
+    ];
   },
 };
 
