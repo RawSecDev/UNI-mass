@@ -29,11 +29,16 @@ export default function Profile() {
   const [x, setX] = useState({ organization: "", post: "", from_date: "", to_date: "" });
   const [msg, setMsg] = useState("");
 
+  const [noEmp, setNoEmp] = useState(false);
   const load = () => {
     api<any>("/v1/people/employees/me/").then((e) => {
       setEmp(e);
       setEdit({ personal_email: e.personal_email ?? "", cell: e.cell ?? "" });
-    }).catch(() => {});
+    }).catch((err: any) => {
+      // no linked employee record (admin/authority-only accounts) — show a
+      // proper empty state instead of hanging on "Loading profile…"
+      if (String(err?.message ?? "").startsWith("404")) setNoEmp(true);
+    });
     api<any[]>("/v1/people/employees/change_requests").then(setRequests).catch(() => {});
   };
   useEffect(load, []);
@@ -109,7 +114,13 @@ export default function Profile() {
 
         <div className="uaf-grid uaf-grid-2">
           <Panel title={`${STEPS[step]} details`} badge={<span className="uaf-status">fill once</span>} padded>
-            {!emp && <p className="uaf-muted">Loading profile…</p>}
+            {!emp && !noEmp && <p className="uaf-muted">Loading profile…</p>}
+            {noEmp && (
+              <p className="uaf-muted">
+                No employee record is linked to this account — the profile wizard is
+                for faculty and staff. Your access comes from admin/authority roles.
+              </p>
+            )}
             {emp && step === 0 && (
               <>
                 {ro("Full name", emp.full_name, true)}
