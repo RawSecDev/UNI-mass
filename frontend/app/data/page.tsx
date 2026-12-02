@@ -138,10 +138,16 @@ export default function DataPage() {
   const editable = !!sar && isOwner && EDITABLE.includes(sar.status);
   const secScore = (k: string) => breakdown?.sections?.[k];
 
-  async function refresh(id: string) {
-    // prefill pulls VERIFIED activity records into values, then score recomputes
-    await api(`/v1/sar/sars/${id}/prefill`, { method: "POST", body: JSON.stringify({}) }).catch(() => {});
-    const s = await api<any>(`/v1/sar/sars/${id}`);
+  async function refresh(id: string, sync = true) {
+    if (sync) {
+      // prefill pulls VERIFIED activity records into values before scoring —
+      // only needed when records may have changed, not on manual-value saves
+      await api(`/v1/sar/sars/${id}/prefill`, { method: "POST", body: JSON.stringify({}) }).catch(() => {});
+    }
+    const [s, sc] = await Promise.all([
+      api<any>(`/v1/sar/sars/${id}`),
+      api<any>(`/v1/sar/sars/${id}/score`).catch(() => null),
+    ]);
     setSar(s);
     const map: Record<string, Value> = {};
     (s.values ?? []).forEach((v: any) => {
@@ -151,7 +157,6 @@ export default function DataPage() {
       };
     });
     setDraft(map);
-    const sc = await api<any>(`/v1/sar/sars/${id}/score`).catch(() => null);
     setBreakdown(sc);
   }
 
@@ -194,7 +199,7 @@ export default function DataPage() {
         method: "POST", body: JSON.stringify({ values }),
       });
       setMsg("Saved — SAR proforma updated.");
-      await refresh(sar.id);
+      await refresh(sar.id, false);
     } catch (e: any) { setMsg(e.message); }
     setBusy(false);
   }

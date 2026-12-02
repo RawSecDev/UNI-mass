@@ -216,31 +216,29 @@ def prefill_sar(sar):
         section__template=sar.cycle.template, data_source="ACTIVITY"
     ).select_related("section")
     year = sar.cycle.period_to.year
+    existing = {v.parameter_id: v for v in sar.values.all()}
 
     for p in params:
         qs = resolve_activity(sar.employee, p.source_spec or {}, year=year)
-        if p.field_type == "ROWS":
-            rows = [{"id": str(r.pk), "title": str(r)} for r in qs]
-            number = len(rows)
-            amount = None
-        elif p.field_type == "MONEY_MILLION":
-            rows = [{"id": str(r.pk), "title": str(r)} for r in qs]
-            amount = sum(D(getattr(r, "amount_million", 0)) for r in qs)
-            number = len(rows)
-        else:
-            rows = [{"id": str(r.pk), "title": str(r)} for r in qs]
-            number = len(rows)
-            amount = None
+        rows = [{"id": str(r.pk), "title": str(r)} for r in qs]
+        number = len(rows)
+        amount = (
+            sum(D(getattr(r, "amount_million", 0)) for r in qs)
+            if p.field_type == "MONEY_MILLION" else None
+        )
         if number == 0 and not rows:
             continue
-        existing = SARValue.objects.filter(sar=sar, parameter=p).first()
-        if existing and existing.source == "MANUAL":
+        v = existing.get(p.id)
+        if v and v.source == "MANUAL":
             continue  # merge, never clobber values the faculty typed themselves
-        _, was_created = SARValue.objects.update_or_create(
-            sar=sar, parameter=p,
-            defaults={"number": number, "amount_million": amount, "rows": rows,
-                      "source": "PREFILLED"},
-        )
-        created += was_created
-        updated += (not was_created)
+        defaults = {"number": number, "amount_million": amount,
+                    "rows": rows, "source": "PREFILLED"}
+        if v:
+            for k, val in defaults.items():
+                setattr(v, k, val)
+            v.save(update_fields=[*defaults, "updated_at"])
+            updated += 1
+        else:
+            SARValue.objects.create(sar=sar, parameter=p, **defaults)
+            created += 1
     return {"created": created, "updated": updated}
