@@ -33,7 +33,7 @@ function RegisterBlock({ regKey, editable, onChanged }: { regKey: string; editab
   async function create() {
     try {
       await api(`/v1/oric/${reg.key}`, { method: "POST", body: JSON.stringify(form) });
-      setShowForm(false); setForm({}); setMsg("Saved as draft — submit it so ORIC can verify.");
+      setForm({}); setMsg("Saved as draft — add another record, or Cancel when done.");
       await load(); onChanged();
     } catch (e: any) { setMsg(e.message); }
   }
