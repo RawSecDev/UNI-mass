@@ -110,7 +110,10 @@ function SARPage() {
   const sections: Section[] = useMemo(() => sar?.template?.sections ?? [], [sar]);
   const breakdown = sar?.breakdown;
   const reviewer = !!task;
-  const editable = sar && !reviewer && ["DRAFT", "RETURNED", "REOPENED"].includes(sar.status);
+  // SAR is a read-only, auto-calculated report — all data entry lives in
+  // Events (/data). Owners keep only submit/reopen; reviewers keep scores.
+  const editable = false;
+  const canSubmit = sar && !reviewer && ["DRAFT", "RETURNED", "REOPENED"].includes(sar.status);
   const penKey = PEN_STAGE[task?.stage_key ?? ""] ?? "G";
 
   const pscore = (k: string) => breakdown?.params?.[k];
@@ -722,16 +725,8 @@ function SARPage() {
             {/* ---------- actions ---------- */}
             <div className="uaf-actions" style={{ marginTop: 20 }}>
               {msg && <span className="uaf-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
-              {editable && (
-                <>
-                  <button className="uaf-button uaf-button-secondary" onClick={save} disabled={saving}>
-                    {saving ? "Saving…" : "Save draft"}
-                  </button>
-                  <button className="uaf-button uaf-button-secondary" onClick={prefill} disabled={saving}>
-                    Prefill from verified records
-                  </button>
-                  <button className="uaf-button uaf-button-primary" onClick={submit}>Submit to HoD</button>
-                </>
+              {canSubmit && (
+                <button className="uaf-button uaf-button-primary" onClick={submit}>Submit to HoD</button>
               )}
               {sar && (
                 <a className="uaf-button uaf-button-secondary" href={`/api/v1/sar/sars/${sar.id}/dossier`}>
