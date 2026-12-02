@@ -14,7 +14,7 @@ export default function Oric() {
   const [form, setForm] = useState<Record<string, any>>({});
   const [showForm, setShowForm] = useState(false);
   const [officer, setOfficer] = useState(false);
-  const [hasEmployee, setHasEmployee] = useState(true);
+  const [hasEmployee, setHasEmployee] = useState<boolean | null>(null);
   const [msg, setMsg] = useState("");
 
   const load = () =>
@@ -27,8 +27,11 @@ export default function Oric() {
       const rs = (d.roles ?? []).map((r: any) => (typeof r === "string" ? r : r.role));
       setOfficer(rs.includes("ORIC") || rs.includes("ADMIN"));
     }).catch(() => {});
+    // 404 = no employee profile → can't file records; other errors stay optimistic
+    api("/v1/people/employees/me/")
+      .then(() => setHasEmployee(true))
+      .catch((e) => setHasEmployee(!String(e?.message ?? "").startsWith("404")));
     api<any>("/v1/dashboard").then((d) => {
-      if (d.has_employee === false) setHasEmployee(false);
       setCounts(
         Object.fromEntries(
           Object.entries(d.oric_counts ?? {}).map(([k, v]: any) => [k, v.CLAIMED ?? 0])
@@ -151,10 +154,10 @@ export default function Oric() {
 
           <div className="uaf-actions" style={{ marginTop: 16 }}>
             {msg && <span className="uaf-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
-            {!officer && hasEmployee && !showForm && (
+            {!officer && hasEmployee === true && !showForm && (
               <button className="uaf-button uaf-button-primary" onClick={() => setShowForm(true)}>+ New record</button>
             )}
-            {!officer && !hasEmployee && (
+            {!officer && hasEmployee === false && (
               <span className="uaf-muted" style={{ fontSize: 12 }}>
                 Your account has no employee profile — ORIC records are filed under a faculty/staff profile.
               </span>

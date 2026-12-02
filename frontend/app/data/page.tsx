@@ -120,6 +120,7 @@ function RegisterBlock({ regKey, editable, onChanged }: { regKey: string; editab
 
 export default function DataPage() {
   const [sar, setSar] = useState<any>(null);
+  const [me, setMe] = useState<any>(null);
   const [noSar, setNoSar] = useState(false);
   const [breakdown, setBreakdown] = useState<any>(null);
   const [draft, setDraft] = useState<Record<string, Value>>({});
@@ -133,7 +134,8 @@ export default function DataPage() {
       .sort((a: Section, b: Section) => a.key.localeCompare(b.key));
   }, [sar]);
 
-  const editable = !!sar && EDITABLE.includes(sar.status);
+  const isOwner = !!me && !!sar && sar.employee === me.id;
+  const editable = !!sar && isOwner && EDITABLE.includes(sar.status);
   const secScore = (k: string) => breakdown?.sections?.[k];
 
   async function refresh(id: string) {
@@ -154,12 +156,18 @@ export default function DataPage() {
   }
 
   useEffect(() => {
-    api<any>("/v1/sar/sars").then(async (d) => {
+    Promise.all([
+      api<any>("/v1/people/employees/me/").catch(() => null),
+      api<any>("/v1/sar/sars").catch(() => ({ results: [] })),
+    ]).then(async ([emp, d]: any[]) => {
+      setMe(emp);
       const list = d.results ?? [];
-      const target = list.find((s: any) => EDITABLE.includes(s.status)) ?? list[0];
+      // staff see every SAR in the list — Events is the owner's entry surface only
+      const mine = emp ? list.filter((s: any) => s.employee === emp.id) : [];
+      const target = mine.find((s: any) => EDITABLE.includes(s.status)) ?? mine[0];
       if (!target) { setNoSar(true); return; }
       await refresh(target.id);
-    }).catch(() => setNoSar(true));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
