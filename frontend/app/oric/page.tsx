@@ -44,7 +44,7 @@ export default function Oric() {
   async function create() {
     try {
       await api(`/v1/oric/${reg.key}`, { method: "POST", body: JSON.stringify(form) });
-      setShowForm(false); setForm({}); setMsg("Saved as draft — submit when ready.");
+      setForm({}); setMsg("Saved as draft — add another record, or Cancel when done.");
       await load();
     } catch (e: any) { setMsg(e.message); }
   }
