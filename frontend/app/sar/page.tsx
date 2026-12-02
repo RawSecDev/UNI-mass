@@ -4,42 +4,13 @@ import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { Hero, Panel, StatusPill } from "@/components/bits";
+import { EvidenceChips } from "@/components/evidence-chips";
 import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
-
-type Param = {
-  id: string;
-  key: string;
-  label: string;
-  field_type: string;
-  order: number;
-  data_source: string;
-  weight?: string | null;
-  cap?: string | null;
-  rule?: any;
-  requires_evidence?: boolean;
-  verifier_role?: string;
-};
-
-type Section = {
-  id: string;
-  key: string;
-  title: string;
-  max_marks?: string | null;
-  help_text?: string;
-  group_meta?: Record<string, { title?: string; max?: string; help?: string }>;
-  parameters: Param[];
-};
-
-type Evidence = { id?: string; file_id?: string; name?: string; sha256?: string; url?: string; label?: string };
-
-type Value = {
-  parameter: string; number?: string | null; amount_million?: string | null;
-  option_value?: string; text?: string;
-  rows?: any[]; verified_score?: string | null; verifier_comment?: string;
-  source?: string;
-  evidence?: Evidence[];
-};
+import {
+  attachEvidenceUrl, removeEvidenceLink, uploadEvidenceFile,
+} from "@/lib/evidence";
+import type { Param, Section, Value } from "@/lib/sar-types";
 
 const PEN_STAGE: Record<string, string> = {
   hod_review: "G1", dean_review: "G2", vc_review: "G3",
@@ -111,8 +82,7 @@ function SARPage() {
   const breakdown = sar?.breakdown;
   const reviewer = !!task;
   // SAR is a read-only, auto-calculated report — all data entry lives in
-  // Events (/data). Owners keep only submit/reopen; reviewers keep scores.
-  const editable = false;
+  // Events (/events). Owners keep only submit/reopen; reviewers keep scores.
   const canSubmit = sar && !reviewer && ["DRAFT", "RETURNED", "REOPENED"].includes(sar.status);
   const penKey = PEN_STAGE[task?.stage_key ?? ""] ?? "G";
 
@@ -246,10 +216,7 @@ function SARPage() {
     let link = url.trim();
     if (!link.includes("://")) link = `https://${link}`;
     try {
-      await api(`/v1/sar/sars/${sar.id}/evidence_url`, {
-        method: "POST",
-        body: JSON.stringify({ parameter: paramId, url: link }),
-      });
+      await attachEvidenceUrl(sar.id, paramId, link);
       setMsg("Evidence link attached.");
       await loadSar(sar.id);
     } catch (e: any) { setMsg(`Link failed: ${e.message}`); }
@@ -259,9 +226,7 @@ function SARPage() {
     if (!sar || !linkId) return;
     if (!confirm("Remove this evidence?")) return;
     try {
-      await api(`/v1/sar/sars/${sar.id}/remove_evidence`, {
-        method: "POST", body: JSON.stringify({ link_id: linkId }),
-      });
+      await removeEvidenceLink(sar.id, linkId);
       setMsg("Evidence removed.");
       await loadSar(sar.id);
     } catch (e: any) { setMsg(`Remove failed: ${e.message}`); }
@@ -269,17 +234,8 @@ function SARPage() {
 
   async function uploadEvidence(paramId: string, file: File) {
     if (!sar || !file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("parameter", paramId);
     try {
-      const res = await fetch(`/api/v1/sar/sars/${sar.id}/evidence`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${(await import("@/lib/api")).getToken() ?? ""}` },
-        credentials: "same-origin",
-        body: fd,
-      });
-      if (!res.ok) throw new Error(await res.text());
+      await uploadEvidenceFile(sar.id, paramId, file);
       setMsg(`Evidence uploaded: ${file.name}`);
       await loadSar(sar.id);
     } catch (e: any) {
@@ -320,15 +276,7 @@ function SARPage() {
           {p.data_source === "AUTHORITY" ? (
             <span className="uaf-muted">authority</span>
           ) : (
-            <input
-              className="uaf-input uaf-mono" type="number" step="any" min={0}
-              style={{ height: 32 }} disabled={!editable}
-              placeholder="0"
-              value={(isMoney ? v.amount_million : v.number) ?? ""}
-              onChange={(e) => setVal(p.id, isMoney
-                ? { amount_million: e.target.value || null }
-                : { number: e.target.value || null })}
-            />
+            <span className="uaf-mono">{(isMoney ? v.amount_million : v.number) ?? "—"}</span>
           )}
         </td>
         <td className="uaf-mono" style={{ whiteSpace: "nowrap" }}>
@@ -348,37 +296,9 @@ function SARPage() {
           )}
         </td>
         <td style={{ minWidth: 96, maxWidth: 150 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
-          {(v.evidence ?? []).map((ev, i) => (
-            <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-              {ev.url ? (
-                <a className="uaf-status"
-                  style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                  href={ev.url} target="_blank" rel="noopener noreferrer"
-                  title={ev.url}>
-                  🔗 {(ev.label || ev.url).length > 16 ? (ev.label || ev.url)!.slice(0, 14) + "…" : (ev.label || ev.url)}
-                </a>
-              ) : (
-                <a className="uaf-status uaf-status-verified"
-                  style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                  href={`/api/v1/evidence/files/${ev.file_id}/download`}
-                  title={`sha256 ${ev.sha256 ?? ""}`}>
-                  ⤓ {(ev.name ?? "").length > 16 ? ev.name!.slice(0, 14) + "…" : ev.name}
-                </a>
-              )}
-              {editable && ev.id && (
-                <button type="button" title="Remove evidence"
-                  onClick={() => removeEvidence(ev.id)}
-                  style={{
-                    border: "none", background: "none", cursor: "pointer",
-                    fontSize: 11, lineHeight: 1, padding: 1, opacity: 0.55,
-                    color: "inherit",
-                  }}>✕</button>
-              )}
-            </span>
-          ))}
-          {(editable || reviewer) && (
-            <>
+          <EvidenceChips items={v.evidence} canManage={reviewer} onRemove={removeEvidence} />
+          {reviewer && (
+            <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
               <label className="uaf-button uaf-button-secondary"
                 style={{ cursor: "pointer", minHeight: 24, padding: "0 8px", fontSize: 12, lineHeight: 1 }}
                 title="Attach file evidence">
@@ -392,9 +312,8 @@ function SARPage() {
                 onClick={() => attachUrl(p.id)}>
                 🔗
               </button>
-            </>
+            </div>
           )}
-          </div>
           {v.source === "PREFILLED" && (
             <span className="uaf-status uaf-status-verified" style={{ marginLeft: 4 }}
               title="Prefilled from ORIC-verified records">✓</span>

@@ -3,17 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
+import { EvidenceChips } from "@/components/evidence-chips";
+import { RegisterForm } from "@/components/register-form";
 import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
+import {
+  attachEvidenceUrl, removeEvidenceLink, uploadEvidenceFile,
+} from "@/lib/evidence";
 import { REGISTERS, SECTION_REGISTERS } from "@/lib/registers";
-
-type Param = {
-  id: string; key: string; label: string; field_type: string;
-  weight?: number | null; cap?: number | null; order: number;
-  data_source?: string; requires_evidence?: boolean; rule?: any;
-};
-type Section = { key: string; title: string; max_marks?: number | null; parameters: Param[] };
-type Value = { parameter: string; number?: string | null; amount_million?: string | null; option_value?: string; text?: string; rows?: any[]; source?: string };
+import type { Param, Section, Value } from "@/lib/sar-types";
 
 const EDITABLE = ["DRAFT", "RETURNED", "REOPENED"];
 const isManual = (p: Param) => !["ACTIVITY", "AUTHORITY"].includes(p.data_source ?? "MANUAL");
@@ -88,37 +86,14 @@ function RegisterBlock({ regKey, editable, onChanged }: { regKey: string; editab
       {msg && <p className="uaf-muted" style={{ fontSize: 12, marginTop: 6 }}>{msg}</p>}
       {showForm && (
         <div style={{ marginTop: 12, borderTop: "1px dashed var(--uaf-gray-400)", paddingTop: 12 }}>
-          <div className="uaf-grid uaf-grid-3">
-            {reg.fields.map((f) => (
-              <div className="uaf-field" key={f.name}>
-                <label>{f.label}</label>
-                {f.type === "bool" ? (
-                  <input type="checkbox" checked={!!form[f.name]}
-                    onChange={(e) => setForm({ ...form, [f.name]: e.target.checked })} />
-                ) : f.type === "select" ? (
-                  <select className="uaf-input" value={form[f.name] ?? ""}
-                    onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}>
-                    <option value="">—</option>
-                    {f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
-                ) : (
-                  <input className="uaf-input" type={f.type} value={form[f.name] ?? ""}
-                    onChange={(e) => setForm({ ...form, [f.name]: f.type === "number" ? Number(e.target.value) : e.target.value })} />
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="uaf-actions" style={{ marginTop: 10 }}>
-            <button className="uaf-button uaf-button-primary uaf-btn--compact" onClick={create}>Save draft</button>
-            <button className="uaf-button uaf-button-secondary uaf-btn--compact" onClick={() => setShowForm(false)}>Cancel</button>
-          </div>
+          <RegisterForm reg={reg} form={form} setForm={setForm} onSave={create} onCancel={() => setShowForm(false)} />
         </div>
       )}
     </div>
   );
 }
 
-export default function DataPage() {
+export default function EventsPage() {
   const [sar, setSar] = useState<any>(null);
   const [me, setMe] = useState<any>(null);
   const [noSar, setNoSar] = useState(false);
@@ -154,6 +129,7 @@ export default function DataPage() {
       map[v.parameter] = {
         parameter: v.parameter, number: v.number, amount_million: v.amount_million,
         option_value: v.option_value, text: v.text, rows: v.rows, source: v.source,
+        evidence: v.evidence ?? [],
       };
     });
     setDraft(map);
@@ -178,6 +154,39 @@ export default function DataPage() {
 
   function setVal(paramId: string, patch: Partial<Value>) {
     setDraft((d) => ({ ...d, [paramId]: { ...d[paramId], parameter: paramId, ...patch } }));
+  }
+
+  async function uploadEvidence(paramId: string, file: File) {
+    if (!sar || !file) return;
+    try {
+      await uploadEvidenceFile(sar.id, paramId, file);
+      setMsg(`Evidence uploaded: ${file.name}`);
+      await refresh(sar.id, false);
+    } catch (e: any) { setMsg(`Upload failed: ${e.message}`); }
+  }
+
+  async function attachUrl(paramId: string) {
+    if (!sar) return;
+    const url = prompt(
+      "Evidence link — journal page, DOI, LMS course link, conference page, NCBI accession…\n\nPaste the URL:");
+    if (!url?.trim()) return;
+    let link = url.trim();
+    if (!link.includes("://")) link = `https://${link}`;
+    try {
+      await attachEvidenceUrl(sar.id, paramId, link);
+      setMsg("Evidence link attached.");
+      await refresh(sar.id, false);
+    } catch (e: any) { setMsg(`Link failed: ${e.message}`); }
+  }
+
+  async function removeEvidence(linkId: string) {
+    if (!sar) return;
+    if (!confirm("Remove this evidence?")) return;
+    try {
+      await removeEvidenceLink(sar.id, linkId);
+      setMsg("Evidence removed.");
+      await refresh(sar.id, false);
+    } catch (e: any) { setMsg(`Remove failed: ${e.message}`); }
   }
 
   async function saveSection(sec: Section) {
@@ -268,6 +277,24 @@ export default function DataPage() {
                               {p.label}
                               {p.requires_evidence && <span className="uaf-status" style={{ marginLeft: 8 }}>evidence</span>}
                               {p.rule?.note && <div className="uaf-muted" style={{ fontSize: 11, marginTop: 2 }}>{p.rule.note}</div>}
+                              <EvidenceChips items={v.evidence} canManage={editable} onRemove={removeEvidence} />
+                              {editable && (p.requires_evidence || (v.evidence?.length ?? 0) > 0) && (
+                                <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+                                  <label className="uaf-button uaf-button-secondary"
+                                    style={{ cursor: "pointer", minHeight: 22, padding: "0 7px", fontSize: 11, lineHeight: 1 }}
+                                    title="Attach file evidence">
+                                    📎
+                                    <input type="file" hidden
+                                      onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
+                                  </label>
+                                  <button className="uaf-button uaf-button-secondary"
+                                    style={{ minHeight: 22, padding: "0 7px", fontSize: 11, lineHeight: 1 }}
+                                    title="Attach external link (DOI, LMS, journal page…)"
+                                    onClick={() => attachUrl(p.id)}>
+                                    🔗
+                                  </button>
+                                </div>
+                              )}
                             </td>
                             <td className="uaf-mono uaf-muted">{p.weight != null ? `${p.weight} ×` : "—"}</td>
                             <td>

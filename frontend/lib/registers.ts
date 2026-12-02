@@ -1,5 +1,5 @@
 // Shared ORIC activity-register definitions — used by /oric (full CRUD)
-// and /data (section-organized SAR data entry).
+// and /events (section-organized SAR data entry).
 export type Field = { name: string; label: string; type: "text" | "number" | "bool" | "select"; options?: [string, string][] };
 export type Register = { key: string; model: string; label: string; fields: Field[]; columns: string[] };
 

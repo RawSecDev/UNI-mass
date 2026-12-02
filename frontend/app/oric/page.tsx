@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Hero, Kpi, Panel, StatusPill } from "@/components/bits";
+import { RegisterForm } from "@/components/register-form";
 import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 import { REGISTERS } from "@/lib/registers";
@@ -166,30 +167,7 @@ export default function Oric() {
 
           {showForm && (
             <div style={{ marginTop: 16, borderTop: "1px solid var(--uaf-gray-400)", paddingTop: 16 }}>
-              <div className="uaf-grid uaf-grid-3">
-                {reg.fields.map((f) => (
-                  <div className="uaf-field" key={f.name}>
-                    <label>{f.label}</label>
-                    {f.type === "bool" ? (
-                      <input type="checkbox" checked={!!form[f.name]}
-                        onChange={(e) => setForm({ ...form, [f.name]: e.target.checked })} />
-                    ) : f.type === "select" ? (
-                      <select className="uaf-input" value={form[f.name] ?? ""}
-                        onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}>
-                        <option value="">—</option>
-                        {f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                      </select>
-                    ) : (
-                      <input className="uaf-input" type={f.type} value={form[f.name] ?? ""}
-                        onChange={(e) => setForm({ ...form, [f.name]: f.type === "number" ? Number(e.target.value) : e.target.value })} />
-                    )}
-                  </div>
-                ))}
-              </div>
-              <div className="uaf-actions">
-                <button className="uaf-button uaf-button-primary" onClick={create}>Save draft</button>
-                <button className="uaf-button uaf-button-secondary" onClick={() => setShowForm(false)}>Cancel</button>
-              </div>
+              <RegisterForm reg={reg} form={form} setForm={setForm} onSave={create} onCancel={() => setShowForm(false)} />
             </div>
           )}
         </Panel>
