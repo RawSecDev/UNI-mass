@@ -63,8 +63,13 @@ class ActivityViewSet(viewsets.ModelViewSet):
         return qs.filter(employee__user=user)
 
     def perform_create(self, serializer):
+        from rest_framework.exceptions import ValidationError
+
         from apps.people.models import Employee
-        serializer.save(employee=Employee.objects.filter(user=self.request.user).first())
+        employee = Employee.objects.filter(user=self.request.user).first()
+        if employee is None:
+            raise ValidationError({"detail": "No employee record is linked to your account — ORIC records are filed under a faculty/staff profile."})
+        serializer.save(employee=employee)
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
