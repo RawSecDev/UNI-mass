@@ -6,7 +6,17 @@ import { Hero, Panel } from "@/components/bits";
 import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
-const STEPS = ["Bio", "Qualifications", "Experience", "Contact", "Bank", "Review"];
+// Bank tab hidden per client request — flip SHOW_BANK to restore. Bank fields
+// are master-owned (HR) anyway; they still count toward profile completeness.
+const SHOW_BANK = false;
+const STEPS: { key: string; label: string }[] = [
+  { key: "bio", label: "Bio" },
+  { key: "quals", label: "Qualifications" },
+  { key: "exp", label: "Experience" },
+  { key: "contact", label: "Contact" },
+  ...(SHOW_BANK ? [{ key: "bank", label: "Bank" }] : []),
+  { key: "review", label: "Review" },
+];
 const MASTER_FIELDS = [
   { key: "full_name", label: "Full name" },
   { key: "designation", label: "Designation" },
@@ -96,13 +106,13 @@ export default function Profile() {
         <div className="uaf-stepper" style={{ marginBottom: 24 }}>
           {STEPS.map((s, i) => (
             <button
-              key={s}
+              key={s.key}
               className="uaf-step"
               data-state={i === step ? "active" : i < step ? "done" : "idle"}
               onClick={() => setStep(i)}
             >
               <span className="uaf-step-dot" />
-              {s}
+              {s.label}
             </button>
           ))}
           <span style={{ marginLeft: "auto", alignSelf: "center" }} className="uaf-mono uaf-muted">
@@ -113,7 +123,7 @@ export default function Profile() {
         {msg && <p className="uaf-muted" style={{ marginBottom: 12 }}>{msg}</p>}
 
         <div className="uaf-grid uaf-grid-2">
-          <Panel title={`${STEPS[step]} details`} badge={<span className="uaf-status">fill once</span>} padded>
+          <Panel title={`${STEPS[step].label} details`} badge={<span className="uaf-status">fill once</span>} padded>
             {!emp && !noEmp && <p className="uaf-muted">Loading profile…</p>}
             {noEmp && (
               <p className="uaf-muted">
@@ -121,7 +131,7 @@ export default function Profile() {
                 for faculty and staff. Your access comes from admin/authority roles.
               </p>
             )}
-            {emp && step === 0 && (
+            {emp && STEPS[step].key === "bio" && (
               <>
                 {ro("Full name", emp.full_name, true)}
                 {ro("P.No", emp.p_no, true)}
@@ -134,7 +144,7 @@ export default function Profile() {
                 {ro("Length of service", emp.length_of_service)}
               </>
             )}
-            {emp && step === 1 && (
+            {emp && STEPS[step].key === "quals" && (
               <>
                 {(emp.qualifications ?? []).map((r: any) => (
                   <div key={r.id} className="uaf-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
@@ -154,7 +164,7 @@ export default function Profile() {
                 </button>
               </>
             )}
-            {emp && step === 2 && (
+            {emp && STEPS[step].key === "exp" && (
               <>
                 {(emp.experiences ?? []).map((r: any) => (
                   <div key={r.id} className="uaf-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
@@ -174,7 +184,7 @@ export default function Profile() {
                 </button>
               </>
             )}
-            {emp && step === 3 && (
+            {emp && STEPS[step].key === "contact" && (
               <>
                 {ro("Official email", emp.official_email, true)}
                 <div className="uaf-field">
@@ -190,7 +200,7 @@ export default function Profile() {
                 <button className="uaf-button uaf-button-primary" style={{ marginTop: 10 }} onClick={saveContact}>Save contact details</button>
               </>
             )}
-            {emp && step === 4 && (
+            {emp && STEPS[step].key === "bank" && (
               <>
                 {ro("Bank", emp.bank_name)}
                 {ro("Branch", emp.bank_branch)}
@@ -199,7 +209,7 @@ export default function Profile() {
                 {ro("ECR no.", emp.ecr_no, true)}
               </>
             )}
-            {emp && step === 5 && (
+            {emp && STEPS[step].key === "review" && (
               <>
                 <div className="uaf-progress" style={{ marginBottom: 14 }}>
                   <span style={{ width: `${completeness}%` }} />
