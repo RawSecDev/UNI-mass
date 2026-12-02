@@ -181,7 +181,9 @@ class SARViewSet(viewsets.ModelViewSet):
             instance__subject_type__model="sar",
             instance__subject_id=str(sar.pk),
         ).update(status=TaskStatus.CANCELLED)
-        # score + persist claimed totals before routing
+        # refresh ACTIVITY-sourced values from verified records, then score —
+        # SAR is a read-only report; Events owns all data entry.
+        prefill_sar(sar)
         breakdown = score_sar(sar)
         if not breakdown["grand"]:
             return response.Response(
