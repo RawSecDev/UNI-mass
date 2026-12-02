@@ -157,18 +157,6 @@ function SARPage() {
     setMsg("Verified scores copied from claimed — adjust where needed.");
   }
 
-  async function save() {
-    if (!sar) return;
-    setSaving(true); setMsg("");
-    try {
-      const res = await api<any>(`/v1/sar/sars/${sar.id}/save_values`, {
-        method: "POST", body: JSON.stringify({ values: Object.values(draft) }),
-      });
-      setSar(res); setMsg("Draft saved.");
-    } catch (e: any) { setMsg(e.message); }
-    setSaving(false);
-  }
-
   async function saveVerified() {
     if (!sar) return;
     setSaving(true); setMsg("");
@@ -218,17 +206,6 @@ function SARPage() {
       await loadSar(sar.id);
     } catch (e: any) { setMsg(e.message); }
     setActing(false);
-  }
-
-  async function prefill() {
-    if (!sar) return;
-    setSaving(true); setMsg("");
-    try {
-      const r = await api<any>(`/v1/sar/sars/${sar.id}/prefill`, { method: "POST" });
-      setMsg(`Prefilled ${r.created + r.updated} parameters from verified records (typed values kept).`);
-      await loadSar(sar.id);
-    } catch (e: any) { setMsg(e.message); }
-    setSaving(false);
   }
 
   async function submit() {
