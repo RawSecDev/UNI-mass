@@ -14,6 +14,7 @@ export default function Oric() {
   const [form, setForm] = useState<Record<string, any>>({});
   const [showForm, setShowForm] = useState(false);
   const [officer, setOfficer] = useState(false);
+  const [hasEmployee, setHasEmployee] = useState(true);
   const [msg, setMsg] = useState("");
 
   const load = () =>
@@ -22,8 +23,12 @@ export default function Oric() {
       .catch(() => setRows([]));
 
   useEffect(() => {
+    api<any>("/v1/accounts/me/").then((d) => {
+      const rs = (d.roles ?? []).map((r: any) => (typeof r === "string" ? r : r.role));
+      setOfficer(rs.includes("ORIC") || rs.includes("ADMIN"));
+    }).catch(() => {});
     api<any>("/v1/dashboard").then((d) => {
-      setOfficer(d.roles?.includes("ORIC") || d.roles?.includes("ADMIN"));
+      if (d.has_employee === false) setHasEmployee(false);
       setCounts(
         Object.fromEntries(
           Object.entries(d.oric_counts ?? {}).map(([k, v]: any) => [k, v.CLAIMED ?? 0])
@@ -146,8 +151,13 @@ export default function Oric() {
 
           <div className="uaf-actions" style={{ marginTop: 16 }}>
             {msg && <span className="uaf-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
-            {!officer && !showForm && (
+            {!officer && hasEmployee && !showForm && (
               <button className="uaf-button uaf-button-primary" onClick={() => setShowForm(true)}>+ New record</button>
+            )}
+            {!officer && !hasEmployee && (
+              <span className="uaf-muted" style={{ fontSize: 12 }}>
+                Your account has no employee profile — ORIC records are filed under a faculty/staff profile.
+              </span>
             )}
           </div>
 
