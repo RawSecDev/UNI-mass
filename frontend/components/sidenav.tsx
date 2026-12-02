@@ -9,6 +9,7 @@ import { canSeeNav } from "./topbar";
 
 const ITEMS = [
   { href: "/", label: "Dashboard", icon: "◆" },
+  { href: "/data", label: "Data", icon: "▣" },
   { href: "/pending", label: "My Pending", icon: "◈" },
   { href: "/directory", label: "Directory", icon: "☰", roles: ["HOD", "DEAN", "VC", "ORIC", "REGISTRAR", "ADMIN"] },
   { href: "/workspace", label: "Workspace", icon: "▦" },
