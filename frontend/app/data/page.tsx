@@ -217,7 +217,7 @@ export default function DataPage() {
                 return (
                   <button key={s.key} className="uaf-step" data-state={tab === s.key ? "active" : "idle"} onClick={() => setTab(s.key)}>
                     <span className="uaf-step-dot" />
-                    {s.key} · {s.title.length > 34 ? s.title.slice(0, 32) + "…" : s.title}
+                    {s.title.length > 34 ? s.title.slice(0, 32) + "…" : s.title}
                     <span className="uaf-status" style={{ marginLeft: 6 }}>
                       {sc ? `${Number(sc.claimed).toFixed(1)}/${sc.max ?? s.max_marks ?? "—"}` : "—"}
                     </span>
@@ -228,7 +228,7 @@ export default function DataPage() {
 
             {sec && (
               <Panel
-                title={`${sec.key} — ${sec.title}`}
+                title={sec.title}
                 badge={<span className="uaf-status">{editable ? "editable" : sar.status.toLowerCase()}</span>}
                 padded
               >
