@@ -147,7 +147,8 @@ export default function EventsPage() {
       const mine = emp ? list.filter((s: any) => s.employee === emp.id) : [];
       const target = mine.find((s: any) => EDITABLE.includes(s.status)) ?? mine[0];
       if (!target) { setNoSar(true); return; }
-      await refresh(target.id);
+      // prefill is rejected server-side on non-editable SARs — don't fire it
+      await refresh(target.id, EDITABLE.includes(target.status));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

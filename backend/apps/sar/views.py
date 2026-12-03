@@ -126,6 +126,8 @@ class SARViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def prefill(self, request, pk=None):
         sar = self.get_object()
+        if sar.status not in (SARStatus.DRAFT, SARStatus.RETURNED, SARStatus.REOPENED):
+            return response.Response({"detail": "SAR is not editable."}, status=400)
         result = prefill_sar(sar)
         return response.Response(result)
 
@@ -271,6 +273,8 @@ class SARViewSet(viewsets.ModelViewSet):
     def upload_evidence(self, request, pk=None):
         """Upload a file + link it to a parameter's SARValue in one call."""
         sar = self.get_object()
+        if sar.status not in (SARStatus.DRAFT, SARStatus.RETURNED, SARStatus.REOPENED):
+            return response.Response({"detail": "SAR is not editable."}, status=400)
         blob = request.FILES.get("file")
         param_id = request.data.get("parameter")
         if not blob or not param_id:
@@ -301,6 +305,8 @@ class SARViewSet(viewsets.ModelViewSet):
         """Attach an external link as evidence on a parameter — journal page,
         DOI, LMS course link, NCBI accession, conference page…"""
         sar = self.get_object()
+        if sar.status not in (SARStatus.DRAFT, SARStatus.RETURNED, SARStatus.REOPENED):
+            return response.Response({"detail": "SAR is not editable."}, status=400)
         url = (request.data.get("url") or "").strip()
         param_id = request.data.get("parameter")
         if not url or not param_id:
