@@ -11,7 +11,7 @@ from .serializers import (
 )
 
 REQUIRED_CORE_FIELDS = (
-    "date_of_birth", "cnic", "official_email", "cell", "bank_account",
+    "date_of_birth", "cnic", "official_email", "cell",
 )
 
 

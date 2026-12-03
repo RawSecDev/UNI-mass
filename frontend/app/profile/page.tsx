@@ -6,15 +6,14 @@ import { Hero, Panel } from "@/components/bits";
 import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
-// Bank tab hidden per client request — flip SHOW_BANK to restore. Bank fields
-// are master-owned (HR) anyway; they still count toward profile completeness.
-const SHOW_BANK = false;
+// Bank/payroll fields (bank_*, vpf_no, ecr_no) removed per client request —
+// data stays in the Employee model; restore the step + REQUIRED_CORE_FIELDS
+// entry from git history if the client reintroduces payroll.
 const STEPS: { key: string; label: string }[] = [
   { key: "bio", label: "Bio" },
   { key: "quals", label: "Qualifications" },
   { key: "exp", label: "Experience" },
   { key: "contact", label: "Contact" },
-  ...(SHOW_BANK ? [{ key: "bank", label: "Bank" }] : []),
   { key: "review", label: "Review" },
 ];
 const MASTER_FIELDS = [
@@ -24,9 +23,6 @@ const MASTER_FIELDS = [
   { key: "date_of_birth", label: "Date of birth" },
   { key: "cnic", label: "CNIC" },
   { key: "ntn", label: "NTN" },
-  { key: "bank_account", label: "Bank account" },
-  { key: "vpf_no", label: "VPF no." },
-  { key: "ecr_no", label: "ECR no." },
 ];
 
 export default function Profile() {
@@ -198,15 +194,6 @@ export default function Profile() {
                 {ro("CNIC", emp.cnic, true)}
                 {ro("NTN", emp.ntn)}
                 <button className="uaf-button uaf-button-primary" style={{ marginTop: 10 }} onClick={saveContact}>Save contact details</button>
-              </>
-            )}
-            {emp && STEPS[step].key === "bank" && (
-              <>
-                {ro("Bank", emp.bank_name)}
-                {ro("Branch", emp.bank_branch)}
-                {ro("Account no.", emp.bank_account, true)}
-                {ro("VPF no.", emp.vpf_no, true)}
-                {ro("ECR no.", emp.ecr_no, true)}
               </>
             )}
             {emp && STEPS[step].key === "review" && (
