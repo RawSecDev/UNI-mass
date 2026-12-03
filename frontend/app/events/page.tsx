@@ -234,14 +234,18 @@ export default function EventsPage() {
         )}
         {sar && (
           <>
-            <div className="uaf-stepper" style={{ marginBottom: 16, flexWrap: "wrap" }}>
+            <div className="uaf-stepper" style={{ marginBottom: 16, flexWrap: "nowrap" }}>
               {sections.map((s) => {
                 const sc = secScore(s.key);
                 return (
-                  <button key={s.key} className="uaf-step" data-state={tab === s.key ? "active" : "idle"} onClick={() => setTab(s.key)}>
-                    <span className="uaf-step-dot" />
-                    {s.title.length > 34 ? s.title.slice(0, 32) + "…" : s.title}
-                    <span className="uaf-status" style={{ marginLeft: 6 }}>
+                  <button key={s.key} className="uaf-step" data-state={tab === s.key ? "active" : "idle"}
+                    onClick={() => setTab(s.key)}
+                    style={{ flex: "1 1 0", minWidth: 0, padding: "8px 10px" }}>
+                    <span className="uaf-step-dot" style={{ flexShrink: 0 }} />
+                    <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {s.title}
+                    </span>
+                    <span className="uaf-status" style={{ marginLeft: 6, flexShrink: 0 }}>
                       {sc ? `${Number(sc.claimed).toFixed(1)}/${sc.max ?? s.max_marks ?? "—"}` : "—"}
                     </span>
                   </button>
