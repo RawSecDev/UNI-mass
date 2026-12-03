@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { api, clearTokens } from "@/lib/api";
+import { DutyClock } from "./dutyclock";
 import { ThemeSwitch } from "./theme";
 
 export function roleCodes(user: any): string[] {
@@ -58,6 +59,7 @@ export function Topbar() {
 
   return (
     <nav className="uaf-topbar" aria-label="Portal utilities">
+      <DutyClock />
       <ThemeSwitch />
       <div ref={bellRef} style={{ position: "relative" }}>
         <button

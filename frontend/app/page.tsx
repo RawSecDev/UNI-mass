@@ -36,7 +36,11 @@ export default function Dashboard() {
   const isFaculty = d?.has_employee;
   const sar = d?.latest_sar;
   const breakdown = sar?.breakdown;
-  const sectionKeys = Object.keys(breakdown?.sections ?? {});
+  const sectionOrder = new Map<string, number>(
+    (sar?.template?.sections ?? []).map((s: any) => [s.key as string, Number(s.order ?? 0)])
+  );
+  const sectionKeys = Object.keys(breakdown?.sections ?? {})
+    .sort((a, b) => (sectionOrder.get(a) ?? 99) - (sectionOrder.get(b) ?? 99) || a.localeCompare(b));
   const verifiedGrand = sectionKeys.reduce((t, k) => {
     const sec = breakdown.sections[k];
     const v = Object.entries(breakdown.params ?? {})
