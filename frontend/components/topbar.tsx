@@ -1,28 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { api, clearTokens } from "@/lib/api";
-import { DutyClock } from "./dutyclock";
 import { ThemeSwitch } from "./theme";
-
-const NAV = [
-  { href: "/", label: "Dashboard" },
-  { href: "/events", label: "Events" },
-  { href: "/pending", label: "My Pending" },
-  { href: "/directory", label: "Directory", roles: ["HOD", "DEAN", "VC", "ORIC", "REGISTRAR", "ADMIN"] },
-  { href: "/workspace", label: "Workspace" },
-  { href: "/reports", label: "Reports" },
-  { href: "/profile", label: "Profile" },
-  { href: "/sar", label: "SAR" },
-  { href: "/attendance", label: "Presence" },
-  { href: "/oric", label: "ORIC", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
-  { href: "/admin", label: "Admin", roles: ["ADMIN", "REGISTRAR"] },
-  // Django admin proxied in-domain — plain <a>, not a Next route.
-  { href: "/sysadmin/", label: "API Admin", roles: ["ADMIN", "REGISTRAR"], raw: true },
-];
 
 export function roleCodes(user: any): string[] {
   return (user?.roles ?? []).map((r: any) => r?.role ?? r);
@@ -36,10 +19,8 @@ export function canSeeNav(item: { roles?: string[] }, user: any): boolean {
 }
 
 export function Topbar() {
-  const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
-  const [pending, setPending] = useState(0);
   const [unread, setUnread] = useState(0);
   const [notes, setNotes] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
@@ -47,7 +28,6 @@ export function Topbar() {
 
   useEffect(() => {
     api<any>("/v1/accounts/me").then(setUser).catch(() => {});
-    api<any>("/v1/workflow/inbox?page_size=1").then((d) => setPending(d.count ?? 0)).catch(() => {});
     api<any>("/v1/notifications/unread").then((d) => setUnread(d.count ?? 0)).catch(() => {});
   }, []);
 
@@ -77,26 +57,7 @@ export function Topbar() {
   }
 
   return (
-    <nav className="uaf-topbar" aria-label="Portal navigation">
-      <div className="uaf-nav">
-        {NAV.filter((n) => canSeeNav(n, user)).map((n) =>
-          (n as { raw?: boolean }).raw ? (
-            <a key={n.href} href={n.href}>{n.label}</a>
-          ) : (
-            <Link
-              key={n.href}
-              href={n.href}
-              className={pathname === n.href ? "uaf-active" : undefined}
-            >
-              {n.label}
-              {n.href === "/pending" && pending > 0 && (
-                <span className="uaf-badge" style={{ marginLeft: 6 }}>{pending}</span>
-              )}
-            </Link>
-          ),
-        )}
-      </div>
-      <DutyClock />
+    <nav className="uaf-topbar" aria-label="Portal utilities">
       <ThemeSwitch />
       <div ref={bellRef} style={{ position: "relative" }}>
         <button
