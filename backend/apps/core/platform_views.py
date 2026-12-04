@@ -401,8 +401,11 @@ class PlatformReportGenerateView(views.APIView):
 
         from apps.core.tenancy import tenant_context
         created = updated = errors = 0
+        emp_qs = Employee.all_objects.filter(tenant=tenant)
+        if request.data.get("employee_id"):
+            emp_qs = emp_qs.filter(pk=request.data["employee_id"])
         with tenant_context(tenant):
-            for emp in Employee.all_objects.filter(tenant=tenant):
+            for emp in emp_qs:
                 try:
                     sar, was_created = SAR.all_objects.get_or_create(
                         tenant=tenant, cycle=cycle, employee=emp, version=1,
@@ -433,7 +436,7 @@ class PlatformReportSarsView(views.APIView):
         if request.GET.get("cycle"):
             qs = qs.filter(cycle_id=request.GET["cycle"])
         return Response({"results": [{
-            "id": str(s.id), "employee": s.employee.full_name, "p_no": s.employee.p_no,
+            "id": str(s.id), "employee_id": str(s.employee_id), "employee": s.employee.full_name, "p_no": s.employee.p_no,
             "tenant": s.tenant.name if s.tenant else "", "cycle": s.cycle.name,
             "status": s.status, "total_claimed": str(s.total_claimed), "total_verified": str(s.total_verified),
             "updated_at": s.updated_at.isoformat(),
