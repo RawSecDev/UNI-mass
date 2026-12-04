@@ -24,10 +24,6 @@ export function ThemeScript() {
 const OPTIONS = [
   { key: "dark", label: "Dark", color: "#0090ff" },
   { key: "light", label: "Light", color: "#006efe" },
-  { key: "midnight", label: "Midnight", color: "#22d3ee" },
-  { key: "emerald", label: "Emerald", color: "#34d399" },
-  { key: "violet", label: "Violet", color: "#a78bfa" },
-  { key: "sunset", label: "Sunset", color: "#fb923c" },
   { key: "system", label: "Auto", color: "#888888" },
 ];
 
