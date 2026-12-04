@@ -1110,3 +1110,50 @@ a {
 .um-stat span { font-size: 12px; color: var(--um-text-dim); }
 .um-stage-row { display: grid; grid-template-columns: 34px 1fr 1fr 1fr auto; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--um-border); border-radius: 8px; margin-bottom: 6px; }
 .um-stage-num { width: 26px; height: 26px; border-radius: 50%; background: var(--um-accent); color: #fff; display: grid; place-items: center; font-size: 12px; }
+
+/* ---- futuristic mission-control gadgets ---- */
+.um-mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.um-gadget {
+  position: relative; padding: 18px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--um-accent) 8%, transparent), color-mix(in srgb, var(--um-accent) 2%, transparent));
+  border: 1px solid color-mix(in srgb, var(--um-accent) 35%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--um-accent) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.um-gadget:hover { transform: translateY(-3px); box-shadow: 0 0 34px color-mix(in srgb, var(--um-accent) 22%, transparent); }
+.um-gadget::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--um-accent) 4%, transparent) 3px 4px);
+}
+.um-gadget-label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--um-text-dim); }
+.um-gadget-value { font-size: 38px; font-weight: 700; line-height: 1.1; margin: 6px 0 2px; color: var(--um-accent); text-shadow: 0 0 18px color-mix(in srgb, var(--um-accent) 60%, transparent); font-variant-numeric: tabular-nums; }
+.um-gadget-sub { font-size: 12px; color: var(--um-text-dim); }
+.um-gadget.um-g-ok { border-color: color-mix(in srgb, var(--um-ok) 35%, transparent); }
+.um-gadget.um-g-ok .um-gadget-value { color: var(--um-ok); text-shadow: 0 0 18px color-mix(in srgb, var(--um-ok) 60%, transparent); }
+.um-gadget.um-g-warn .um-gadget-value { color: var(--um-accent); }
+.um-ring-wrap { display: flex; align-items: center; gap: 20px; }
+.um-ring { transform: rotate(-90deg); }
+.um-ring-bg { fill: none; stroke: var(--um-border); stroke-width: 10; }
+.um-ring-fg { fill: none; stroke: var(--um-ok); stroke-width: 10; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--um-ok)); transition: stroke-dashoffset 1.2s ease; }
+.um-ring-center { font-size: 30px; font-weight: 700; fill: var(--um-ok); }
+.um-monitor {
+  position: relative; padding: 16px; border-radius: 14px;
+  border: 1px solid var(--um-border);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--um-accent) 5%, transparent), transparent 60%);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.um-monitor:hover { border-color: color-mix(in srgb, var(--um-accent) 45%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--um-accent) 12%, transparent); }
+.um-pulse { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; animation: um-pulse 2s infinite; }
+@keyframes um-pulse { 0% { box-shadow: 0 0 0 0 currentColor; opacity: 1; } 70% { box-shadow: 0 0 0 8px transparent; opacity: .8; } 100% { box-shadow: 0 0 0 0 transparent; opacity: 1; } }
+.um-monitor-bars { display: flex; align-items: flex-end; gap: 3px; height: 34px; margin-top: 10px; }
+.um-monitor-bars span { flex: 1; border-radius: 2px 2px 0 0; background: linear-gradient(180deg, var(--um-accent), color-mix(in srgb, var(--um-accent) 40%, transparent)); min-height: 3px; opacity: .85; }
+.um-monitor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.um-mc-scanline { position: relative; overflow: hidden; }
+.um-mc-scanline::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 60px; top: -80px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--um-accent) 7%, transparent), transparent);
+  animation: um-scan 5s linear infinite;
+}
+@keyframes um-scan { to { top: 110%; } }
+.um-mc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.um-mc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--um-ok); box-shadow: 0 0 10px var(--um-ok); animation: um-pulse 2s infinite; color: var(--um-ok); }
