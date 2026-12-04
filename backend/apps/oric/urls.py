@@ -16,6 +16,9 @@ REGISTERS = {
     "technologies": m.Technology,
     "linkages": m.IndustryLinkage,
     "disclosures": m.InventionDisclosure,
+    "teaching": m.TeachingAssignment,
+    "profservice": m.ProfessionalService,
+    "facdev": m.FacultyDevelopment,
 }
 
 router = DefaultRouter()

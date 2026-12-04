@@ -59,6 +59,20 @@ class Employee(TenantModel):
     bank_branch = models.CharField(max_length=120, blank=True)
     bank_account = models.CharField(max_length=40, blank=True)  # encrypted at rest in prod
     photo = models.ImageField(upload_to="photos/", null=True, blank=True)
+    # Domain 1 — HEC HES faculty detail + multi-report identity depth
+    gender = models.CharField(max_length=10, blank=True)  # MALE / FEMALE / OTHER
+    father_name = models.CharField(max_length=200, blank=True)
+    domicile = models.CharField(max_length=100, blank=True)
+    nationality = models.CharField(max_length=80, blank=True, default="Pakistani")
+    marital_status = models.CharField(max_length=15, blank=True)
+    postal_address = models.TextField(blank=True)
+    entry_current_designation = models.DateField(null=True, blank=True)  # SAR header + TTS thresholds
+    confirmation_date = models.DateField(null=True, blank=True)  # probation/tenure tracking
+    tenured = models.BooleanField(default=False)
+    orcid = models.CharField(max_length=25, blank=True, db_index=True)  # auto-harvest key
+    google_scholar_id = models.CharField(max_length=40, blank=True)
+    scopus_id = models.CharField(max_length=40, blank=True)
+    wos_researcher_id = models.CharField(max_length=40, blank=True)
     source = models.CharField(max_length=15, choices=FieldSource.choices, default=FieldSource.MASTER)
     verified_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
@@ -94,6 +108,15 @@ class Qualification(TenantModel):
     country = models.CharField(max_length=80, blank=True)
     year = models.PositiveIntegerField(null=True, blank=True)
     grade = models.CharField(max_length=40, blank=True)
+    degree_type = models.CharField(max_length=10, blank=True)  # BS/MS/MPHIL/PHD/POSTDOC — HEC vocabulary
+    start_year = models.PositiveIntegerField(null=True, blank=True)
+    thesis_title = models.CharField(max_length=400, blank=True)
+    cgpa = models.CharField(max_length=10, blank=True)
+    distinction = models.CharField(max_length=100, blank=True)  # medal/distinction
+    hec_recognized = models.BooleanField(default=True)
+    hec_attestation_ref = models.CharField(max_length=100, blank=True)  # HES mandatory
+    postdoc = models.BooleanField(default=False)
+    postdoc_months = models.PositiveSmallIntegerField(null=True, blank=True)  # TTS Assoc-Prof requirement
 
 
 class Experience(TenantModel):
@@ -102,6 +125,10 @@ class Experience(TenantModel):
     post = models.CharField(max_length=150)
     from_date = models.DateField(null=True, blank=True)
     to_date = models.DateField(null=True, blank=True)
+    nature = models.CharField(max_length=15, blank=True)  # TEACHING_RESEARCH / PROFESSIONAL
+    hec_recognized = models.BooleanField(default=True)
+    full_time = models.BooleanField(default=True)
+    scale = models.CharField(max_length=20, blank=True)
 
 
 class DesignationHistory(TenantModel):

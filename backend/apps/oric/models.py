@@ -6,6 +6,7 @@ from apps.core.models import TimeStampedModel, TenantModel
 class VerificationStatus(models.TextChoices):
     DRAFT = "DRAFT", "Draft"
     CLAIMED = "CLAIMED", "Claimed"
+    QUERIED = "QUERIED", "Queried"
     VERIFIED = "VERIFIED", "Verified"
     REJECTED = "REJECTED", "Rejected"
 
@@ -16,6 +17,15 @@ class VerifiedActivity(TenantModel):
         max_length=10, choices=VerificationStatus.choices, default=VerificationStatus.DRAFT
     )
     rejection_reason = models.TextField(blank=True)
+    # Domain 12 — evidence & provenance as first-class infrastructure
+    evidence_url = models.URLField(blank=True)
+    verified_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verifying_office = models.CharField(max_length=40, blank=True)  # ORIC / HOD / DEAN — routing
+    verification_note = models.TextField(blank=True)
 
     class Meta:
         abstract = True
@@ -31,6 +41,20 @@ class Publication(VerifiedActivity):
     hec_recognized = models.BooleanField(default=False)
     author_position = models.CharField(max_length=20, blank=True)  # first/second/corresponding/co
     claimed_in_a2 = models.BooleanField(default=False)  # blocks double-claim in D
+    # Domain 6 — publication typing for multi-report reuse
+    pub_type = models.CharField(max_length=20, default="JOURNAL_IF", db_index=True)
+    # JOURNAL_IF / JOURNAL_NON_IF / CONFERENCE / POPULAR / ABSTRACT / BOOK / BOOK_CHAPTER
+    issn = models.CharField(max_length=20, blank=True)
+    isbn = models.CharField(max_length=20, blank=True)  # books/chapters
+    volume = models.CharField(max_length=20, blank=True)
+    issue = models.CharField(max_length=20, blank=True)
+    pages = models.CharField(max_length=30, blank=True)
+    publisher = models.CharField(max_length=200, blank=True)
+    month = models.PositiveSmallIntegerField(null=True, blank=True)
+    hec_category = models.CharField(max_length=2, blank=True)  # W / X / Y
+    quartile = models.CharField(max_length=3, blank=True)  # Q1..Q4
+    indexing = models.CharField(max_length=80, blank=True)  # WoS / Scopus / ...
+    foreign_publisher = models.BooleanField(default=False)  # proforma foreign/local mandate
 
     def __str__(self):
         return self.title[:80]
@@ -52,6 +76,13 @@ class ResearchGrant(VerifiedActivity):
     status_year = models.CharField(max_length=12, default="EARNED")  # earned/ongoing/completed
     year = models.PositiveIntegerField()
     has_rd_component = models.BooleanField(default=True)
+    # Domain 7 — grant identity enables cross-claim duplicate detection
+    grant_number = models.CharField(max_length=80, blank=True, db_index=True)
+    oric_file_ref = models.CharField(max_length=80, blank=True)
+    funding_program = models.CharField(max_length=150, blank=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    co_investigators = models.CharField(max_length=400, blank=True)
 
 
 class Project(VerifiedActivity):
@@ -71,6 +102,12 @@ class Patent(VerifiedActivity):
     certified = models.BooleanField(default=False)  # certified vs submitted
     is_main_filer = models.BooleanField(default=True)
     year = models.PositiveIntegerField()
+    # Domain 8 — registration identity
+    application_number = models.CharField(max_length=80, blank=True)
+    filing_date = models.DateField(null=True, blank=True)
+    grant_date = models.DateField(null=True, blank=True)
+    certifying_body = models.CharField(max_length=150, blank=True)
+    country = models.CharField(max_length=80, blank=True)
 
 
 class Startup(VerifiedActivity):
@@ -98,6 +135,16 @@ class Supervision(VerifiedActivity):
     produced = models.BooleanField(default=True)  # produced vs ongoing
     student_published_article = models.BooleanField(default=False)
     year = models.PositiveIntegerField()
+    # Domain 5 — the proforma gates live here
+    student_reg_no = models.CharField(max_length=40, blank=True)
+    thesis_title = models.CharField(max_length=400, blank=True)
+    degree_program = models.CharField(max_length=120, blank=True)
+    admission_date = models.DateField(null=True, blank=True)
+    comprehensive_date = models.DateField(null=True, blank=True)  # comprehensive-exam gate
+    defense_date = models.DateField(null=True, blank=True)
+    stage = models.CharField(max_length=15, default="SYNOPSIS")
+    # SYNOPSIS / COMPREHENSIVE / WRITING / DEFENSE / COMPLETED
+    committee = models.CharField(max_length=400, blank=True)
 
 
 class OutreachActivity(VerifiedActivity):
@@ -110,6 +157,12 @@ class OutreachActivity(VerifiedActivity):
     foreign_speakers = models.PositiveSmallIntegerField(default=0)
     national_speakers = models.PositiveSmallIntegerField(default=0)
     date = models.DateField(null=True, blank=True)
+    # Domain 9 — "approved by the university" is the proforma mandate
+    end_date = models.DateField(null=True, blank=True)
+    venue = models.CharField(max_length=200, blank=True)
+    organizing_body = models.CharField(max_length=200, blank=True)
+    approval_ref = models.CharField(max_length=100, blank=True)  # notification/letter number
+    approval_authority = models.CharField(max_length=150, blank=True)
 
 
 class ConsultancyAgreement(VerifiedActivity):
@@ -125,6 +178,7 @@ class Technology(VerifiedActivity):
     title = models.CharField(max_length=300)
     kind = models.CharField(max_length=60, blank=True)  # ncbi_strain/policy_brief/tech...
     year = models.PositiveIntegerField()
+    ncbi_accession = models.CharField(max_length=60, blank=True)  # one-click external verification
 
 
 class IndustryLinkage(VerifiedActivity):
@@ -138,6 +192,48 @@ class IndustryLinkage(VerifiedActivity):
 class InventionDisclosure(VerifiedActivity):
     employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="disclosures")
     title = models.CharField(max_length=300)
+    year = models.PositiveIntegerField()
+
+
+class TeachingAssignment(VerifiedActivity):
+    """Domain 4 — one row per course per semester. Biggest pool payload:
+    SAR A1 credit-hours, HES teaching load, QEC/PEC course files all consume this.
+    Verification routes to HoD, not ORIC."""
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="teaching")
+    course_code = models.CharField(max_length=30)
+    course_title = models.CharField(max_length=300)
+    program = models.CharField(max_length=120, blank=True)  # e.g. BS Computer Science
+    level = models.CharField(max_length=10, default="BS")  # BS / MS / PHD
+    section = models.CharField(max_length=20, blank=True)
+    term = models.CharField(max_length=10, default="FALL")  # SPRING / FALL / SUMMER
+    year = models.PositiveIntegerField()
+    credit_hours = models.DecimalField(max_digits=4, decimal_places=1, default=3)
+    weekly_contact_hours = models.DecimalField(max_digits=4, decimal_places=1, default=3)
+    practical_hours = models.DecimalField(max_digits=4, decimal_places=1, default=0)
+    joint_teacher = models.CharField(max_length=200, blank=True)  # 1.5-credit practical rule
+    enrollment = models.PositiveIntegerField(null=True, blank=True)
+    lms_link = models.URLField(blank=True)
+    feedback_score = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)  # QEC input
+
+
+class ProfessionalService(VerifiedActivity):
+    """Domain 10 — absent from SAR but in every CV/tenure dossier:
+    editorships, reviewing, external examining, society memberships."""
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="prof_service")
+    kind = models.CharField(max_length=20, default="REVIEWING")
+    # EDITORSHIP / REVIEWING / THESIS_EXAMINING / CONFERENCE_ORG / SOCIETY
+    title = models.CharField(max_length=300)  # journal/society/event name
+    detail = models.CharField(max_length=300, blank=True)  # role, membership no, etc.
+    year = models.PositiveIntegerField()
+
+
+class FacultyDevelopment(VerifiedActivity):
+    """Domain 11 — trainings/workshops/certifications attended.
+    Promotion dossiers and CVs consume this."""
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="faculty_dev")
+    title = models.CharField(max_length=300)
+    organizer = models.CharField(max_length=200, blank=True)
+    days = models.PositiveSmallIntegerField(default=1)
     year = models.PositiveIntegerField()
 
 

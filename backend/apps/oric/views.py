@@ -1,5 +1,6 @@
 import csv
 
+from django.utils import timezone
 from django.http import HttpResponse
 from rest_framework import decorators, response, status, viewsets
 
@@ -84,8 +85,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def verify(self, request, pk=None):
+        office = _verifier_office(self.model)
         if not _can_verify(request.user, self.model):
-            office = _verifier_office(self.model)
             return response.Response(
                 {"detail": f"{office} office only."}, status=403)
         obj = self.get_object()
@@ -93,7 +94,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
             return response.Response({"detail": "Only claimed records can be verified."}, status=400)
         obj.status = VerificationStatus.VERIFIED
         obj.rejection_reason = ""
-        obj.save(update_fields=["status", "rejection_reason"])
+        obj.verified_by = request.user
+        obj.verified_at = timezone.now()
+        obj.verifying_office = office
+        obj.save(update_fields=["status", "rejection_reason", "verified_by", "verified_at", "verifying_office"])
         _audit(request, "ORIC_VERIFY", obj, {"status": "VERIFIED"})
         _notify(obj, "ORIC_VERIFIED", "Record verified", f"'{obj}' is verified and now feeds your SAR.")
         return response.Response({"detail": "Verified.", "status": obj.status})
