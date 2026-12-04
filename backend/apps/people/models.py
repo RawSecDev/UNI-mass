@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 class AppointmentType(models.TextChoices):
@@ -25,14 +25,14 @@ class FieldSource(models.TextChoices):
     HR_VERIFIED = "HR_VERIFIED", "HR verified"
 
 
-class Employee(TimeStampedModel):
+class Employee(TenantModel):
     """The single source of truth for a person — fields from the UAF salary slip + SAR header."""
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name="employee",
     )
-    p_no = models.CharField("P.No", max_length=20, unique=True)
+    p_no = models.CharField("P.No", max_length=20)
     full_name = models.CharField(max_length=200)
     designation = models.CharField(max_length=20, choices=Designation.choices)
     appointment_type = models.CharField(
@@ -67,6 +67,11 @@ class Employee(TimeStampedModel):
     verified_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "p_no"], name="uniq_pno_per_tenant")
+        ]
+
     @property
     def length_of_service(self):
         """Years+months in service — computed, never typed."""
@@ -81,7 +86,7 @@ class Employee(TimeStampedModel):
         return f"{self.p_no} · {self.full_name}"
 
 
-class Qualification(TimeStampedModel):
+class Qualification(TenantModel):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="qualifications")
     degree = models.CharField(max_length=150)
     field = models.CharField(max_length=150, blank=True)
@@ -91,7 +96,7 @@ class Qualification(TimeStampedModel):
     grade = models.CharField(max_length=40, blank=True)
 
 
-class Experience(TimeStampedModel):
+class Experience(TenantModel):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="experiences")
     organization = models.CharField(max_length=200)
     post = models.CharField(max_length=150)
@@ -99,7 +104,7 @@ class Experience(TimeStampedModel):
     to_date = models.DateField(null=True, blank=True)
 
 
-class DesignationHistory(TimeStampedModel):
+class DesignationHistory(TenantModel):
     """Drives 'year on TTS/BPS in current designation' + proportionate-year SAR rules."""
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="designation_history")
     designation = models.CharField(max_length=20, choices=Designation.choices)
@@ -108,7 +113,7 @@ class DesignationHistory(TimeStampedModel):
     to_date = models.DateField(null=True, blank=True)
 
 
-class Training(TimeStampedModel):
+class Training(TenantModel):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="trainings")
     title = models.CharField(max_length=200)
     organizer = models.CharField(max_length=200, blank=True)
@@ -116,7 +121,7 @@ class Training(TimeStampedModel):
     to_date = models.DateField(null=True, blank=True)
 
 
-class ProfileChangeRequest(TimeStampedModel):
+class ProfileChangeRequest(TenantModel):
     """Master-owned fields can't be self-edited; they go through HR."""
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="change_requests")
     field = models.CharField(max_length=60)

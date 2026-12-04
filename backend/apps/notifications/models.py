@@ -1,10 +1,10 @@
 from django.conf import settings
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
-class Notification(TimeStampedModel):
+class Notification(TenantModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
     )
@@ -15,7 +15,7 @@ class Notification(TimeStampedModel):
     read_at = models.DateTimeField(null=True, blank=True)
 
 
-class NotificationPreference(TimeStampedModel):
+class NotificationPreference(TenantModel):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notification_pref"
     )
@@ -24,7 +24,12 @@ class NotificationPreference(TimeStampedModel):
     sms = models.BooleanField(default=False)
 
 
-class EmailTemplate(TimeStampedModel):
-    key = models.CharField(max_length=60, unique=True)
+class EmailTemplate(TenantModel):
+    key = models.CharField(max_length=60)
     subject = models.CharField(max_length=300)
     body = models.TextField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "key"], name="uniq_emailtpl_per_tenant")
+        ]

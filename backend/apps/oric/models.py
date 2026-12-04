@@ -1,6 +1,6 @@
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 class VerificationStatus(models.TextChoices):
@@ -10,7 +10,7 @@ class VerificationStatus(models.TextChoices):
     REJECTED = "REJECTED", "Rejected"
 
 
-class VerifiedActivity(TimeStampedModel):
+class VerifiedActivity(TenantModel):
     """Base for ORIC activities: only VERIFIED rows feed SAR/KPIs."""
     status = models.CharField(
         max_length=10, choices=VerificationStatus.choices, default=VerificationStatus.DRAFT
@@ -141,7 +141,7 @@ class InventionDisclosure(VerifiedActivity):
     year = models.PositiveIntegerField()
 
 
-class VerificationRequest(TimeStampedModel):
+class VerificationRequest(TenantModel):
     category = models.CharField(max_length=60)
     record_id = models.CharField(max_length=64)
     office = models.CharField(max_length=60)   # from VerificationOfficeMap
@@ -150,19 +150,24 @@ class VerificationRequest(TimeStampedModel):
     reason = models.TextField(blank=True)
 
 
-class VerificationOfficeMap(TimeStampedModel):
-    category = models.CharField(max_length=60, unique=True)
+class VerificationOfficeMap(TenantModel):
+    category = models.CharField(max_length=60)
     office = models.CharField(max_length=60)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "category"], name="uniq_officemap_per_tenant")
+        ]
 
-class Announcement(TimeStampedModel):
+
+class Announcement(TenantModel):
     title = models.CharField(max_length=300)
     body = models.TextField(blank=True)
     audience = models.CharField(max_length=30, default="ALL")
     publish_at = models.DateTimeField(null=True, blank=True)
 
 
-class FundingOpportunity(TimeStampedModel):
+class FundingOpportunity(TenantModel):
     title = models.CharField(max_length=300)
     agency = models.CharField(max_length=200, blank=True)
     deadline = models.DateField(null=True, blank=True)

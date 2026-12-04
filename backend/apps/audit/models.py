@@ -5,10 +5,10 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
-class AuditEntry(TimeStampedModel):
+class AuditEntry(TenantModel):
     """Append-only, hash-chained audit log."""
 
     # pinned at instantiation (default=, not auto_now_add) so the hash

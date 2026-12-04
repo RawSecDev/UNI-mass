@@ -1,25 +1,33 @@
 from django.conf import settings
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
-class Campus(TimeStampedModel):
+class Campus(TenantModel):
     name = models.CharField(max_length=200)
-    code = models.CharField(max_length=20, unique=True)
+    code = models.CharField(max_length=20)
     is_main = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "code"], name="uniq_campus_code_per_tenant")
+        ]
 
     def __str__(self):
         return self.name
 
 
-class Faculty(TimeStampedModel):
+class Faculty(TenantModel):
     name = models.CharField(max_length=200)
-    code = models.CharField(max_length=20, unique=True)
+    code = models.CharField(max_length=20)
     campus = models.ForeignKey(Campus, on_delete=models.PROTECT, related_name="faculties")
 
     class Meta:
         verbose_name_plural = "faculties"
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "code"], name="uniq_faculty_code_per_tenant")
+        ]
 
     def __str__(self):
         return self.name
@@ -34,9 +42,9 @@ class OrgUnitKind(models.TextChoices):
     OFFICE = "OFFICE", "Office / Directorate"
 
 
-class OrgUnit(TimeStampedModel):
+class OrgUnit(TenantModel):
     name = models.CharField(max_length=200)
-    code = models.CharField(max_length=30, unique=True)
+    code = models.CharField(max_length=30)
     kind = models.CharField(max_length=20, choices=OrgUnitKind.choices)
     faculty = models.ForeignKey(
         Faculty, null=True, blank=True, on_delete=models.SET_NULL, related_name="units"
@@ -45,6 +53,11 @@ class OrgUnit(TimeStampedModel):
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="children"
     )
     is_constituent = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "code"], name="uniq_orgunit_code_per_tenant")
+        ]
 
     def __str__(self):
         return self.name
@@ -60,7 +73,7 @@ class PostKind(models.TextChoices):
     OTHER = "OTHER", "Other authority"
 
 
-class Post(TimeStampedModel):
+class Post(TenantModel):
     title = models.CharField(max_length=150)
     kind = models.CharField(max_length=20, choices=PostKind.choices)
     org_unit = models.ForeignKey(
@@ -71,7 +84,7 @@ class Post(TimeStampedModel):
         return f"{self.title} ({self.org_unit or 'university-wide'})"
 
 
-class AuthorityAssignment(TimeStampedModel):
+class AuthorityAssignment(TenantModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="authority_posts"
     )
@@ -91,7 +104,7 @@ class AuthorityAssignment(TimeStampedModel):
         return f"{self.user} → {self.post}"
 
 
-class AdminAssignment(TimeStampedModel):
+class AdminAssignment(TenantModel):
     """Non-academic / department-level assignments (SAR Category F2–F4)."""
     employee = models.ForeignKey(
         "people.Employee", on_delete=models.CASCADE, related_name="admin_assignments"
@@ -107,7 +120,7 @@ class AdminAssignment(TimeStampedModel):
         return f"{self.title} ({self.employee.p_no})"
 
 
-class Delegation(TimeStampedModel):
+class Delegation(TenantModel):
     from_user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="delegations_given"
     )

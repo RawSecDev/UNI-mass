@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 class EventKind(models.TextChoices):
@@ -20,7 +20,7 @@ class EventScope(models.TextChoices):
     UNIVERSITY = "UNIVERSITY", "University-wide"
 
 
-class CalendarEvent(TimeStampedModel):
+class CalendarEvent(TenantModel):
     """Workspace calendar item — personal or org-scoped, with meeting invitees."""
 
     owner = models.ForeignKey(

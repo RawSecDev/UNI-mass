@@ -5,14 +5,14 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 def private_upload_to(instance, filename):
     return f"evidence/{instance.file_id}/{filename}"
 
 
-class EvidenceFile(TimeStampedModel):
+class EvidenceFile(TenantModel):
     """Private files only — never served at a public URL."""
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
@@ -26,7 +26,7 @@ class EvidenceFile(TimeStampedModel):
         return self.original_name
 
 
-class EvidenceVersion(TimeStampedModel):
+class EvidenceVersion(TenantModel):
     file = models.ForeignKey(EvidenceFile, on_delete=models.CASCADE, related_name="versions")
     blob = models.FileField(upload_to=private_upload_to)
     sha256 = models.CharField(max_length=64, blank=True)
@@ -43,7 +43,7 @@ class EvidenceVersion(TimeStampedModel):
         super().save(*args, **kwargs)
 
 
-class EvidenceLink(TimeStampedModel):
+class EvidenceLink(TenantModel):
     """Tag a file — or an external URL — to the record it supports."""
     file = models.ForeignKey(EvidenceFile, on_delete=models.CASCADE, related_name="links",
                              null=True, blank=True)

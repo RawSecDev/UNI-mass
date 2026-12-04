@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 class CycleStatus(models.TextChoices):
@@ -12,7 +12,7 @@ class CycleStatus(models.TextChoices):
     LOCKED = "LOCKED", "Locked"
 
 
-class EvaluationCycle(TimeStampedModel):
+class EvaluationCycle(TenantModel):
     name = models.CharField(max_length=60)  # e.g. "SAR 2026"
     template = models.ForeignKey("forms.FormTemplate", on_delete=models.PROTECT)
     period_from = models.DateField()
@@ -23,7 +23,7 @@ class EvaluationCycle(TimeStampedModel):
         return self.name
 
 
-class CycleDeadline(TimeStampedModel):
+class CycleDeadline(TenantModel):
     """Faculty≤Jan10 → HoD≤Jan20 → Dean≤Jan31 — cycle config, not code."""
     cycle = models.ForeignKey(EvaluationCycle, on_delete=models.CASCADE, related_name="deadlines")
     stage_key = models.CharField(max_length=40)
@@ -32,7 +32,7 @@ class CycleDeadline(TimeStampedModel):
     allow_late = models.BooleanField(default=False)
 
 
-class GradeBand(TimeStampedModel):
+class GradeBand(TenantModel):
     """Overall assessment bands (percent). Boundary cells flagged ⚠ in plan §9.10."""
     template = models.ForeignKey("forms.FormTemplate", on_delete=models.CASCADE, related_name="grade_bands")
     applies_to_designations = models.JSONField(default=list)  # e.g. ["LECTURER","ASST_PROF"]
@@ -41,7 +41,7 @@ class GradeBand(TimeStampedModel):
     max_pct = models.DecimalField(max_digits=5, decimal_places=2)
 
 
-class IncrementRule(TimeStampedModel):
+class IncrementRule(TenantModel):
     """BPS 50/55/60/65 · TTS 60(yr1-2)/70/75/80; appreciation ≥80/85; extra ≥90/95."""
     template = models.ForeignKey("forms.FormTemplate", on_delete=models.CASCADE, related_name="increment_rules")
     appointment_type = models.CharField(max_length=20)          # BPS_* | TTS
@@ -65,7 +65,7 @@ class SARStatus(models.TextChoices):
     DISQUALIFIED = "DISQUALIFIED", "Disqualified (wrong claims)"
 
 
-class SAR(TimeStampedModel):
+class SAR(TenantModel):
     cycle = models.ForeignKey(EvaluationCycle, on_delete=models.PROTECT, related_name="sars")
     employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="sars")
     status = models.CharField(max_length=14, choices=SARStatus.choices, default=SARStatus.DRAFT)
@@ -106,7 +106,7 @@ class SAR(TimeStampedModel):
             )
 
 
-class SARValue(TimeStampedModel):
+class SARValue(TenantModel):
     """One claimed row: parameter → value/count + evidence links."""
     sar = models.ForeignKey(SAR, on_delete=models.CASCADE, related_name="values")
     parameter = models.ForeignKey("forms.FormParameter", on_delete=models.PROTECT)
@@ -122,7 +122,7 @@ class SARValue(TimeStampedModel):
     links = GenericRelation("evidence.EvidenceLink")
 
 
-class PenPicture(TimeStampedModel):
+class PenPicture(TenantModel):
     """Authority-written only; confidential — never visible to the subject."""
     sar = models.ForeignKey(SAR, on_delete=models.CASCADE, related_name="pen_pictures")
     stage_key = models.CharField(max_length=8)  # G1 | G2 | G3 | G (VC for Professors)
@@ -131,14 +131,14 @@ class PenPicture(TimeStampedModel):
     marks = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
 
 
-class SARSnapshot(TimeStampedModel):
+class SARSnapshot(TenantModel):
     sar = models.ForeignKey(SAR, on_delete=models.CASCADE, related_name="snapshots")
     data = models.JSONField()  # values, scores, file hashes, stage actions, template version
     sha256 = models.CharField(max_length=64)
     locked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
 
 
-class ReopenRequest(TimeStampedModel):
+class ReopenRequest(TenantModel):
     sar = models.ForeignKey(SAR, on_delete=models.CASCADE, related_name="reopen_requests")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     reason = models.TextField()
@@ -149,7 +149,7 @@ class ReopenRequest(TimeStampedModel):
     )
 
 
-class SARPerformanceYear(TimeStampedModel):
+class SARPerformanceYear(TenantModel):
     """5-year performance track (locked SARs or legacy import)."""
     employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="sar_track")
     year = models.PositiveIntegerField()
@@ -160,7 +160,7 @@ class SARPerformanceYear(TimeStampedModel):
         unique_together = ("employee", "year")
 
 
-class SARGrievance(TimeStampedModel):
+class SARGrievance(TenantModel):
     sar = models.ForeignKey(SAR, on_delete=models.CASCADE, related_name="grievances")
     filed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     complaint = models.TextField()

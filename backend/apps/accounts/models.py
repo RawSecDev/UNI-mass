@@ -5,14 +5,17 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 class User(AbstractUser):
     email = models.EmailField(unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    p_no = models.CharField("employee number", max_length=20, unique=True, null=True, blank=True)
+    tenant = models.ForeignKey(
+        "core.Tenant", null=True, blank=True, on_delete=models.CASCADE, related_name="users"
+    )  # null = platform-level account (PLATFORM_ADMIN)
+    p_no = models.CharField("employee number", max_length=20, null=True, blank=True)
     phone = models.CharField(max_length=32, blank=True)
     totp_secret = models.CharField(max_length=64, blank=True)
     totp_enabled = models.BooleanField(default=False)
@@ -26,6 +29,7 @@ class User(AbstractUser):
 
 
 class Role(models.TextChoices):
+    PLATFORM_ADMIN = "PLATFORM_ADMIN", "Platform Owner"
     FACULTY = "FACULTY", "Faculty / Staff"
     HOD = "HOD", "HoD / Chairman / Director"
     PRINCIPAL = "PRINCIPAL", "Principal (constituent)"
@@ -47,7 +51,7 @@ class Scope(models.TextChoices):
     UNIVERSITY = "UNIVERSITY", "University"
 
 
-class UserRole(TimeStampedModel):
+class UserRole(TenantModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="roles")
     role = models.CharField(max_length=20, choices=Role.choices)
     scope = models.CharField(max_length=20, choices=Scope.choices, default=Scope.SELF)
@@ -70,7 +74,7 @@ class ClaimStatus(models.TextChoices):
     COMPLETED = "COMPLETED", "Completed"
 
 
-class AccountClaimRequest(TimeStampedModel):
+class AccountClaimRequest(TenantModel):
     p_no = models.CharField(max_length=20)
     cnic = models.CharField(max_length=15)
     email = models.EmailField()
@@ -82,7 +86,7 @@ class AccountClaimRequest(TimeStampedModel):
     ip_address = models.GenericIPAddressField(null=True, blank=True)
 
 
-class OTPChallenge(TimeStampedModel):
+class OTPChallenge(TenantModel):
     claim = models.ForeignKey(
         AccountClaimRequest, on_delete=models.CASCADE, related_name="otps"
     )
@@ -108,7 +112,7 @@ class OTPChallenge(TimeStampedModel):
 DUTY_HOURS = 8
 
 
-class AttendanceRecord(TimeStampedModel):
+class AttendanceRecord(TenantModel):
     """Daily presence — employee marks 'present' on login; duty is DUTY_HOURS."""
 
     user = models.ForeignKey(

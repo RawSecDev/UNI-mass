@@ -6,6 +6,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from apps.accounts.models import Role, Scope, UserRole
+from apps.core.models import Tenant
+from apps.core.tenancy import tenant_context
 from apps.forms.models import FormTemplate
 from apps.org.models import (
     AuthorityAssignment, Campus, Faculty, OrgUnit, OrgUnitKind, Post, PostKind,
@@ -23,8 +25,19 @@ class Command(BaseCommand):
     help = "Seed demo org, users, SAR workflow + cycle (all fabricated)."
 
     def handle(self, *args, **opts):
+        tenant, _ = Tenant.objects.get_or_create(
+            code="demo-uni",
+            defaults={"name": "Demo University", "status": "ACTIVE", "plan": "enterprise",
+                      "contact_email": "admin@demo.edu"},
+        )
+        with tenant_context(tenant):
+            self._seed(tenant)
+
+    def _seed(self, tenant):
         if not User.objects.filter(username="admin").exists():
             self._seed_base()
+        # users don't inherit TenantModel — assign explicitly
+        User.objects.filter(tenant__isnull=True).exclude(is_superuser=True).update(tenant=tenant)
         self._repair()
         self._seed_extra()
         self.stdout.write(self.style.SUCCESS(

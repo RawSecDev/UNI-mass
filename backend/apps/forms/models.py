@@ -1,6 +1,6 @@
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 class DataSourceKind(models.TextChoices):
@@ -22,7 +22,7 @@ class FieldType(models.TextChoices):
     FILE = "FILE", "Evidence file"
 
 
-class FormTemplate(TimeStampedModel):
+class FormTemplate(TenantModel):
     doc_type = models.CharField(max_length=60)
     name = models.CharField(max_length=160)
     version = models.PositiveIntegerField(default=1)
@@ -30,13 +30,13 @@ class FormTemplate(TimeStampedModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        unique_together = ("doc_type", "version")
+        unique_together = ("tenant", "doc_type", "version")
 
     def __str__(self):
         return f"{self.name} v{self.version}"
 
 
-class FormSection(TimeStampedModel):
+class FormSection(TenantModel):
     template = models.ForeignKey(FormTemplate, on_delete=models.CASCADE, related_name="sections")
     key = models.SlugField(max_length=40)
     title = models.CharField(max_length=160)
@@ -49,7 +49,7 @@ class FormSection(TimeStampedModel):
         ordering = ("order",)
 
 
-class FormParameter(TimeStampedModel):
+class FormParameter(TenantModel):
     section = models.ForeignKey(FormSection, on_delete=models.CASCADE, related_name="parameters")
     key = models.SlugField(max_length=60)
     label = models.CharField(max_length=300)

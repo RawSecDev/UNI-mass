@@ -3,7 +3,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TimeStampedModel, TenantModel
 
 
 class AssigneeStrategy(models.TextChoices):
@@ -14,14 +14,14 @@ class AssigneeStrategy(models.TextChoices):
     SUPERIOR_OF_PREVIOUS = "SUPERIOR_OF_PREVIOUS", "Superior of previous actor"
 
 
-class WorkflowDefinition(TimeStampedModel):
+class WorkflowDefinition(TenantModel):
     name = models.CharField(max_length=120)
     doc_type = models.CharField(max_length=60)  # e.g. "SAR", "LEAVE", "GENERIC"
     version = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        unique_together = ("doc_type", "version")
+        unique_together = ("tenant", "doc_type", "version")
 
     def __str__(self):
         return f"{self.name} v{self.version}"
@@ -37,7 +37,7 @@ class StageAction(models.TextChoices):
     REJECT = "REJECT", "Reject"
 
 
-class WorkflowStage(TimeStampedModel):
+class WorkflowStage(TenantModel):
     definition = models.ForeignKey(
         WorkflowDefinition, on_delete=models.CASCADE, related_name="stages"
     )
@@ -68,7 +68,7 @@ class WorkflowStage(TimeStampedModel):
         return f"{self.definition.name} · {self.order}. {self.label}"
 
 
-class RoutingRule(TimeStampedModel):
+class RoutingRule(TenantModel):
     """Pick a workflow by subject attributes — config rows, not code."""
     doc_type = models.CharField(max_length=60)
     definition = models.ForeignKey(WorkflowDefinition, on_delete=models.PROTECT)
@@ -90,7 +90,7 @@ class InstanceStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Cancelled"
 
 
-class WorkflowInstance(TimeStampedModel):
+class WorkflowInstance(TenantModel):
     definition = models.ForeignKey(WorkflowDefinition, on_delete=models.PROTECT)
     subject_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
     subject_id = models.CharField(max_length=64)
@@ -113,7 +113,7 @@ class TaskStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Cancelled"
 
 
-class WorkflowTask(TimeStampedModel):
+class WorkflowTask(TenantModel):
     instance = models.ForeignKey(
         WorkflowInstance, on_delete=models.CASCADE, related_name="tasks"
     )
@@ -134,7 +134,7 @@ class WorkflowTask(TimeStampedModel):
     escalated_at = models.DateTimeField(null=True, blank=True)
 
 
-class WorkflowAction(TimeStampedModel):
+class WorkflowAction(TenantModel):
     """Append-only action record — the audit trail of the chain."""
     task = models.ForeignKey(WorkflowTask, on_delete=models.CASCADE, related_name="actions")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
