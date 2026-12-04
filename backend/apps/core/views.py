@@ -75,6 +75,34 @@ def _duplicate_warnings(user, employee):
     return warnings
 
 
+class TenantWorkbookView(views.APIView):
+    """Tenant-facing institutional workbook exports for university officers.
+
+    The platform-owner console has cross-tenant exports; this endpoint is the
+    visible tenant-side equivalent and is intentionally limited to the current
+    request tenant plus administrative/quality-assurance roles.
+    """
+    allowed_roles = {"ADMIN", "REGISTRAR", "ORIC", "VC", "DEAN"}
+
+    def get(self, request, report):
+        roles = {r.role for r in request.user.roles.all()}
+        if not (request.user.is_staff or roles.intersection(self.allowed_roles)):
+            return response.Response({"detail": "University report access requires ADMIN, REGISTRAR, ORIC, VC or DEAN."}, status=403)
+        tenant = getattr(request, "tenant", None) or getattr(request.user, "tenant", None)
+        if tenant is None:
+            return response.Response({"detail": "Tenant account required."}, status=400)
+        from . import reporting
+        fn = {
+            "hes": reporting.hes_xlsx_response,
+            "qec": reporting.qec_self_assessment_response,
+            "pree": reporting.pree_program_review_response,
+            "ripe": reporting.ripe_portfolio_response,
+        }.get(report)
+        if not fn:
+            return response.Response({"detail": "Unknown report."}, status=404)
+        return fn(tenant)
+
+
 class DashboardView(views.APIView):
     def get(self, request):
         user = request.user

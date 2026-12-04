@@ -8,10 +8,11 @@ from .platform_views import (
     PlatformSarDetailView, PlatformStaffDetailView, PlatformStaffView,
     TenantDetailView, TenantImpersonateView, TenantInspectView, TenantListCreateView,
 )
-from .views import DashboardView
+from .views import DashboardView, TenantWorkbookView
 
 urlpatterns = [
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("reports/tenant/<str:report>/", TenantWorkbookView.as_view(), name="tenant-report-workbook"),
     path("platform/tenants/", TenantListCreateView.as_view(), name="tenant-list"),
     path("platform/tenants/<uuid:pk>/", TenantDetailView.as_view(), name="tenant-detail"),
     path("platform/tenants/<uuid:pk>/inspect/", TenantInspectView.as_view(), name="tenant-inspect"),

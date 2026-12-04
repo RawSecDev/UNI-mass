@@ -3,19 +3,31 @@
 import { useEffect, useState } from "react";
 
 import { Hero, Kpi, Panel } from "@/components/bits";
-import { api } from "@/lib/api";
+import { api, downloadApi } from "@/lib/api";
 
 export default function ReportsPage() {
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState("");
+  const [me, setMe] = useState<any>(null);
+  const [downloading, setDownloading] = useState("");
 
   useEffect(() => {
     api<any>("/v1/workspace/efficiency/").then(setD).catch((e) => setErr(e.message));
+    api<any>("/v1/accounts/me").then(setMe).catch(() => {});
   }, []);
 
   const t = d?.tasks ?? {};
   const o = d?.oric ?? {};
   const onTimePct = t.acted ? Math.round((t.on_time / t.acted) * 100) : null;
+  const roles = (me?.roles ?? []).map((r: any) => r.role ?? r);
+  const canExport = roles.some((r: string) => ["ADMIN", "REGISTRAR", "ORIC", "VC", "DEAN"].includes(r)) || me?.is_staff;
+
+  async function downloadReport(report: string) {
+    setDownloading(report); setErr("");
+    try {
+      await downloadApi(`/v1/reports/tenant/${report}/`, `${report.toUpperCase()}-workbook.xlsx`);
+    } catch (e: any) { setErr(e.message); } finally { setDownloading(""); }
+  }
 
   return (
     <>
@@ -24,6 +36,18 @@ export default function ReportsPage() {
       <section className="um-section">
         {err && <div className="um-alert">{err}</div>}
         {!d && !err && <span className="um-muted">Loading…</span>}
+        {canExport && (
+          <Panel title="Institutional exports" badge={<span className="um-status">new</span>} padded>
+            <p className="um-sub">Generated from the verified tenant datapool. HES includes a validation sheet; PREE follows the eight PSG-2023 standards.</p>
+            <div className="um-actions">
+              {["hes", "qec", "pree", "ripe"].map((r) => (
+                <button key={r} className="um-button um-button-primary" disabled={downloading === r} onClick={() => downloadReport(r)}>
+                  {downloading === r ? "Preparing…" : `${r === "hes" ? "HEC HES" : r === "qec" ? "QEC" : r === "pree" ? "PREE" : "RIPE/IPER"} workbook`}
+                </button>
+              ))}
+            </div>
+          </Panel>
+        )}
         {d && (
           <>
             <div className="um-grid um-grid-4" style={{ marginBottom: 14 }}>

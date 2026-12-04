@@ -23,6 +23,7 @@ const ITEMS = [
   { href: "/oric", label: "ORIC Records", icon: "◉", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
   { href: "/profile", label: "My Profile", icon: "◍" },
   { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
+  { href: "/admin/programs", label: "Academic", icon: "▧", roles: ["ADMIN", "REGISTRAR", "ORIC"] },
   { href: "/admin/workflows", label: "Chains", icon: "⛓", roles: ["ADMIN", "REGISTRAR"] },
 ];
 
