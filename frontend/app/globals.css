@@ -1174,3 +1174,77 @@ a {
 .um-mc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .um-mc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--um-ok); box-shadow: 0 0 10px var(--um-ok); animation: um-pulse 2s infinite; color: var(--um-ok); }
 
+
+/* ---- portal utility layer — same visual language as the tenant shell ----
+   The owner portal pages use these utilities; they deliberately mirror
+   .um-section / .um-button / .um-panel rhythm so both tiers feel identical. */
+.um-page {
+	padding: 32px clamp(24px, 5vw, 72px);
+	display: grid;
+	gap: 18px;
+	align-content: start;
+}
+.um-pagehead {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 24px;
+	flex-wrap: wrap;
+}
+.um-h1 {
+	margin: 0;
+	color: var(--um-gray-1000);
+	font-size: clamp(24px, 4vw, 36px);
+	font-weight: 650;
+	line-height: 1.12;
+	letter-spacing: -0.045em;
+}
+.um-h2 {
+	margin: 0;
+	color: var(--um-gray-1000);
+	font-size: clamp(19px, 2.6vw, 26px);
+	font-weight: 650;
+	line-height: 1.2;
+	letter-spacing: -0.03em;
+}
+.um-h3 {
+	margin: 0 0 10px;
+	color: var(--um-gray-1000);
+	font-size: 16px;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+}
+.um-sub {
+	color: var(--um-gray-700);
+	font-size: 13.5px;
+	line-height: 1.5;
+	margin: 4px 0 0;
+}
+.um-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--um-gray-400);
+	border-radius: 6px;
+	background: var(--um-background-100);
+	color: var(--um-gray-1000);
+	font-family: inherit;
+	font-size: 13.5px;
+	font-weight: 550;
+	letter-spacing: -0.01em;
+	cursor: pointer;
+	text-decoration: none;
+	transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+.um-btn:hover { background: var(--um-gray-100); border-color: var(--um-gray-500); }
+.um-btn:active { transform: translateY(1px); }
+.um-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.um-btn-primary {
+	background: var(--um-gray-1000);
+	border-color: transparent;
+	color: var(--um-background-100);
+}
+.um-btn-primary:hover { background: var(--um-gray-900); border-color: transparent; color: var(--um-background-100); }
