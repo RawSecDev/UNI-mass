@@ -18,13 +18,21 @@ const REGISTER_LABELS: Record<string, string> = {
   industrylinkage: "Industry linkages", inventiondisclosure: "Disclosures",
 };
 
+const SAR_ENABLED = process.env.NEXT_PUBLIC_ENABLE_SAR === "1";
+
 export default function Dashboard() {
   const [me, setMe] = useState<any>(null);
   const [employee, setEmployee] = useState<any>(null);
   const [d, setD] = useState<any>(null);
 
   useEffect(() => {
-    api<any>("/v1/accounts/me").then(setMe).catch(() => {});
+    api<any>("/v1/accounts/me").then((u) => {
+      setMe(u);
+      // the platform owner is tenant-less: the faculty dashboard is meaningless
+      // (and would aggregate across tenants) — their home is the console
+      const rs = (u?.roles ?? []).map((r: any) => r.role ?? r);
+      if (rs.includes("PLATFORM_ADMIN")) location.replace("/platform");
+    }).catch(() => {});
     api<any>("/v1/people/employees/me").then(setEmployee).catch(() => {});
     api<any>("/v1/dashboard").then(setD).catch(() => {});
   }, []);
@@ -84,7 +92,7 @@ export default function Dashboard() {
         }
         actions={
           <>
-            {isFaculty && <Link className="um-button um-button-primary" href="/sar">Continue SAR</Link>}
+            {SAR_ENABLED && isFaculty && <Link className="um-button um-button-primary" href="/sar">Continue SAR</Link>}
             <Link className="um-button um-button-secondary" href="/pending">My Pending</Link>
           </>
         }
@@ -227,7 +235,7 @@ export default function Dashboard() {
               <h2>My SAR — {sar.cycle_name}</h2>
               <p className="um-section-note">Claimed vs verified marks per category (max 100).</p>
             </div>
-            <Link className="um-button um-button-secondary um-btn--compact" href="/sar">Open SAR</Link>
+            {SAR_ENABLED && <Link className="um-button um-button-secondary um-btn--compact" href="/sar">Open SAR</Link>}
           </div>
           <div className="um-grid um-grid-2">
             <Panel title="Score breakdown" badge={<span className="um-badge">{verifiedGrand.toFixed(0)} / 100 verified</span>} padded>
@@ -278,7 +286,6 @@ export default function Dashboard() {
       <footer className="um-footer">
         <span>UNI-MASS — University Management, Appraisal &amp; Services Suite</span>
         <span className="um-footer-links">
-          <Link href="/sar">SAR</Link>
           <Link href="/oric">ORIC</Link>
           <Link href="/admin">Admin</Link>
         </span>

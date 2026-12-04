@@ -66,7 +66,13 @@ export function Sidenav() {
         <span className="um-sidenav-lbl um-sidenav-brand-name">UNI-mass</span>
       </Link>
       <nav className="um-sidenav-menu">
-        {ITEMS.filter((it) => canSeeNav(it, user)).map((it) => {
+        {ITEMS.filter((it) => {
+          const rs = (user?.roles ?? []).map((r: any) => r.role ?? r);
+          // the platform owner operates the console, not a university — hide tenant surfaces
+          if (rs.includes("PLATFORM_ADMIN") && it.href !== "/platform" && it.href !== "/") return false;
+          if (rs.includes("PLATFORM_ADMIN") && it.href === "/") return false; // / redirects to /platform for them
+          return canSeeNav(it, user);
+        }).map((it) => {
           const active = it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);
           const cls = active ? "um-active" : undefined;
           const body = (
