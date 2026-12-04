@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { api } from "@/lib/api";
+import { api, downloadApi } from "@/lib/api";
 
 type Staff = {
   id: string; full_name: string; p_no: string; designation: string; department: string;
@@ -11,7 +11,7 @@ type Staff = {
 
 const REPORT_TYPES = [
   { key: "SAR", label: "SAR", enabled: true },
-  { key: "HEC", label: "HEC", enabled: false },
+  { key: "HEC", label: "HEC HES", enabled: true },
   { key: "QEC", label: "QEC", enabled: false },
   { key: "PEC", label: "PEC", enabled: false },
 ];
@@ -25,6 +25,8 @@ export default function ReportsPage() {
   const [tplInfo, setTplInfo] = useState("");
   const [staff, setStaff] = useState<Staff[]>([]);
   const [sars, setSars] = useState<any[]>([]);
+  const [schedules, setSchedules] = useState<any[]>([]);
+  const [runAt, setRunAt] = useState("");
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState("");
@@ -48,6 +50,7 @@ export default function ReportsPage() {
       setTplInfo(t ? `${t.name} v${t.version} — ${t.sections} sections · ${t.parameters} parameters` : "");
     }).catch(() => {});
     api<any>(`/v1/platform/staff/?tenant=${tenantId}`).then((r) => setStaff(r.results)).catch(() => {});
+    api<any>(`/v1/platform/reports/schedules/?tenant=${tenantId}`).then((r) => setSchedules(r.results)).catch(() => {});
   }, [tenantId]);
 
   useEffect(() => {
@@ -113,20 +116,48 @@ export default function ReportsPage() {
           ))}
         </div>
 
-        <select className="um-input" style={{ maxWidth: 200 }} value={cycleId} onChange={(e) => setCycleId(e.target.value)}>
-          {!cycles.length && <option value="">No cycles</option>}
-          {cycles.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-
-        <button className="um-btn um-btn-primary" disabled={busy === "all" || !cycleId} onClick={() => generate()}>
-          {busy === "all" ? "Generating…" : "Generate for all staff"}
-        </button>
+        {reportType === "SAR" && (
+          <>
+            <select className="um-input" style={{ maxWidth: 200 }} value={cycleId} onChange={(e) => setCycleId(e.target.value)}>
+              {!cycles.length && <option value="">No cycles</option>}
+              {cycles.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <button className="um-btn um-btn-primary" disabled={busy === "all" || !cycleId} onClick={() => generate()}>
+              {busy === "all" ? "Generating…" : "Generate for all staff"}
+            </button>
+            <input className="um-input" type="datetime-local" value={runAt} onChange={(e) => setRunAt(e.target.value)} title="Schedule publication" />
+            <button className="um-btn" disabled={!runAt || !cycleId} onClick={async () => {
+              setErr("");
+              try {
+                await api("/v1/platform/reports/schedules/", { method: "POST", body: JSON.stringify({ tenant_id: tenantId, cycle_id: cycleId, run_at: runAt }) });
+                const r = await api<any>(`/v1/platform/reports/schedules/?tenant=${tenantId}`);
+                setSchedules(r.results); setMsg("Publication scheduled. Run publish_due_reports from cron/celery beat.");
+              } catch (ex: any) { setErr(ex.message); }
+            }}>Schedule</button>
+          </>
+        )}
+        {reportType === "HEC" && (
+          <button className="um-btn um-btn-primary" disabled={busy === "hes"} onClick={async () => {
+            setBusy("hes"); setErr("");
+            try { await downloadApi(`/v1/platform/reports/hes/?tenant_id=${tenantId}`, "HES-Faculty-Detail.xlsx"); }
+            catch (ex: any) { setErr(ex.message); } finally { setBusy(""); }
+          }}>
+            {busy === "hes" ? "Preparing…" : "Download HEC HES workbook"}
+          </button>
+        )}
       </div>
 
       {tplInfo && (
         <p className="um-sub" style={{ margin: "0 0 10px" }}>
-          Active proforma: {tplInfo} · coverage: {covered}/{staff.length} staff have a {reportType} in this cycle
+          {reportType === "SAR" ? <>Active proforma: {tplInfo} · coverage: {covered}/{staff.length} staff have a SAR in this cycle</> : "HEC HES Faculty Detail 2023-24/2024-25 — one row per active faculty member, exact HEC column order."}
         </p>
+      )}
+
+      {schedules.length > 0 && reportType === "SAR" && (
+        <div className="um-card" style={{ marginBottom: 10 }}>
+          <strong>Scheduled publications</strong>{" "}
+          <span className="um-sub">{schedules.slice(0, 4).map((x) => `${x.cycle}: ${new Date(x.run_at).toLocaleString()} (${x.status})`).join(" · ")}</span>
+        </div>
       )}
 
       {/* step 3: staff rows */}
@@ -135,7 +166,7 @@ export default function ReportsPage() {
           <thead>
             <tr>
               <th>Staff member</th><th>Designation</th><th>Pool rows</th><th>Verified</th>
-              <th>{reportType} status</th><th>Claimed</th><th>Verified marks</th><th></th>
+              <th>{reportType === "SAR" ? "SAR status" : "Outputs"}</th><th>Claimed</th><th>Verified marks</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -147,13 +178,18 @@ export default function ReportsPage() {
                   <td>{s.designation}</td>
                   <td>{s.records}</td>
                   <td style={{ color: s.verified ? "var(--um-ok)" : "inherit" }}>{s.verified}</td>
-                  <td>{sar ? sar.status : <span className="um-sub">not generated</span>}</td>
-                  <td>{sar?.total_claimed && sar.total_claimed !== "None" ? sar.total_claimed : "—"}</td>
-                  <td style={{ color: "var(--um-ok)" }}>{sar?.total_verified && sar.total_verified !== "None" ? sar.total_verified : "—"}</td>
+                  <td>{reportType === "SAR" ? (sar ? sar.status : <span className="um-sub">not generated</span>) : <span className="um-sub">included in workbook</span>}</td>
+                  <td>{reportType === "SAR" && sar?.total_claimed && sar.total_claimed !== "None" ? sar.total_claimed : "—"}</td>
+                  <td style={{ color: "var(--um-ok)" }}>{reportType === "SAR" && sar?.total_verified && sar.total_verified !== "None" ? sar.total_verified : "—"}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
-                    {sar && <a className="um-btn" href={`/platform/reports/sar/${sar.id}`}>View</a>}{" "}
-                    <button className="um-btn" disabled={busy === s.id || !cycleId} onClick={() => generate(s.id)}>
-                      {busy === s.id ? "…" : sar ? "Regenerate" : "Generate"}
+                    {reportType === "SAR" && sar && <a className="um-btn" href={`/platform/reports/sar/${sar.id}`}>View</a>}{" "}
+                    {reportType === "SAR" && (
+                      <button className="um-btn" disabled={busy === s.id || !cycleId} onClick={() => generate(s.id)}>
+                        {busy === s.id ? "…" : sar ? "Regenerate" : "Generate"}
+                      </button>
+                    )}{" "}
+                    <button className="um-btn" onClick={() => downloadApi(`/v1/platform/reports/cv/${s.id}/`, `CV-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
+                      CV
                     </button>
                   </td>
                 </tr>

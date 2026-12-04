@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
+import { api } from "@/lib/api";
 import type { Register } from "@/lib/registers";
 
 /** Shared ORIC register entry form — fields grid + save/cancel actions.
@@ -12,6 +15,15 @@ export function RegisterForm({ reg, form, setForm, onSave, onCancel, busy }: {
   onCancel: () => void;
   busy?: boolean;
 }) {
+  const [publications, setPublications] = useState<any[]>([]);
+  const needsPublicationPicker = reg.fields.some((f) => f.name === "student_article");
+  useEffect(() => {
+    if (!needsPublicationPicker) return;
+    api<any>("/v1/oric/publications?page_size=100")
+      .then((d) => setPublications(d.results ?? []))
+      .catch(() => setPublications([]));
+  }, [needsPublicationPicker]);
+
   return (
     <>
       <div className="um-grid um-grid-3">
@@ -25,7 +37,13 @@ export function RegisterForm({ reg, form, setForm, onSave, onCancel, busy }: {
               <select className="um-input" value={form[f.name] ?? ""}
                 onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}>
                 <option value="">—</option>
-                {f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {f.name === "student_article"
+                  ? publications.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.issn ? `[${p.issn}] ` : ""}{p.title} ({p.year}){p.status !== "VERIFIED" ? ` — ${p.status.toLowerCase()}` : ""}
+                      </option>
+                    ))
+                  : f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             ) : (
               <input className="um-input" type={f.type} value={form[f.name] ?? ""}

@@ -134,6 +134,11 @@ class Supervision(VerifiedActivity):
     role = models.CharField(max_length=15)   # SUPERVISOR / CO_SUPERVISOR / MEMBER
     produced = models.BooleanField(default=True)  # produced vs ongoing
     student_published_article = models.BooleanField(default=False)
+    student_article = models.ForeignKey(
+        Publication, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="supervision_claims",
+        help_text="ISSN article underpinning the 2.5-weight MS supervision claim",
+    )
     year = models.PositiveIntegerField()
     # Domain 5 — the proforma gates live here
     student_reg_no = models.CharField(max_length=40, blank=True)
@@ -152,6 +157,7 @@ class OutreachActivity(VerifiedActivity):
     kind = models.CharField(max_length=60)
     title = models.CharField(max_length=300)
     international = models.BooleanField(default=False)
+    national = models.BooleanField(default=False)  # derived: ≥3 outside-university national speakers
     role = models.CharField(max_length=40, blank=True)  # organizer/member/speaker...
     days = models.PositiveSmallIntegerField(default=1)
     foreign_speakers = models.PositiveSmallIntegerField(default=0)
@@ -163,6 +169,22 @@ class OutreachActivity(VerifiedActivity):
     organizing_body = models.CharField(max_length=200, blank=True)
     approval_ref = models.CharField(max_length=100, blank=True)  # notification/letter number
     approval_authority = models.CharField(max_length=150, blank=True)
+
+    EVENT_KINDS = {"event", "conference", "workshop", "symposium", "seminar"}
+
+    def derive_scope(self):
+        """Proforma derivation: international is never a self-declared flag for
+        events — 3 foreign speakers for ≥2-day events, 2 for 1-day events.
+        National means at least 3 speakers from outside the university."""
+        if (self.kind or "").strip().lower() not in self.EVENT_KINDS:
+            return
+        threshold = 3 if (self.days or 1) >= 2 else 2
+        self.international = (self.foreign_speakers or 0) >= threshold
+        self.national = not self.international and (self.national_speakers or 0) >= 3
+
+    def save(self, *args, **kwargs):
+        self.derive_scope()
+        super().save(*args, **kwargs)
 
 
 class ConsultancyAgreement(VerifiedActivity):

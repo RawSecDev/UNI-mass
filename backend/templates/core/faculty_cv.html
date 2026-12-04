@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 18mm; }
+body { font-family: DejaVu Sans, sans-serif; color: #17202a; font-size: 10.5pt; line-height: 1.38; }
+h1 { font-size: 22pt; margin: 0; } h2 { font-size: 12pt; border-bottom: 1.5px solid #31465a; padding-bottom: 3px; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
+.meta { color:#52606d; margin-top:4px; } table { border-collapse: collapse; width: 100%; } td { padding: 3px 7px 3px 0; vertical-align: top; }
+ul { margin: 5px 0 0 18px; padding: 0; } li { margin-bottom: 4px; } .small { font-size: 9pt; color:#52606d; }
+</style></head><body>
+<h1>{{ e.full_name }}</h1>
+<div class="meta">{{ e.get_designation_display }}{% if e.org_unit %} · {{ e.org_unit.name }}{% endif %}{% if e.faculty %} · {{ e.faculty.name }}{% endif %}<br>
+{% if e.official_email %}{{ e.official_email }}{% endif %}{% if e.cell %} · {{ e.cell }}{% endif %}{% if e.orcid %} · ORCID {{ e.orcid }}{% endif %}</div>
+
+<h2>Qualifications</h2><ul>{% for q in qualifications %}<li><strong>{{ q.degree }}</strong>{% if q.field %}, {{ q.field }}{% endif %} — {{ q.institute }}{% if q.country %}, {{ q.country }}{% endif %}{% if q.year %} ({{ q.year }}){% endif %}{% if q.thesis_title %}<br><span class="small">Thesis: {{ q.thesis_title }}</span>{% endif %}</li>{% empty %}<li>No qualifications recorded.</li>{% endfor %}</ul>
+
+<h2>Experience</h2><ul>{% for x in experiences %}<li><strong>{{ x.post }}</strong>, {{ x.organization }} — {{ x.from_date|date:"M Y"|default:"" }} to {% if x.to_date %}{{ x.to_date|date:"M Y" }}{% else %}present{% endif %}</li>{% empty %}<li>No experience recorded.</li>{% endfor %}</ul>
+
+<h2>Teaching</h2><ul>{% for x in teaching %}<li>{{ x.course_code }} — {{ x.course_title }}{% if x.program %}, {{ x.program }}{% endif %} ({{ x.term }} {{ x.year }}, {{ x.credit_hours }} CH)</li>{% empty %}<li>No verified teaching assignments recorded.</li>{% endfor %}</ul>
+
+<h2>Publications</h2><ul>{% for x in publications %}<li>{{ x.title }}. <em>{{ x.journal }}</em>{% if x.year %} ({{ x.year }}){% endif %}{% if x.impact_factor %} · IF {{ x.impact_factor }}{% endif %}{% if x.hec_category %} · HEC {{ x.hec_category }}{% endif %}{% if x.doi %}<br><span class="small">DOI {{ x.doi }}</span>{% endif %}</li>{% empty %}<li>No verified publications recorded.</li>{% endfor %}</ul>
+
+<h2>Research supervision</h2><ul>{% for x in supervisions %}<li>{{ x.student_name }} — {{ x.level }}{% if x.thesis_title %}: {{ x.thesis_title }}{% endif %} ({% if x.produced %}produced{% else %}ongoing{% endif %}{% if x.year %}, {{ x.year }}{% endif %})</li>{% empty %}<li>No verified supervision recorded.</li>{% endfor %}</ul>
+
+<h2>Grants and funding</h2><ul>{% for x in grants %}<li>{{ x.title }} — {{ x.funding_agency }}{% if x.amount_million %}, PKR {{ x.amount_million }} million{% endif %} ({{ x.role }}, {{ x.year }})</li>{% empty %}<li>No verified grants recorded.</li>{% endfor %}</ul>
+
+<h2>Awards and honours</h2><ul>{% for x in awards %}<li>{{ x.title }} — {{ x.awarding_body }}{% if x.scope %} ({{ x.scope }}){% endif %}{% if x.year %}, {{ x.year }}{% endif %}</li>{% empty %}<li>No verified awards recorded.</li>{% endfor %}</ul>
+
+<h2>Professional service</h2><ul>{% for x in service %}<li>{{ x.title }}{% if x.detail %} — {{ x.detail }}{% endif %} ({{ x.kind }}, {{ x.year }})</li>{% empty %}<li>No verified professional service recorded.</li>{% endfor %}</ul>
+
+<h2>Faculty development</h2><ul>{% for x in development %}<li>{{ x.title }} — {{ x.organizer }} ({{ x.days }} day{{ x.days|pluralize }}, {{ x.year }})</li>{% empty %}<li>No verified development activities recorded.</li>{% endfor %}</ul>
+
+<p class="small">Generated from the UNI-MASS verified faculty datapool on {% now "d M Y" %}.</p>
+</body></html>

@@ -98,6 +98,11 @@ class ActivityViewSet(viewsets.ModelViewSet):
         obj.verified_at = timezone.now()
         obj.verifying_office = office
         obj.save(update_fields=["status", "rejection_reason", "verified_by", "verified_at", "verifying_office"])
+        # SAR A2/D overlap rule: once the MS supervision claim is verified,
+        # the linked student article is locked out of Category D.
+        if obj._meta.model_name == "supervision" and getattr(obj, "student_article_id", None):
+            obj.student_article.claimed_in_a2 = True
+            obj.student_article.save(update_fields=["claimed_in_a2"])
         _audit(request, "ORIC_VERIFY", obj, {"status": "VERIFIED"})
         _notify(obj, "ORIC_VERIFIED", "Record verified", f"'{obj}' is verified and now feeds your SAR.")
         return response.Response({"detail": "Verified.", "status": obj.status})
@@ -241,6 +246,14 @@ class ActivityViewSet(viewsets.ModelViewSet):
         obj.status = VerificationStatus.REJECTED
         obj.rejection_reason = reason
         obj.save(update_fields=["status", "rejection_reason"])
+        if obj._meta.model_name == "supervision" and getattr(obj, "student_article_id", None):
+            from .models import Supervision
+            still_claimed = Supervision.objects.filter(
+                student_article_id=obj.student_article_id, status=VerificationStatus.VERIFIED,
+            ).exclude(pk=obj.pk).exists()
+            if not still_claimed:
+                obj.student_article.claimed_in_a2 = False
+                obj.student_article.save(update_fields=["claimed_in_a2"])
         _audit(request, "ORIC_REJECT", obj, {"status": "REJECTED", "reason": reason[:200]})
         _notify(obj, "ORIC_REJECTED", "Record rejected", f"'{obj}': {reason}")
         return response.Response({"detail": "Rejected.", "status": obj.status})

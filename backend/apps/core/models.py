@@ -90,3 +90,23 @@ class QuoteRequest(TimeStampedModel):
 
     def __str__(self):
         return f"{self.university_name} ({self.status})"
+
+
+class ReportSchedule(TimeStampedModel):
+    """Owner-scheduled SAR publication run. `publish_due_reports` (cron/celery beat)
+    materializes due rows through the same generation path as manual publish."""
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        RUNNING = "RUNNING", "Running"
+        DONE = "DONE", "Done"
+        FAILED = "FAILED", "Failed"
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="report_schedules")
+    cycle = models.ForeignKey("sar.EvaluationCycle", on_delete=models.CASCADE, related_name="report_schedules")
+    run_at = models.DateTimeField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

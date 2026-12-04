@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Hero, Kpi, Panel, StatusPill } from "@/components/bits";
-import { api } from "@/lib/api";
+import { api, downloadApi } from "@/lib/api";
 
 const AUTHORITY_ROLES = ["HOD", "PRINCIPAL", "DEAN", "VC"];
 const ADMIN_ROLES = ["ADMIN", "REGISTRAR", "AUDITOR"];
@@ -60,12 +60,19 @@ export default function Dashboard() {
   const claimedOric = Object.values(d?.oric_counts ?? {}).reduce(
     (t: number, c: any) => t + (c.CLAIMED ?? 0), 0
   );
+  const poolTotal = Object.values(d?.oric_counts ?? {}).reduce(
+    (t: number, c: any) => t + Object.values(c).reduce((x: number, n) => x + Number(n || 0), 0), 0
+  );
+  const poolVerified = Object.values(d?.oric_counts ?? {}).reduce(
+    (t: number, c: any) => t + (c.VERIFIED ?? 0), 0
+  );
+  const verificationRate = poolTotal ? Math.round((poolVerified / poolTotal) * 100) : 0;
 
   return (
     <>
       <Hero
         eyebrow={d?.cycle ? `${d.cycle.name} · open` : "UNI-MASS"}
-        title={<>Paperless appraisal,<br />end to end.</>}
+        title={<>One faculty datapool,<br />every report.</>}
         lede={
           me ? (
             <>
@@ -86,11 +93,12 @@ export default function Dashboard() {
                 </>
               )}
             </>
-          ) : "Profile, activities and evidence entered once — every form prefilled, every approval routed."
+          ) : "Enter teaching, research, service and evidence once — verification health is visible here, and institutional reports become exports instead of spreadsheets."
         }
         actions={
           <>
             {SAR_ENABLED && isFaculty && <Link className="um-button um-button-primary" href="/sar">Continue SAR</Link>}
+            {isFaculty && <button className="um-button um-button-secondary" onClick={() => downloadApi("/v1/people/employees/me/cv", "faculty-cv.pdf")}>Download CV</button>}
             <Link className="um-button um-button-secondary" href="/pending">My Pending</Link>
           </>
         }
@@ -99,9 +107,9 @@ export default function Dashboard() {
       <section className="um-section">
         <div className="um-grid um-grid-4">
           <Kpi label="Pending on my desk" value={d?.pending_count ?? "—"} detail="Items awaiting your action." />
-          <Kpi label="SAR status" value={sar ? <StatusPill status={sar.status} /> : "—"} detail={sar ? `${sar.cycle_name}` : "No SAR yet."} />
-          <Kpi label="Claimed / Verified" value={sar ? `${claimed.toFixed(0)} / ${verifiedGrand.toFixed(0)}` : "—"} detail="Marks so far (of 100)." />
-          <Kpi label="Awaiting ORIC verify" value={claimedOric} detail="Claimed activity records." />
+          <Kpi label="Datapool records" value={poolTotal} detail="Activity rows in your scope." />
+          <Kpi label="Verified records" value={`${poolVerified} · ${verificationRate}%`} detail="Ready to feed institutional reports." />
+          <Kpi label="Awaiting verification" value={claimedOric} detail="Claimed activity records." />
         </div>
       </section>
 
@@ -172,7 +180,7 @@ export default function Dashboard() {
       )}
 
       {/* ---------- SAR PIPELINE (authority + admin) ---------- */}
-      {d?.sar_status_counts && (
+      {SAR_ENABLED && d?.sar_status_counts && (
         <section className="um-section">
           <div className="um-section-header">
             <div>
@@ -226,7 +234,7 @@ export default function Dashboard() {
       )}
 
       {/* ---------- FACULTY SAR ---------- */}
-      {isFaculty && sar && (
+      {SAR_ENABLED && isFaculty && sar && (
         <section className="um-section">
           <div className="um-section-header">
             <div>

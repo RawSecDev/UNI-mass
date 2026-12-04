@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { api, clearTokens } from "@/lib/api";
+import { api, clearTokens, hasOwnerBackup, restoreOwnerTokens } from "@/lib/api";
 import { DutyClock } from "./dutyclock";
 import { ThemeSwitch } from "./theme";
 
@@ -25,12 +25,14 @@ export function Topbar() {
   // landing/login/claim render their own minimal chrome — no portal utilities
   if (pathname.startsWith("/login") || pathname.startsWith("/claim")) return null;
   const [user, setUser] = useState<any>(null);
+  const [impersonating, setImpersonating] = useState(false);
   const [unread, setUnread] = useState(0);
   const [notes, setNotes] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setImpersonating(hasOwnerBackup());
     api<any>("/v1/accounts/me").then(setUser).catch(() => {});
     api<any>("/v1/notifications/unread").then((d) => setUnread(d.count ?? 0)).catch(() => {});
   }, []);
@@ -61,6 +63,18 @@ export function Topbar() {
   }
 
   return (
+    <>
+    {impersonating && (
+      <div style={{
+        background: "var(--um-accent)", color: "white", padding: "7px 16px", display: "flex",
+        justifyContent: "center", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 650,
+      }}>
+        Support impersonation active — you are operating inside a tenant university.
+        <button className="um-btn" style={{ padding: "3px 10px" }} onClick={() => {
+          if (restoreOwnerTokens()) location.href = "/platform"; else clearTokens();
+        }}>Return to owner console</button>
+      </div>
+    )}
     <nav className="um-topbar" aria-label="Portal utilities">
       <DutyClock />
       <ThemeSwitch />
@@ -116,5 +130,6 @@ export function Topbar() {
         <Link className="um-userchip" href="/login">Sign in</Link>
       )}
     </nav>
+    </>
   );
 }

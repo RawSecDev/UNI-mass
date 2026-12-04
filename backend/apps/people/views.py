@@ -139,6 +139,14 @@ class EmployeeViewSet(viewsets.ModelViewSet):
                 {"detail": "No employee record linked."}, status=404)
         return employee, None
 
+    @decorators.action(detail=False, methods=["get"], url_path="me/cv")
+    def my_cv(self, request):
+        employee, err = self._my_employee(request)
+        if err:
+            return err
+        from apps.core.reporting import faculty_cv_pdf_response
+        return faculty_cv_pdf_response(employee)
+
     @decorators.action(detail=False, methods=["post", "delete"], url_path="me/qualifications")
     def my_qualifications(self, request):
         employee, err = self._my_employee(request)

@@ -7,7 +7,7 @@ from django.db import models
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from .engine import resolve_outcome, score_sar
+from .engine import current_designation_year, resolve_outcome, score_sar
 from .models import SARSnapshot
 
 
@@ -56,6 +56,8 @@ def dossier_context(sar):
         "pen_total": pen_total, "outcome": outcome, "actions": actions,
         "generated_at": timezone.now(),
         "verified_grand": sar.total_verified,
+        "year_in_current_designation": current_designation_year(
+            emp, as_of=sar.cycle.period_to),
     }
 
 

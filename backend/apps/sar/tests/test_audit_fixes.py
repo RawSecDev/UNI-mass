@@ -139,11 +139,11 @@ class AuditFixTest(TestCase):
         stale = inst.tasks.get()
         sar.status = SARStatus.RETURNED  # status_hint advanced it; restore
         sar.save(update_fields=["status"])
-        from apps.forms.models import FormParameter
-        p = FormParameter.objects.filter(
-            section__template=self.cycle.template, field_type="COUNT_WEIGHT"
-        ).exclude(rule__has_key="formula").first()
-        SARValue.objects.create(sar=sar, parameter=p, number=1)
+        from apps.oric.models import Supervision
+        Supervision.objects.create(
+            employee=emp, student_name="Fixture", level="PHD", role="SUPERVISOR",
+            produced=True, defense_date=date(2026, 5, 1), year=2026, status="VERIFIED",
+            evidence_url="https://example.edu/evidence.pdf")
         self._auth("a@t.edu")
         r = self.c.post(f"/api/v1/sar/sars/{sar.pk}/submit")
         self.assertEqual(r.status_code, 200)
@@ -268,7 +268,7 @@ class AuditFixTest(TestCase):
         r = self.c.post("/api/v1/evidence/files/upload", {"file": blob})
         self.assertEqual(r.status_code, 201)
 
-    # --- fix 8: prefill merges, never overwrites typed values -------------
+    # --- fix 8: prefill preserves values only on genuinely manual parameters ---
 
     def test_prefill_preserves_manual_values(self):
         from apps.forms.models import FormParameter
@@ -297,7 +297,8 @@ class AuditFixTest(TestCase):
         finally:
             engine.resolve_activity = orig
         manual.refresh_from_db()
-        self.assertEqual(manual.number, 99)            # untouched
+        self.assertEqual(manual.number, 1)             # invalid ACTIVITY manual claim replaced
+        self.assertEqual(manual.source, "PREFILLED")
         if other:
             v = SARValue.objects.get(sar=sar, parameter=other)
             self.assertEqual(v.source, "PREFILLED")

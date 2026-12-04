@@ -52,6 +52,10 @@
     <td class="k">Length of service</td><td>{{ emp.length_of_service|default:"—" }}</td>
   </tr>
   <tr>
+    <td class="k">Year on TTS/BPS in current designation</td><td><strong>{{ year_in_current_designation }}</strong></td>
+    <td class="k">Entry in designation</td><td>{{ emp.entry_current_designation|date:"d M Y"|default:"—" }}</td>
+  </tr>
+  <tr>
     <td class="k">Retirement / contract</td><td>{{ emp.retirement_or_contract_expiry|date:"d M Y"|default:"—" }}</td>
     <td class="k">NTN / CNIC</td><td>{{ emp.ntn|default:"—" }} / {{ emp.cnic|default:"—" }}</td>
   </tr>

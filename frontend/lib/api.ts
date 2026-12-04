@@ -71,6 +71,47 @@ async function refresh(): Promise<string | null> {
   return data.access;
 }
 
+export function backupOwnerTokens() {
+  try {
+    const a = localStorage.getItem(TOKEN_KEY), r = localStorage.getItem(REFRESH_KEY);
+    if (a) localStorage.setItem("unimass_owner_access", a);
+    if (r) localStorage.setItem("unimass_owner_refresh", r);
+  } catch {}
+}
+
+export function hasOwnerBackup() {
+  try { return !!localStorage.getItem("unimass_owner_access"); } catch { return false; }
+}
+
+export function restoreOwnerTokens() {
+  try {
+    const a = localStorage.getItem("unimass_owner_access");
+    const r = localStorage.getItem("unimass_owner_refresh") || a;
+    if (!a || !r) return false;
+    saveTokens(a, r);
+    localStorage.removeItem("unimass_owner_access");
+    localStorage.removeItem("unimass_owner_refresh");
+    return true;
+  } catch { return false; }
+}
+
+export async function downloadApi(path: string, fallbackName: string) {
+  const token = getToken();
+  const res = await fetch(`/api${path.replace(/\/+$/, "")}`, {
+    credentials: "same-origin",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+  const blob = await res.blob();
+  const cd = res.headers.get("Content-Disposition") || "";
+  const match = /filename="?([^";]+)"?/.exec(cd);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = match?.[1] || fallbackName;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let token = getToken();
   const url = `/api${path.replace(/\/+$/, "")}`; // canonical = slashless; Django middleware restores it

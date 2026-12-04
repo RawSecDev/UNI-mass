@@ -381,6 +381,33 @@ class PlatformReportTemplatesView(views.APIView):
         return Response({"results": out})
 
 
+def generate_sar_reports(tenant, cycle, employee_id=None):
+    """Shared manual/scheduled publication engine."""
+    from apps.people.models import Employee
+    from apps.sar.engine import prefill_sar, score_sar
+    from apps.sar.models import SAR
+    from apps.core.tenancy import tenant_context
+
+    created = updated = errors = 0
+    emp_qs = Employee.all_objects.filter(tenant=tenant)
+    if employee_id:
+        emp_qs = emp_qs.filter(pk=employee_id)
+    with tenant_context(tenant):
+        for emp in emp_qs:
+            try:
+                sar, was_created = SAR.all_objects.get_or_create(
+                    tenant=tenant, cycle=cycle, employee=emp, version=1,
+                    defaults={"status": "DRAFT"})
+                prefill_sar(sar)
+                score_sar(sar)
+                sar.save()
+                created += 1 if was_created else 0
+                updated += 0 if was_created else 1
+            except Exception:
+                errors += 1
+    return {"created": created, "rescored": updated, "errors": errors}
+
+
 class PlatformReportGenerateView(views.APIView):
     """Bulk-generate SARs from the datapool: for every staff member of the tenant,
     create the cycle SAR if missing, prefill from verified pool records, score it.
@@ -399,28 +426,69 @@ class PlatformReportGenerateView(views.APIView):
         if not tenant or not cycle or cycle.tenant_id != tenant.id:
             return Response({"detail": "Valid tenant_id and cycle_id required."}, status=400)
 
-        from apps.core.tenancy import tenant_context
-        created = updated = errors = 0
-        emp_qs = Employee.all_objects.filter(tenant=tenant)
-        if request.data.get("employee_id"):
-            emp_qs = emp_qs.filter(pk=request.data["employee_id"])
-        with tenant_context(tenant):
-            for emp in emp_qs:
-                try:
-                    sar, was_created = SAR.all_objects.get_or_create(
-                        tenant=tenant, cycle=cycle, employee=emp, version=1,
-                        defaults={"status": "DRAFT"})
-                    prefill_sar(sar)
-                    score_sar(sar)
-                    sar.save()
-                    created += 1 if was_created else 0
-                    updated += 0 if was_created else 1
-                except Exception:
-                    errors += 1
-        return Response({
-            "tenant": tenant.name, "cycle": cycle.name,
-            "created": created, "rescored": updated, "errors": errors,
-        })
+        stats = generate_sar_reports(tenant, cycle, request.data.get("employee_id"))
+        return Response({"tenant": tenant.name, "cycle": cycle.name, **stats})
+
+
+class PlatformHesExportView(views.APIView):
+    """HEC HES Faculty Detail 2023-24/2024-25 workbook for one tenant."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        tenant = Tenant.objects.filter(pk=request.GET.get("tenant_id")).first()
+        if not tenant:
+            return Response({"detail": "Valid tenant_id required."}, status=400)
+        from .reporting import hes_xlsx_response
+        return hes_xlsx_response(tenant)
+
+
+class PlatformEmployeeCvView(views.APIView):
+    """Generated faculty CV PDF for one employee anywhere in the datapool."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, employee_id):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.people.models import Employee
+        emp = Employee.all_objects.select_related("org_unit", "faculty").filter(pk=employee_id).first()
+        if not emp:
+            return Response({"detail": "Not found."}, status=404)
+        from .reporting import faculty_cv_pdf_response
+        return faculty_cv_pdf_response(emp)
+
+
+class PlatformReportSchedulesView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.core.models import ReportSchedule
+        qs = ReportSchedule.objects.select_related("tenant", "cycle").order_by("-run_at")
+        if request.GET.get("tenant"):
+            qs = qs.filter(tenant_id=request.GET["tenant"])
+        return Response({"results": [{
+            "id": str(x.id), "tenant_id": str(x.tenant_id), "tenant": x.tenant.name,
+            "cycle_id": str(x.cycle_id), "cycle": x.cycle.name, "run_at": x.run_at,
+            "status": x.status, "last_run_at": x.last_run_at, "result": x.result, "error": x.error,
+        } for x in qs[:200]]})
+
+    def post(self, request):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from django.utils.dateparse import parse_datetime
+        from apps.core.models import ReportSchedule
+        from apps.sar.models import EvaluationCycle
+        tenant = Tenant.objects.filter(pk=request.data.get("tenant_id")).first()
+        cycle = EvaluationCycle.all_objects.filter(pk=request.data.get("cycle_id")).first()
+        run_at = parse_datetime(request.data.get("run_at") or "")
+        if not tenant or not cycle or cycle.tenant_id != tenant.id or not run_at:
+            return Response({"detail": "Valid tenant_id, cycle_id and run_at required."}, status=400)
+        x = ReportSchedule.objects.create(
+            tenant=tenant, cycle=cycle, run_at=run_at, created_by=request.user)
+        return Response({"id": str(x.id), "status": x.status}, status=201)
 
 
 class PlatformReportSarsView(views.APIView):

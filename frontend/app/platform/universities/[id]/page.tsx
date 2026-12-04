@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api, saveTokens } from "@/lib/api";
+import { api, backupOwnerTokens, saveTokens } from "@/lib/api";
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: "var(--um-ok)", TRIAL: "var(--um-accent)", SUSPENDED: "var(--um-danger)", EXPIRED: "var(--um-text-dim)",
@@ -60,7 +60,7 @@ export default function TenantDashboard() {
           <h3 className="um-h3">Enter {t.name} as {imp.as_email}</h3>
           <p>You will operate inside this university with full admin powers (2h session, stamped as support access). Your owner session is replaced in this browser — log in as owner again to return.</p>
           <div style={{ display: "flex", gap: 8 }}>
-            <button className="um-btn um-btn-primary" onClick={() => { saveTokens(imp.access, imp.access); location.href = "/"; }}>
+            <button className="um-btn um-btn-primary" onClick={() => { backupOwnerTokens(); saveTokens(imp.access, imp.access); location.href = "/"; }}>
               Enter university
             </button>
             <button className="um-btn" onClick={() => setImp(null)}>Cancel</button>

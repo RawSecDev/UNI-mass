@@ -71,13 +71,12 @@ class SARApiTest(TestCase):
 
     @staticmethod
     def _fill(sar):
-        """One filled parameter so the SAR is submittable."""
-        from apps.forms.models import FormParameter
-        from apps.sar.models import SARValue
-        p = FormParameter.objects.filter(
-            section__template=sar.cycle.template, field_type="COUNT_WEIGHT"
-        ).exclude(rule__has_key="formula").first()
-        SARValue.objects.create(sar=sar, parameter=p, number=1)
+        """One verified pool record so the generated SAR is submittable."""
+        from apps.oric.models import Supervision
+        Supervision.objects.create(
+            employee=sar.employee, student_name="Fixture", level="PHD", role="SUPERVISOR",
+            produced=True, defense_date=date(2026, 5, 1), year=2026, status="VERIFIED",
+            evidence_url="https://example.edu/evidence.pdf")
 
     def test_owner_can_fetch_own_sar(self):
         u = _user("a@t.edu")

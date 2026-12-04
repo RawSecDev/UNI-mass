@@ -39,6 +39,25 @@ class TemplateSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+def pen_picture_mode(employee):
+    """Proforma delegation rule for Category G.
+    Professors: VC writes all 10 marks. Associate professors: normally HoD G1
+    + Dean G2, but when the HoD is also an Associate Professor the Dean writes
+    both G1 and G2."""
+    if employee.designation == "PROFESSOR":
+        return "VC_ALL"
+    if employee.designation == "ASSOC_PROF" and employee.org_unit_id:
+        from apps.org.models import AuthorityAssignment
+        from apps.people.models import Employee
+        holder = AuthorityAssignment.objects.filter(
+            post__kind="HOD", post__org_unit=employee.org_unit, end_date__isnull=True,
+        ).select_related("user").first()
+        hod_emp = Employee.objects.filter(user=holder.user).first() if holder else None
+        if hod_emp and hod_emp.designation == "ASSOC_PROF":
+            return "DEAN_G1_G2"
+    return "STANDARD"
+
+
 class SARValueSerializer(serializers.ModelSerializer):
     evidence = serializers.SerializerMethodField()
 
@@ -87,6 +106,8 @@ class SARSerializer(serializers.ModelSerializer):
     values = SARValueSerializer(many=True, read_only=True)
     breakdown = serializers.SerializerMethodField()
     track = serializers.SerializerMethodField()
+    pen_picture_mode = serializers.SerializerMethodField()
+    year_in_current_designation = serializers.SerializerMethodField()
 
     class Meta:
         model = SAR
@@ -99,6 +120,13 @@ class SARSerializer(serializers.ModelSerializer):
             return None
         from .engine import score_sar
         return score_sar(obj)
+
+    def get_pen_picture_mode(self, obj):
+        return pen_picture_mode(obj.employee)
+
+    def get_year_in_current_designation(self, obj):
+        from .engine import current_designation_year
+        return current_designation_year(obj.employee)
 
     def get_track(self, obj):
         """Last-5-year performance track (locked SARs + legacy import)."""

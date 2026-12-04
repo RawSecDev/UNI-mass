@@ -11,9 +11,17 @@ import {
 } from "@/lib/evidence";
 import type { Param, Section, Value } from "@/lib/sar-types";
 
-const PEN_STAGE: Record<string, string> = {
-  hod_review: "G1", dean_review: "G2", vc_review: "G3",
+const PEN_STAGE: Record<string, string[]> = {
+  hod_review: ["G1"], dean_review: ["G2"], vc_review: ["G3"],
 };
+const PEN_CAPS: Record<string, number> = { G1: 5, G2: 3, G3: 2, G: 10 };
+
+function allowedPenKeys(mode: string | undefined, stageKey: string | undefined): string[] {
+  if (!stageKey) return [];
+  if (mode === "VC_ALL") return stageKey === "vc_review" ? ["G"] : [];
+  if (mode === "DEAN_G1_G2") return stageKey === "dean_review" ? ["G1", "G2"] : [];
+  return PEN_STAGE[stageKey] ?? [];
+}
 
 /** Group adjacent params sharing a label prefix before " — " into paper-style
  * sub-tables: "PhD theses produced — Supervisor/Co-supervisor/Member" becomes
@@ -44,7 +52,7 @@ function SARPage() {
   const [task, setTask] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
-  const [pen, setPen] = useState({ marks: "", comments: "" });
+  const [pens, setPens] = useState<Record<string, { marks: string; comments: string }>>({});
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
@@ -83,7 +91,7 @@ function SARPage() {
   // SAR is a read-only, auto-calculated report — all data entry lives in
   // Events (/events). Owners keep only submit/reopen; reviewers keep scores.
   const canSubmit = sar && !reviewer && ["DRAFT", "RETURNED", "REOPENED"].includes(sar.status);
-  const penKey = PEN_STAGE[task?.stage_key ?? ""] ?? "G";
+  const penKeys = allowedPenKeys(sar?.pen_picture_mode, task?.stage_key);
 
   const pscore = (k: string) => breakdown?.params?.[k];
   const secScore = (k: string) => breakdown?.sections?.[k];
@@ -147,16 +155,24 @@ function SARPage() {
     setSaving(false);
   }
 
-  async function savePen() {
+  async function savePen(stageKey: string) {
     if (!sar) return;
+    const pen = pens[stageKey] ?? { marks: "", comments: "" };
     try {
       await api(`/v1/sar/sars/${sar.id}/pen_picture`, {
         method: "POST",
-        body: JSON.stringify({ stage_key: penKey, marks: Number(pen.marks), comments: pen.comments }),
+        body: JSON.stringify({ stage_key: stageKey, marks: Number(pen.marks), comments: pen.comments }),
       });
-      setMsg(`Pen picture ${penKey} saved.`);
+      setMsg(`Pen picture ${stageKey} saved.`);
       await loadSar(sar.id);
     } catch (e: any) { setMsg(e.message); }
+  }
+
+  function setPenField(stageKey: string, patch: Partial<{ marks: string; comments: string }>) {
+    setPens((current) => ({
+      ...current,
+      [stageKey]: { ...(current[stageKey] ?? { marks: "", comments: "" }), ...patch },
+    }));
   }
 
   async function actOnTask(action: string) {
@@ -273,7 +289,7 @@ function SARPage() {
         </td>
         <td style={{ width: 100 }}>
           {p.data_source === "AUTHORITY" ? (
-            <span className="um-muted">authority</span>
+            <span className="um-muted">HoD awarded</span>
           ) : (
             <span className="um-mono">{(isMoney ? v.amount_million : v.number) ?? "—"}</span>
           )}
@@ -288,6 +304,8 @@ function SARPage() {
               style={{ height: 32 }}
               value={v.verified_score ?? ""}
               placeholder={claimed?.toFixed(1)}
+              disabled={p.data_source === "AUTHORITY" && task?.stage_key !== "hod_review"}
+              title={p.data_source === "AUTHORITY" ? "Awarded directly by the HoD under the proforma" : ""}
               onChange={(e) => setVal(p.id, { verified_score: e.target.value || null })}
             />
           ) : (
@@ -436,24 +454,32 @@ function SARPage() {
           {reviewer ? (
             <div style={{ padding: "8px 4px" }}>
               <p className="um-muted" style={{ fontSize: 12, marginBottom: 12 }}>
-                Pen picture — confidential, authority only. You write <strong>{penKey}</strong> at this stage.
+                Pen picture — confidential, authority only.
+                {sar.pen_picture_mode === "VC_ALL" && " Professors are marked entirely by the Vice-Chancellor (G/10)."}
+                {sar.pen_picture_mode === "DEAN_G1_G2" && " Because this Associate Professor's HoD is also an Associate Professor, the Dean writes both G1 and G2."}
+                {penKeys.length === 0 && " The proforma assigns no Category-G component to this desk for this faculty member."}
               </p>
-              <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
-                <div className="um-field" style={{ width: 140 }}>
-                  <label>Marks (0–10)</label>
-                  <input className="um-input um-mono" type="number" step="any" min={0} max={10}
-                    value={pen.marks} onChange={(e) => setPen({ ...pen, marks: e.target.value })} />
-                </div>
-                <div className="um-field" style={{ flex: 1, minWidth: 280 }}>
-                  <label>Comments</label>
-                  <input className="um-input" value={pen.comments}
-                    onChange={(e) => setPen({ ...pen, comments: e.target.value })}
-                    placeholder="Overall assessment — teaching, research, conduct…" />
-                </div>
-                <button className="um-button um-button-primary" onClick={savePen} disabled={!pen.marks}>
-                  Save pen picture
-                </button>
-              </div>
+              {penKeys.map((key) => {
+                const pen = pens[key] ?? { marks: "", comments: "" };
+                return (
+                  <div key={key} style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 10 }}>
+                    <div className="um-field" style={{ width: 150 }}>
+                      <label>{key} marks (0–{PEN_CAPS[key]})</label>
+                      <input className="um-input um-mono" type="number" step="any" min={0} max={PEN_CAPS[key]}
+                        value={pen.marks} onChange={(e) => setPenField(key, { marks: e.target.value })} />
+                    </div>
+                    <div className="um-field" style={{ flex: 1, minWidth: 280 }}>
+                      <label>Comments</label>
+                      <input className="um-input" value={pen.comments}
+                        onChange={(e) => setPenField(key, { comments: e.target.value })}
+                        placeholder="Overall assessment — teaching, research, conduct…" />
+                    </div>
+                    <button className="um-button um-button-primary" onClick={() => savePen(key)} disabled={!pen.marks}>
+                      Save {key}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className="um-muted" style={{ padding: "8px 4px", fontSize: 12 }}>
@@ -498,6 +524,7 @@ function SARPage() {
                 <div><span className="um-muted">Cadre</span><br /><strong>{sar.appointment_type ?? "—"}</strong></div>
                 <div><span className="um-muted">Department</span><br /><strong>{sar.employee_dept ?? "—"}</strong></div>
                 <div><span className="um-muted">Faculty</span><br /><strong>{sar.employee_faculty ?? "—"}</strong></div>
+                <div><span className="um-muted">Year in current designation</span><br /><strong>{sar.year_in_current_designation ?? "—"}</strong></div>
                 <div><span className="um-muted">Reporting period</span><br /><strong>{sar.cycle_name}</strong></div>
                 <div><span className="um-muted">Status</span><br /><StatusPill status={sar.status} /></div>
               </div>

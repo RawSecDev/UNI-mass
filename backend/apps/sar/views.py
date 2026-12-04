@@ -16,7 +16,50 @@ from .serializers import (
     SARSerializer,
     SARValueInputSerializer,
     TemplateSerializer,
+    pen_picture_mode,
 )
+
+
+def _stage_authority_role(stage):
+    """Best-effort authority vocabulary for configurable workflow stages."""
+    if not stage:
+        return ""
+    if getattr(stage, "post_kind", ""):
+        return stage.post_kind
+    if getattr(stage, "role", ""):
+        return stage.role
+    key = (stage.key or "").lower()
+    if "hod" in key or "chair" in key:
+        return "HOD"
+    if "dean" in key:
+        return "DEAN"
+    if "vc" in key or "vice" in key:
+        return "VC"
+    if "principal" in key:
+        return "PRINCIPAL"
+    return ""
+
+
+def _allowed_pen_keys(employee, stage_key):
+    """Category-G delegation matrix from the proforma."""
+    mode = pen_picture_mode(employee)
+    if mode == "VC_ALL":
+        return {"G"} if stage_key == "vc_review" else set()
+    if mode == "DEAN_G1_G2":
+        return {"G1", "G2"} if stage_key == "dean_review" else set()
+    return {
+        "hod_review": {"G1"},
+        "dean_review": {"G2"},
+        "vc_review": {"G3"},
+    }.get(stage_key, set())
+
+
+PEN_CAPS = {"G1": 5, "G2": 3, "G3": 2, "G": 10}
+
+
+def D0(x):
+    from decimal import Decimal
+    return Decimal(str(x))
 
 
 class CycleViewSet(viewsets.ModelViewSet):
@@ -107,8 +150,25 @@ class SARViewSet(viewsets.ModelViewSet):
         sar = self.get_object()
         if sar.status not in (SARStatus.DRAFT, SARStatus.RETURNED, SARStatus.REOPENED):
             return response.Response({"detail": "SAR is not editable."}, status=400)
+        if sar.employee.user_id != request.user.id and not request.user.is_staff:
+            return response.Response({"detail": "Only the subject can edit context fields."}, status=403)
         items = SARValueInputSerializer(data=request.data.get("values", []), many=True)
         items.is_valid(raise_exception=True)
+        from apps.forms.models import FormParameter
+        params = {
+            str(p.id): p for p in FormParameter.objects.filter(
+                id__in=[d["parameter"] for d in items.validated_data],
+                section__template=sar.cycle.template,
+            )
+        }
+        bad = [
+            p.label for p in params.values()
+            if p.data_source != "MANUAL"
+        ]
+        if bad:
+            return response.Response(
+                {"detail": "These fields are generated or authority-awarded, not self-entered: "
+                           + ", ".join(bad[:4])}, status=400)
         for d in items.validated_data:
             SARValue.objects.update_or_create(
                 sar=sar, parameter_id=d["parameter"],
@@ -157,22 +217,32 @@ class SARViewSet(viewsets.ModelViewSet):
             return response.Response(
                 {"detail": f"Faculty submission closed on {dl.due_date}."}, status=400
             )
-        # empty reports must not be sent — at least one parameter filled
-        def _filled(v):
-            return (v.number is not None or v.amount_million is not None
-                    or v.rows or v.option_value or v.text)
-        if not any(_filled(v) for v in sar.values.all()):
+        # refresh ACTIVITY-sourced values before deciding whether the report is empty —
+        # the datapool, not hand-entered proforma fields, is the source of truth.
+        prefill_stats = prefill_sar(sar)
+        # empty reports must not be sent — at least one parameter filled.
+        # Trust the prefill result as well as stored columns: ACTIVITY rows are the
+        # datapool claims and may have just been materialized in this request.
+        from django.db.models import Q
+        has_filled = bool(prefill_stats.get("created") or prefill_stats.get("updated")) or sar.values.filter(
+            Q(number__isnull=False) | Q(amount_million__isnull=False) |
+            Q(option_value__gt="") | Q(text__gt="")
+        ).exists() or sar.values.exclude(rows=[]).exists()
+        if not has_filled:
             return response.Response(
                 {"detail": "Cannot submit an empty SAR — fill at least "
                            "one parameter first."}, status=400)
-        # evidence-required parameters must carry at least one link
-        missing_ev = (
-            sar.values.filter(parameter__requires_evidence=True)
-            .annotate(n=models.Count("links"))
-            .filter(n=0)
-            .values_list("parameter__label", flat=True)
-        )
-        if missing_ev.exists():
+        # evidence-required parameters must carry either an attached SAR evidence
+        # link or row-level evidence captured on the underlying verified record
+        missing_ev = []
+        for v in sar.values.filter(parameter__requires_evidence=True).select_related("parameter"):
+            has_link = v.links.exists()
+            has_record_evidence = any(
+                (row or {}).get("evidence_url") for row in (v.rows or [])
+            )
+            if not has_link and not has_record_evidence:
+                missing_ev.append(v.parameter.label)
+        if missing_ev:
             return response.Response(
                 {"detail": "Evidence required for: "
                            + ", ".join(missing_ev[:5])}, status=400)
@@ -183,9 +253,6 @@ class SARViewSet(viewsets.ModelViewSet):
             instance__subject_type__model="sar",
             instance__subject_id=str(sar.pk),
         ).update(status=TaskStatus.CANCELLED)
-        # refresh ACTIVITY-sourced values from verified records, then score —
-        # SAR is a read-only report; Events owns all data entry.
-        prefill_sar(sar)
         breakdown = score_sar(sar)
         if not breakdown["grand"]:
             return response.Response(
@@ -223,12 +290,80 @@ class SARViewSet(viewsets.ModelViewSet):
         items = request.data.get("values", [])
         if not isinstance(items, list):
             return response.Response({"detail": "values must be a list."}, status=400)
+
+        from decimal import Decimal, InvalidOperation
+        from apps.forms.models import FormParameter
+        param_ids = [d.get("parameter") for d in items if isinstance(d, dict)]
+        params = {
+            str(p.id): p for p in FormParameter.objects.filter(
+                id__in=param_ids, section__template=sar.cycle.template)
+        }
+        errors = []
+        pending_task = WorkflowTask.objects.filter(
+            assignee=request.user, status=TaskStatus.PENDING,
+            instance__subject_type__model="sar", instance__subject_id=str(sar.pk),
+        ).select_related("stage").first()
+        stage_role = _stage_authority_role(pending_task.stage if pending_task else None)
+        cleaned = []
         for d in items:
-            SARValue.objects.filter(sar=sar, parameter_id=d.get("parameter")).update(
-                verified_score=d.get("verified_score"),
-                verifier_comment=d.get("verifier_comment", ""),
+            if not isinstance(d, dict):
+                errors.append("Malformed value row.")
+                continue
+            p = params.get(str(d.get("parameter")))
+            if not p:
+                errors.append("Unknown parameter.")
+                continue
+            raw_score = d.get("verified_score")
+            if raw_score in (None, ""):
+                score = None
+            else:
+                try:
+                    score = Decimal(str(raw_score))
+                except (InvalidOperation, TypeError):
+                    errors.append(f"{p.label}: invalid score.")
+                    continue
+                if score < 0:
+                    errors.append(f"{p.label}: score cannot be negative.")
+                    continue
+                max_score = (p.rule or {}).get("cap_score") or p.cap
+                # AUTHORITY rows are direct awarded marks; their weight is not a multiplier.
+                if p.data_source == "AUTHORITY" and max_score is None:
+                    max_score = p.weight
+                if max_score is not None and score > D0(max_score):
+                    errors.append(f"{p.label}: score exceeds its {max_score}-mark cap.")
+                    continue
+            comment = d.get("verifier_comment", "")
+            existing = sar.values.filter(parameter=p).first()
+            unchanged = existing and (
+                score == existing.verified_score and comment == (existing.verifier_comment or "")
             )
-        from decimal import Decimal
+            if unchanged:
+                continue  # later desks may echo earlier verified values back unchanged
+            if p.data_source == "AUTHORITY":
+                if (p.rule or {}).get("pen_picture"):
+                    errors.append(f"{p.label}: use the confidential pen-picture input, not verified scores.")
+                    continue
+                expected = (p.verifier_role or "").upper()
+                if expected and stage_role != expected and not request.user.is_staff:
+                    errors.append(
+                        f"{p.label}: awarded by {expected}; this desk is {stage_role or 'not that authority'}.")
+                    continue
+            elif score and score > 0:
+                has_claim = existing and (
+                    existing.number not in (None, 0) or existing.amount_million not in (None, 0)
+                    or bool(existing.rows)
+                )
+                if not has_claim:
+                    errors.append(f"{p.label}: no verified datapool claim exists to score.")
+                    continue
+            cleaned.append((p, score, comment))
+        if errors:
+            return response.Response({"detail": " ".join(errors[:5])}, status=400)
+        for p, score, comment in cleaned:
+            SARValue.objects.update_or_create(
+                sar=sar, parameter=p,
+                defaults={"verified_score": score, "verifier_comment": comment},
+            )
         breakdown = score_sar(sar)
         # verified grand = sum of verified (fallback claimed) capped per section
         sec_totals = {}
@@ -384,18 +519,45 @@ class SARViewSet(viewsets.ModelViewSet):
             return response.Response(
                 {"detail": "Only the authority with this SAR on their desk "
                            "may write the pen picture."}, status=403)
-        # stage_key must match the authority's stage (HoD→G1, Dean→G2, VC→G3)
-        if task:
-            stage_to_pen = {"hod_review": "G1", "dean_review": "G2", "vc_review": "G3"}
-            expected = stage_to_pen.get(task.stage.key)
-            if expected and stage_key != expected:
+        # Proforma delegation matrix: normally HoD→G1, Dean→G2, VC→G3;
+        # Professors are marked entirely by the VC (G/10), and when an
+        # Associate Professor's HoD is also an Associate Professor the Dean
+        # writes both G1 and G2.
+        try:
+            marks_d = D0(marks)
+        except Exception:
+            return response.Response({"detail": "marks must be numeric."}, status=400)
+        if marks_d < 0 or marks_d > D0(PEN_CAPS[stage_key]):
+            return response.Response(
+                {"detail": f"{stage_key} marks must be between 0 and {PEN_CAPS[stage_key]}."},
+                status=400)
+        allowed = _allowed_pen_keys(sar.employee, task.stage.key if task else "")
+        if task and stage_key not in allowed:
+            label = ", ".join(sorted(allowed)) or "no pen-picture component"
+            return response.Response(
+                {"detail": f"At {task.stage.label}, the proforma assigns {label} for this faculty member."},
+                status=400)
+        if not task and not request.user.is_staff:
+            return response.Response({"detail": "Not authorized."}, status=403)
+        if not task and request.user.is_staff:
+            # staff support edits still cannot violate the delegation shape
+            mode = pen_picture_mode(sar.employee)
+            valid = {"VC_ALL": {"G"}, "DEAN_G1_G2": {"G1", "G2"}}.get(mode, {"G1", "G2", "G3"})
+            if stage_key not in valid:
                 return response.Response(
-                    {"detail": f"At {task.stage.label} you write {expected}."},
+                    {"detail": "Invalid pen-picture stage for this faculty member's delegation rule."},
                     status=400)
-        PenPicture.objects.update_or_create(
-            sar=sar, stage_key=stage_key,
-            defaults={"author": request.user, "marks": marks, "comments": comments},
-        )
+        existing = PenPicture.objects.filter(sar=sar, stage_key=stage_key).first()
+        if existing:
+            existing.author = request.user
+            existing.marks = marks_d
+            existing.comments = comments
+            existing.save(update_fields=["author", "marks", "comments", "updated_at"])
+        else:
+            PenPicture.objects.create(
+                sar=sar, stage_key=stage_key,
+                author=request.user, marks=marks_d, comments=comments,
+            )
         from apps.audit.services import log
         log(request.user, "PEN_PICTURE", "SAR", sar.pk,
             after={"stage_key": stage_key, "marks": marks},
