@@ -254,59 +254,59 @@ function SARPage() {
         <td style={{ maxWidth: 380, paddingLeft: grouped ? 18 : undefined }}>
           {rowLabel(p, grouped)}
           {p.requires_evidence && (
-            <span className="uaf-status" style={{ marginLeft: 8 }}>evidence req.</span>
+            <span className="um-status" style={{ marginLeft: 8 }}>evidence req.</span>
           )}
           {p.rule?.note && (
-            <div className="uaf-muted" style={{ fontSize: 11, marginTop: 3 }}>
+            <div className="um-muted" style={{ fontSize: 11, marginTop: 3 }}>
               {p.rule.note}
             </div>
           )}
           {(v.rows?.length ?? 0) > 0 && (
-            <div className="uaf-muted" style={{ fontSize: 11, marginTop: 4 }}>
+            <div className="um-muted" style={{ fontSize: 11, marginTop: 4 }}>
               {v.rows!.slice(0, 3).map((r: any) => r.title).join(" · ")}
               {v.rows!.length > 3 && ` +${v.rows!.length - 3} more`}
             </div>
           )}
         </td>
         {/* wt × no = score — the paper's arithmetic, shown inline */}
-        <td className="uaf-mono uaf-muted" style={{ whiteSpace: "nowrap" }}>
+        <td className="um-mono um-muted" style={{ whiteSpace: "nowrap" }}>
           {hasW ? `${Number(p.weight)} ×` : "—"}
         </td>
         <td style={{ width: 100 }}>
           {p.data_source === "AUTHORITY" ? (
-            <span className="uaf-muted">authority</span>
+            <span className="um-muted">authority</span>
           ) : (
-            <span className="uaf-mono">{(isMoney ? v.amount_million : v.number) ?? "—"}</span>
+            <span className="um-mono">{(isMoney ? v.amount_million : v.number) ?? "—"}</span>
           )}
         </td>
-        <td className="uaf-mono" style={{ whiteSpace: "nowrap" }}>
+        <td className="um-mono" style={{ whiteSpace: "nowrap" }}>
           {claimed !== undefined && claimed !== null ? `= ${claimed.toFixed(2)}` : "= —"}
         </td>
         <td style={{ width: 100 }}>
           {reviewer ? (
             <input
-              className="uaf-input uaf-mono" type="number" step="any" min={0}
+              className="um-input um-mono" type="number" step="any" min={0}
               style={{ height: 32 }}
               value={v.verified_score ?? ""}
               placeholder={claimed?.toFixed(1)}
               onChange={(e) => setVal(p.id, { verified_score: e.target.value || null })}
             />
           ) : (
-            <span className="uaf-mono">{verified?.toFixed(2) ?? "—"}</span>
+            <span className="um-mono">{verified?.toFixed(2) ?? "—"}</span>
           )}
         </td>
         <td style={{ minWidth: 96, maxWidth: 150 }}>
           <EvidenceChips items={v.evidence} canManage={reviewer} onRemove={removeEvidence} />
           {reviewer && (
             <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-              <label className="uaf-button uaf-button-secondary"
+              <label className="um-button um-button-secondary"
                 style={{ cursor: "pointer", minHeight: 24, padding: "0 8px", fontSize: 12, lineHeight: 1 }}
                 title="Attach file evidence">
                 📎
                 <input type="file" hidden
                   onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
               </label>
-              <button className="uaf-button uaf-button-secondary"
+              <button className="um-button um-button-secondary"
                 style={{ minHeight: 24, padding: "0 8px", fontSize: 12, lineHeight: 1 }}
                 title="Attach external link (DOI, LMS, journal page…)"
                 onClick={() => attachUrl(p.id)}>
@@ -315,7 +315,7 @@ function SARPage() {
             </div>
           )}
           {v.source === "PREFILLED" && (
-            <span className="uaf-status uaf-status-verified" style={{ marginLeft: 4 }}
+            <span className="um-status um-status-verified" style={{ marginLeft: 4 }}
               title="Prefilled from ORIC-verified records">✓</span>
           )}
         </td>
@@ -340,16 +340,16 @@ function SARPage() {
       <Panel key={sec.key} padded
         title={`${sec.key} · ${sec.title}`}
         badge={
-          <span className="uaf-mono" style={{ fontSize: 12 }}>
+          <span className="um-mono" style={{ fontSize: 12 }}>
             claimed <strong>{secScore_?.claimed?.toFixed(1) ?? "0"}</strong> / {secScore_?.max ?? sec.max_marks}
             {hasVerified && <> · verified <strong>{verifiedSubtotal(sec.key).toFixed(1)}</strong></>}
           </span>
         }>
         {sec.help_text && (
-          <p className="uaf-muted" style={{
+          <p className="um-muted" style={{
             fontSize: 12, lineHeight: 1.5, margin: "0 0 10px",
-            padding: "8px 12px", borderLeft: "3px solid var(--uaf-accent, #888)",
-            background: "var(--uaf-panel-alt, rgba(128,128,128,.06))", borderRadius: 4,
+            padding: "8px 12px", borderLeft: "3px solid var(--um-accent, #888)",
+            background: "var(--um-panel-alt, rgba(128,128,128,.06))", borderRadius: 4,
           }}>
             {sec.help_text}
           </p>
@@ -369,21 +369,21 @@ function SARPage() {
                       <div style={{
                         display: "flex", justifyContent: "space-between", alignItems: "center",
                         padding: "10px 14px", borderRadius: 6,
-                        background: "var(--uaf-panel-alt, rgba(128,128,128,.08))",
-                        borderLeft: "4px solid var(--uaf-accent, #6b8e23)",
+                        background: "var(--um-panel-alt, rgba(128,128,128,.08))",
+                        borderLeft: "4px solid var(--um-accent, #6b8e23)",
                       }}>
                         <strong style={{ fontSize: 14 }}>{bucket.key} · {band.title}</strong>
-                        {band.max && <span className="uaf-badge">max {band.max}</span>}
+                        {band.max && <span className="um-badge">max {band.max}</span>}
                       </div>
                       {band.help && (
-                        <p className="uaf-muted" style={{ fontSize: 12, lineHeight: 1.5, margin: "6px 4px 8px" }}>
+                        <p className="um-muted" style={{ fontSize: 12, lineHeight: 1.5, margin: "6px 4px 8px" }}>
                           {band.help}
                         </p>
                       )}
                     </>
                   )}
-                  <div className="uaf-table-wrap">
-                    <table className="uaf-table">
+                  <div className="um-table-wrap">
+                    <table className="um-table">
                       <thead>
                         <tr>
                           <th>Parameter</th>
@@ -399,7 +399,7 @@ function SARPage() {
                           <Fragment key={g.title}>
                             {g.params.length > 1 && (
                               <tr>
-                                <td colSpan={6} className="uaf-muted"
+                                <td colSpan={6} className="um-muted"
                                   style={{ fontWeight: 600, fontSize: 12, paddingTop: 10, background: "transparent" }}>
                                   {g.title}
                                 </td>
@@ -425,39 +425,39 @@ function SARPage() {
               {Object.entries(sec.group_meta ?? {}).map(([gk, gm]) => (
                 <div key={gk} style={{
                   flex: "1 1 160px", padding: "10px 12px", borderRadius: 6,
-                  background: "var(--uaf-panel-alt, rgba(128,128,128,.08))",
-                  borderLeft: "3px solid var(--uaf-accent, #6b8e23)",
+                  background: "var(--um-panel-alt, rgba(128,128,128,.08))",
+                  borderLeft: "3px solid var(--um-accent, #6b8e23)",
                 }}>
                   <strong style={{ fontSize: 13 }}>{gk} · {gm.title}</strong>
-                  {gm.max && <span className="uaf-badge" style={{ marginLeft: 8 }}>max {gm.max}</span>}
-                  {gm.help && <div className="uaf-muted" style={{ fontSize: 11, marginTop: 4 }}>{gm.help}</div>}
+                  {gm.max && <span className="um-badge" style={{ marginLeft: 8 }}>max {gm.max}</span>}
+                  {gm.help && <div className="um-muted" style={{ fontSize: 11, marginTop: 4 }}>{gm.help}</div>}
                 </div>
               ))}
             </div>
           {reviewer ? (
             <div style={{ padding: "8px 4px" }}>
-              <p className="uaf-muted" style={{ fontSize: 12, marginBottom: 12 }}>
+              <p className="um-muted" style={{ fontSize: 12, marginBottom: 12 }}>
                 Pen picture — confidential, authority only. You write <strong>{penKey}</strong> at this stage.
               </p>
               <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
-                <div className="uaf-field" style={{ width: 140 }}>
+                <div className="um-field" style={{ width: 140 }}>
                   <label>Marks (0–10)</label>
-                  <input className="uaf-input uaf-mono" type="number" step="any" min={0} max={10}
+                  <input className="um-input um-mono" type="number" step="any" min={0} max={10}
                     value={pen.marks} onChange={(e) => setPen({ ...pen, marks: e.target.value })} />
                 </div>
-                <div className="uaf-field" style={{ flex: 1, minWidth: 280 }}>
+                <div className="um-field" style={{ flex: 1, minWidth: 280 }}>
                   <label>Comments</label>
-                  <input className="uaf-input" value={pen.comments}
+                  <input className="um-input" value={pen.comments}
                     onChange={(e) => setPen({ ...pen, comments: e.target.value })}
                     placeholder="Overall assessment — teaching, research, conduct…" />
                 </div>
-                <button className="uaf-button uaf-button-primary" onClick={savePen} disabled={!pen.marks}>
+                <button className="um-button um-button-primary" onClick={savePen} disabled={!pen.marks}>
                   Save pen picture
                 </button>
               </div>
             </div>
           ) : (
-            <p className="uaf-muted" style={{ padding: "8px 4px", fontSize: 12 }}>
+            <p className="um-muted" style={{ padding: "8px 4px", fontSize: 12 }}>
               Category G (pen picture) is written by your authorities — HoD, Dean, VC —
               and is never visible to you. It contributes up to {secScore_?.max ?? 10} marks.
             </p>
@@ -479,40 +479,40 @@ function SARPage() {
           sar ? (
             <>
               {sar.employee_name} · {sar.cycle_name} — <StatusPill status={sar.status} />
-              {reviewer && <><br /><span className="uaf-status uaf-status-pending">{task.stage_label}</span></>}
+              {reviewer && <><br /><span className="um-status um-status-pending">{task.stage_label}</span></>}
             </>
           ) : "Loading…"
         }
       />
-      <section className="uaf-section">
+      <section className="um-section">
         {sar && (
           <>
             {/* ---------- paper header — mirrors the proforma page-1 block ---------- */}
             <Panel title="Self Assessment Report (SAR) — 2026"
-              badge={<span className="uaf-badge">UAF proforma</span>} padded>
+              badge={<span className="um-badge">Official proforma</span>} padded>
               <div style={{
                 display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
                 gap: "8px 24px", fontSize: 13,
               }}>
-                <div><span className="uaf-muted">Name</span><br /><strong>{sar.employee_name}</strong></div>
-                <div><span className="uaf-muted">P.No</span><br /><strong className="uaf-mono">{sar.p_no}</strong></div>
-                <div><span className="uaf-muted">Designation</span><br /><strong>{sar.employee_designation ?? "—"}</strong></div>
-                <div><span className="uaf-muted">Cadre</span><br /><strong>{sar.appointment_type ?? "—"}</strong></div>
-                <div><span className="uaf-muted">Department</span><br /><strong>{sar.employee_dept ?? "—"}</strong></div>
-                <div><span className="uaf-muted">Faculty</span><br /><strong>{sar.employee_faculty ?? "—"}</strong></div>
-                <div><span className="uaf-muted">Reporting period</span><br /><strong>{sar.cycle_name}</strong></div>
-                <div><span className="uaf-muted">Status</span><br /><StatusPill status={sar.status} /></div>
+                <div><span className="um-muted">Name</span><br /><strong>{sar.employee_name}</strong></div>
+                <div><span className="um-muted">P.No</span><br /><strong className="um-mono">{sar.p_no}</strong></div>
+                <div><span className="um-muted">Designation</span><br /><strong>{sar.employee_designation ?? "—"}</strong></div>
+                <div><span className="um-muted">Cadre</span><br /><strong>{sar.appointment_type ?? "—"}</strong></div>
+                <div><span className="um-muted">Department</span><br /><strong>{sar.employee_dept ?? "—"}</strong></div>
+                <div><span className="um-muted">Faculty</span><br /><strong>{sar.employee_faculty ?? "—"}</strong></div>
+                <div><span className="um-muted">Reporting period</span><br /><strong>{sar.cycle_name}</strong></div>
+                <div><span className="um-muted">Status</span><br /><StatusPill status={sar.status} /></div>
               </div>
             </Panel>
 
             {/* ---------- summary sheet — the paper's single A–G row ---------- */}
             <Panel title="Summary sheet" badge={
-              <span className="uaf-muted" style={{ fontSize: 11 }}>
+              <span className="um-muted" style={{ fontSize: 11 }}>
                 HoD marks A · 'Good' (≥5) in G mandatory for increment ·
                 wrong claims → disqualification
               </span>} padded>
-              <div className="uaf-table-wrap">
-                <table className="uaf-table" style={{ textAlign: "center" }}>
+              <div className="um-table-wrap">
+                <table className="um-table" style={{ textAlign: "center" }}>
                   <thead>
                     <tr>
                       <th style={{ textAlign: "left" }}></th>
@@ -522,28 +522,28 @@ function SARPage() {
                   </thead>
                   <tbody>
                     <tr>
-                      <td style={{ textAlign: "left" }} className="uaf-muted">Self-assessment</td>
+                      <td style={{ textAlign: "left" }} className="um-muted">Self-assessment</td>
                       {["A", "B", "C", "D", "E", "F"].map((k) => (
-                        <td key={k} className="uaf-mono">
+                        <td key={k} className="um-mono">
                           {secScore(k)?.claimed?.toFixed(1) ?? "0"}
-                          <div className="uaf-muted" style={{ fontSize: 10 }}>/ {secScore(k)?.max ?? "—"}</div>
+                          <div className="um-muted" style={{ fontSize: 10 }}>/ {secScore(k)?.max ?? "—"}</div>
                         </td>
                       ))}
-                      <td className="uaf-mono">
+                      <td className="um-mono">
                         {sar.pen_picture_total ?? "—"}
-                        <div className="uaf-muted" style={{ fontSize: 10 }}>/ 10</div>
+                        <div className="um-muted" style={{ fontSize: 10 }}>/ 10</div>
                       </td>
-                      <td className="uaf-mono"><strong>{breakdown?.grand?.toFixed(1) ?? "0"}</strong>
-                        <div className="uaf-muted" style={{ fontSize: 10 }}>/ 100</div></td>
+                      <td className="um-mono"><strong>{breakdown?.grand?.toFixed(1) ?? "0"}</strong>
+                        <div className="um-muted" style={{ fontSize: 10 }}>/ 100</div></td>
                     </tr>
                     {(hasVerified || sar.total_verified != null) && (
                       <tr>
-                        <td style={{ textAlign: "left" }} className="uaf-muted">Verified</td>
+                        <td style={{ textAlign: "left" }} className="um-muted">Verified</td>
                         {["A", "B", "C", "D", "E", "F"].map((k) => (
-                          <td key={k} className="uaf-mono">{verifiedSubtotal(k).toFixed(1)}</td>
+                          <td key={k} className="um-mono">{verifiedSubtotal(k).toFixed(1)}</td>
                         ))}
-                        <td className="uaf-mono">{sar.pen_picture_total ?? "—"}</td>
-                        <td className="uaf-mono">
+                        <td className="um-mono">{sar.pen_picture_total ?? "—"}</td>
+                        <td className="um-mono">
                           <strong>{sar.total_verified ?? "—"}</strong>
                         </td>
                       </tr>
@@ -563,11 +563,11 @@ function SARPage() {
 
             {/* ---------- reviewer toolbar ---------- */}
             {reviewer && (
-              <div className="uaf-actions" style={{ margin: "4px 0 12px" }}>
-                <button className="uaf-button uaf-button-secondary" onClick={acceptAllClaimed}>
+              <div className="um-actions" style={{ margin: "4px 0 12px" }}>
+                <button className="um-button um-button-secondary" onClick={acceptAllClaimed}>
                   Accept all claimed
                 </button>
-                <span className="uaf-muted" style={{ fontSize: 12, alignSelf: "center" }}>
+                <span className="um-muted" style={{ fontSize: 12, alignSelf: "center" }}>
                   Verify each claimed row; blank rows hidden per section.
                 </span>
               </div>
@@ -590,9 +590,9 @@ function SARPage() {
                       fontSize: 12.5, fontWeight: active ? 700 : 500,
                       background: active
                         ? "linear-gradient(180deg, rgba(255,200,80,.35), rgba(255,174,0,.28))"
-                        : "var(--uaf-panel-alt, rgba(128,128,128,.07))",
+                        : "var(--um-panel-alt, rgba(128,128,128,.07))",
                       color: "inherit",
-                      border: active ? "1.5px solid #e6a700" : "1.5px solid var(--uaf-gray-400, rgba(128,128,128,.35))",
+                      border: active ? "1.5px solid #e6a700" : "1.5px solid var(--um-gray-400, rgba(128,128,128,.35))",
                       boxShadow: active
                         ? "0 0 14px rgba(255,190,60,.45), inset 0 1px 0 rgba(255,220,120,.35)"
                         : "none",
@@ -619,30 +619,30 @@ function SARPage() {
             {sections.filter((s) => s.key === tab).map(renderSection)}
 
             {/* ---------- actions ---------- */}
-            <div className="uaf-actions" style={{ marginTop: 20 }}>
-              {msg && <span className="uaf-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
+            <div className="um-actions" style={{ marginTop: 20 }}>
+              {msg && <span className="um-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
               {canSubmit && (
-                <button className="uaf-button uaf-button-primary" onClick={submit}>Submit to HoD</button>
+                <button className="um-button um-button-primary" onClick={submit}>Submit to HoD</button>
               )}
               {sar && (
-                <a className="uaf-button uaf-button-secondary" href={`/api/v1/sar/sars/${sar.id}/dossier`}>
+                <a className="um-button um-button-secondary" href={`/api/v1/sar/sars/${sar.id}/dossier`}>
                   ⤓ Dossier PDF
                 </a>
               )}
               {sar && !reviewer && ["LOCKED", "RETURNED", "DISQUALIFIED"].includes(sar.status) && (
                 <>
-                  <button className="uaf-button uaf-button-secondary" onClick={requestReopen}>Request reopen</button>
-                  <button className="uaf-button uaf-button-secondary" onClick={fileGrievance}>File grievance</button>
+                  <button className="um-button um-button-secondary" onClick={requestReopen}>Request reopen</button>
+                  <button className="um-button um-button-secondary" onClick={fileGrievance}>File grievance</button>
                 </>
               )}
               {reviewer && (
                 <>
-                  <button className="uaf-button uaf-button-secondary" onClick={saveVerified} disabled={saving}>
+                  <button className="um-button um-button-secondary" onClick={saveVerified} disabled={saving}>
                     {saving ? "Saving…" : "Save verified scores"}
                   </button>
                   {(task.allowed_actions ?? []).map((a: string) => (
                     <button key={a}
-                      className={`uaf-button ${a === "RETURN" || a === "REJECT" ? "uaf-button-secondary" : "uaf-button-primary"}`}
+                      className={`um-button ${a === "RETURN" || a === "REJECT" ? "um-button-secondary" : "um-button-primary"}`}
                       disabled={acting} onClick={() => actOnTask(a)}>
                       {a.charAt(0) + a.slice(1).toLowerCase()}
                     </button>
@@ -657,7 +657,7 @@ function SARPage() {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {sars.map((s) => (
                     <a key={s.id} href={`/sar?id=${s.id}`}
-                      className={`uaf-status ${s.id === sar.id ? "uaf-status-verified" : ""}`}
+                      className={`um-status ${s.id === sar.id ? "um-status-verified" : ""}`}
                       style={{ textDecoration: "none" }}>
                       {s.cycle_name} — {s.status}
                     </a>
@@ -668,17 +668,17 @@ function SARPage() {
 
             {/* ---------- 5-year performance track ---------- */}
             {sar?.track?.length > 0 && (
-              <Panel title="Performance track — last 5 years" badge={<span className="uaf-status">locked SARs + legacy</span>} padded>
+              <Panel title="Performance track — last 5 years" badge={<span className="um-status">locked SARs + legacy</span>} padded>
                 <div style={{ display: "flex", gap: 18, alignItems: "flex-end" }}>
                   {[...sar.track].sort((a: any, b: any) => a.year - b.year).map((t: any) => (
                     <div key={t.year} style={{ textAlign: "center" }}>
-                      <div className="uaf-mono" style={{ fontSize: 20, fontWeight: 600 }}>
+                      <div className="um-mono" style={{ fontSize: 20, fontWeight: 600 }}>
                         {Number(t.total_marks).toFixed(0)}
                       </div>
-                      <div className="uaf-progress" style={{ width: 56, marginTop: 6 }}>
+                      <div className="um-progress" style={{ width: 56, marginTop: 6 }}>
                         <span style={{ width: `${Math.min(100, Number(t.total_marks))}%` }} />
                       </div>
-                      <div className="uaf-muted uaf-mono" style={{ fontSize: 11, marginTop: 4 }}>
+                      <div className="um-muted um-mono" style={{ fontSize: 11, marginTop: 4 }}>
                         {t.year}{t.source === "LEGACY" ? " · legacy" : ""}
                       </div>
                     </div>

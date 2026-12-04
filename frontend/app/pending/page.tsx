@@ -8,9 +8,9 @@ import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 const ACTION_STYLE: Record<string, string> = {
-  APPROVE: "uaf-button-accent", VERIFY: "uaf-button-accent", SCORE: "uaf-button-primary",
-  FORWARD: "uaf-button-secondary", COMMENT: "uaf-button-secondary",
-  RETURN: "uaf-button-secondary", REJECT: "uaf-button-secondary",
+  APPROVE: "um-button-accent", VERIFY: "um-button-accent", SCORE: "um-button-primary",
+  FORWARD: "um-button-secondary", COMMENT: "um-button-secondary",
+  RETURN: "um-button-secondary", REJECT: "um-button-secondary",
 };
 
 export default function Pending() {
@@ -48,9 +48,9 @@ export default function Pending() {
   function aging(due?: string) {
     if (!due) return "";
     const days = Math.ceil((new Date(due).getTime() - Date.now()) / 86400000);
-    if (days < 0) return <span className="uaf-status uaf-status-overdue">overdue {-days}d</span>;
-    if (days <= 2) return <span className="uaf-status uaf-status-pending">due in {days}d</span>;
-    return <span className="uaf-status">in {days}d</span>;
+    if (days < 0) return <span className="um-status um-status-overdue">overdue {-days}d</span>;
+    if (days <= 2) return <span className="um-status um-status-pending">due in {days}d</span>;
+    return <span className="um-status">in {days}d</span>;
   }
 
   return (
@@ -62,10 +62,10 @@ export default function Pending() {
         title="My Pending"
         lede="Every item waiting on your desk. Act once — it auto-delivers to the next authority."
       />
-      <section className="uaf-section">
-        <Panel title={`Queue (${tasks.length})`} badge={<span className="uaf-status">my desk</span>}>
-          <div className="uaf-table-wrap">
-            <table className="uaf-table">
+      <section className="um-section">
+        <Panel title={`Queue (${tasks.length})`} badge={<span className="um-status">my desk</span>}>
+          <div className="um-table-wrap">
+            <table className="um-table">
               <thead>
                 <tr><th>Subject</th><th>Stage</th><th>Type</th><th>Arrived</th><th>SLA</th><th>Actions</th></tr>
               </thead>
@@ -75,30 +75,30 @@ export default function Pending() {
                     <td>
                       <strong>{t.subject_employee?.name ?? t.subject}</strong>
                       <br />
-                      <span className="uaf-muted uaf-mono" style={{ fontSize: 12 }}>
+                      <span className="um-muted um-mono" style={{ fontSize: 12 }}>
                         {t.subject_employee?.p_no ?? ""} {t.subject ?? ""}
                       </span>
                     </td>
                     <td>
                       {t.stage_label}
                       {t.on_behalf_of_name && (
-                        <span className="uaf-status uaf-status-pending" style={{ marginLeft: 8 }}>
+                        <span className="um-status um-status-pending" style={{ marginLeft: 8 }}>
                           for {t.on_behalf_of_name}
                         </span>
                       )}
                     </td>
                     <td><StatusPill status={t.doc_type} /></td>
-                    <td className="uaf-muted">{t.created_at?.slice(0, 10)}</td>
+                    <td className="um-muted">{t.created_at?.slice(0, 10)}</td>
                     <td>{aging(t.due_at)}</td>
                     <td>
                       <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
                         {t.doc_type === "SAR" && (
-                          <Link className="uaf-button uaf-button-primary uaf-btn--compact" href={`/sar?id=${t.subject_id}`}>Review</Link>
+                          <Link className="um-button um-button-primary um-btn--compact" href={`/sar?id=${t.subject_id}`}>Review</Link>
                         )}
                         {(t.allowed_actions ?? []).map((a: string) => (
                           <button
                             key={a}
-                            className={`uaf-button ${ACTION_STYLE[a] ?? "uaf-button-secondary"} uaf-btn--compact`}
+                            className={`um-button ${ACTION_STYLE[a] ?? "um-button-secondary"} um-btn--compact`}
                             disabled={acting === t.id}
                             onClick={() => act(t.id, a)}
                           >
@@ -109,12 +109,12 @@ export default function Pending() {
                       {commentFor?.startsWith(t.id) && (
                         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                           <input
-                            className="uaf-input" style={{ height: 32, minWidth: 220 }}
+                            className="um-input" style={{ height: 32, minWidth: 220 }}
                             placeholder="Reason (required)" value={comment}
                             onChange={(e) => setComment(e.target.value)}
                           />
                           <button
-                            className="uaf-button uaf-button-accent uaf-btn--compact"
+                            className="um-button um-button-accent um-btn--compact"
                             disabled={!comment || acting === t.id}
                             onClick={async () => {
                               setCommentFor(null);
@@ -127,16 +127,16 @@ export default function Pending() {
                   </tr>
                 ))}
                 {tasks.length === 0 && (
-                  <tr><td colSpan={6} className="uaf-muted">Nothing pending on your desk.</td></tr>
+                  <tr><td colSpan={6} className="um-muted">Nothing pending on your desk.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
         </Panel>
       </section>
-      <footer className="uaf-footer">
+      <footer className="um-footer">
         <span>UNI-MASS — My Pending inbox</span>
-        <span className="uaf-footer-links"><Link href="/">Dashboard</Link></span>
+        <span className="um-footer-links"><Link href="/">Dashboard</Link></span>
       </footer>
     </>
   );

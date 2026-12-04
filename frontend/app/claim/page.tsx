@@ -50,42 +50,42 @@ export default function Claim() {
 
   return (
     <>
-      <nav className="uaf-topbar">
-        <Link className="uaf-brand" href="/login">
-          <span className="uaf-brand-mark" />
+      <nav className="um-topbar">
+        <Link className="um-brand" href="/login">
+          <span className="um-brand-mark" />
           <span>UNI-MASS</span>
         </Link>
         <ThemeSwitch />
       </nav>
-      <div className="uaf-auth-wrap">
-        <div className="uaf-panel uaf-auth-card">
-          <div className="uaf-panel-header">
-            <h3 className="uaf-panel-title">Claim your account</h3>
-            <span className="uaf-status">{step === "start" ? "step 1/2" : step === "verify" ? "step 2/2" : "done"}</span>
+      <div className="um-auth-wrap">
+        <div className="um-panel um-auth-card">
+          <div className="um-panel-header">
+            <h3 className="um-panel-title">Claim your account</h3>
+            <span className="um-status">{step === "start" ? "step 1/2" : step === "verify" ? "step 2/2" : "done"}</span>
           </div>
-          <div className="uaf-panel-body">
+          <div className="um-panel-body">
             {step === "start" && (
               <form onSubmit={start}>
-                <div className="uaf-field"><label>P.No (employee number)</label><input className="uaf-input" required value={form.p_no} onChange={set("p_no")} placeholder="e.g. 36395" /></div>
-                <div className="uaf-field"><label>CNIC</label><input className="uaf-input" required value={form.cnic} onChange={set("cnic")} placeholder="#####-#######-#" /></div>
-                <div className="uaf-field"><label>Email</label><input className="uaf-input" type="email" required value={form.email} onChange={set("email")} /></div>
-                {error && <div className="uaf-alert uaf-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
-                <button className="uaf-button uaf-button-primary" style={{ width: "100%" }}>Send verification code</button>
+                <div className="um-field"><label>P.No (employee number)</label><input className="um-input" required value={form.p_no} onChange={set("p_no")} placeholder="e.g. 36395" /></div>
+                <div className="um-field"><label>CNIC</label><input className="um-input" required value={form.cnic} onChange={set("cnic")} placeholder="#####-#######-#" /></div>
+                <div className="um-field"><label>Email</label><input className="um-input" type="email" required value={form.email} onChange={set("email")} /></div>
+                {error && <div className="um-alert um-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
+                <button className="um-button um-button-primary" style={{ width: "100%" }}>Send verification code</button>
               </form>
             )}
             {step === "verify" && (
               <form onSubmit={verify}>
-                <div className="uaf-alert uaf-alert-success" style={{ marginBottom: 14 }}>{msg}</div>
-                <div className="uaf-field"><label>Verification code</label><input className="uaf-input" required value={form.code} onChange={set("code")} placeholder="6-digit code" /></div>
-                <div className="uaf-field"><label>Set password</label><input className="uaf-input" type="password" required minLength={8} value={form.password} onChange={set("password")} /></div>
-                {error && <div className="uaf-alert uaf-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
-                <button className="uaf-button uaf-button-primary" style={{ width: "100%" }}>Create account</button>
+                <div className="um-alert um-alert-success" style={{ marginBottom: 14 }}>{msg}</div>
+                <div className="um-field"><label>Verification code</label><input className="um-input" required value={form.code} onChange={set("code")} placeholder="6-digit code" /></div>
+                <div className="um-field"><label>Set password</label><input className="um-input" type="password" required minLength={8} value={form.password} onChange={set("password")} /></div>
+                {error && <div className="um-alert um-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
+                <button className="um-button um-button-primary" style={{ width: "100%" }}>Create account</button>
               </form>
             )}
             {step === "done" && (
               <>
-                <div className="uaf-alert uaf-alert-success" style={{ marginBottom: 14 }}>Account created and linked to your employee record.</div>
-                <Link className="uaf-button uaf-button-primary" style={{ width: "100%" }} href="/login">Sign in</Link>
+                <div className="um-alert um-alert-success" style={{ marginBottom: 14 }}>Account created and linked to your employee record.</div>
+                <Link className="um-button um-button-primary" style={{ width: "100%" }} href="/login">Sign in</Link>
               </>
             )}
           </div>

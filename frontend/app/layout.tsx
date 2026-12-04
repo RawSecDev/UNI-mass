@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-uaf-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-um-theme="dark" suppressHydrationWarning>
       <body>
         <ThemeScript />
-        <div className="uaf-shell">
+        <div className="um-shell">
           <Sidenav />
           {children}
         </div>

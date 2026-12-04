@@ -82,8 +82,8 @@ export default function Oric() {
         title="Research activity, appraisal-ready."
         lede="Record once, verify once. Only verified activity feeds your SAR and KPI dashboards."
       />
-      <section className="uaf-section">
-        <div className="uaf-grid uaf-grid-4">
+      <section className="um-section">
+        <div className="um-grid um-grid-4">
           <Kpi label="Verified" value={tallies.VERIFIED} detail="Feeds SAR automatically." />
           <Kpi label="Claimed — pending verify" value={tallies.CLAIMED} detail="With verification office." />
           <Kpi label="Rejected" value={tallies.REJECTED} detail="Fix & resubmit." />
@@ -91,14 +91,14 @@ export default function Oric() {
         </div>
       </section>
 
-      <section className="uaf-section">
-        <div className="uaf-stepper" style={{ marginBottom: 16, flexWrap: "wrap" }}>
+      <section className="um-section">
+        <div className="um-stepper" style={{ marginBottom: 16, flexWrap: "wrap" }}>
           {REGISTERS.map((r) => (
-            <button key={r.key} className="uaf-step" data-state={reg.key === r.key ? "active" : "idle"} onClick={() => setReg(r)}>
-              <span className="uaf-step-dot" />
+            <button key={r.key} className="um-step" data-state={reg.key === r.key ? "active" : "idle"} onClick={() => setReg(r)}>
+              <span className="um-step-dot" />
               {r.label}
               {counts[r.model] ? (
-                <span className="uaf-status uaf-status-pending">{counts[r.model]}</span>
+                <span className="um-status um-status-pending">{counts[r.model]}</span>
               ) : null}
             </button>
           ))}
@@ -106,10 +106,10 @@ export default function Oric() {
 
         <Panel
           title={reg.label}
-          badge={<span className="uaf-status">{rows.length} records</span>}
+          badge={<span className="um-status">{rows.length} records</span>}
         >
-          <div className="uaf-table-wrap">
-            <table className="uaf-table">
+          <div className="um-table-wrap">
+            <table className="um-table">
               <thead>
                 <tr>
                   {officer && <th>Faculty</th>}
@@ -120,23 +120,23 @@ export default function Oric() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    {officer && <td>{r.employee_name}<br /><span className="uaf-muted uaf-mono" style={{ fontSize: 11 }}>{r.p_no}</span></td>}
+                    {officer && <td>{r.employee_name}<br /><span className="um-muted um-mono" style={{ fontSize: 11 }}>{r.p_no}</span></td>}
                     {reg.columns.filter((c) => c !== "status").map((c) => <td key={c}>{cell(r, c)}</td>)}
                     <td>
                       <StatusPill status={r.status} />
                       {r.status === "REJECTED" && r.rejection_reason && (
-                        <div className="uaf-muted" style={{ fontSize: 11, marginTop: 4 }}>{r.rejection_reason}</div>
+                        <div className="um-muted" style={{ fontSize: 11, marginTop: 4 }}>{r.rejection_reason}</div>
                       )}
                     </td>
                     <td>
                       <span style={{ display: "inline-flex", gap: 6 }}>
                         {!officer && ["DRAFT", "REJECTED"].includes(r.status) && (
-                          <button className="uaf-button uaf-button-accent uaf-btn--compact" onClick={() => call(r.id, "submit")}>Submit</button>
+                          <button className="um-button um-button-accent um-btn--compact" onClick={() => call(r.id, "submit")}>Submit</button>
                         )}
                         {officer && r.status === "CLAIMED" && (
                           <>
-                            <button className="uaf-button uaf-button-accent uaf-btn--compact" onClick={() => call(r.id, "verify")}>Verify</button>
-                            <button className="uaf-button uaf-button-secondary uaf-btn--compact"
+                            <button className="um-button um-button-accent um-btn--compact" onClick={() => call(r.id, "verify")}>Verify</button>
+                            <button className="um-button um-button-secondary um-btn--compact"
                               onClick={() => { const reason = prompt("Rejection reason:"); if (reason) call(r.id, "reject", { reason }); }}>
                               Reject
                             </button>
@@ -147,26 +147,26 @@ export default function Oric() {
                   </tr>
                 ))}
                 {rows.length === 0 && (
-                  <tr><td colSpan={reg.columns.length + 2} className="uaf-muted">No records in this register yet.</td></tr>
+                  <tr><td colSpan={reg.columns.length + 2} className="um-muted">No records in this register yet.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
 
-          <div className="uaf-actions" style={{ marginTop: 16 }}>
-            {msg && <span className="uaf-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
+          <div className="um-actions" style={{ marginTop: 16 }}>
+            {msg && <span className="um-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
             {!officer && hasEmployee === true && !showForm && (
-              <button className="uaf-button uaf-button-primary" onClick={() => setShowForm(true)}>+ New record</button>
+              <button className="um-button um-button-primary" onClick={() => setShowForm(true)}>+ New record</button>
             )}
             {!officer && hasEmployee === false && (
-              <span className="uaf-muted" style={{ fontSize: 12 }}>
+              <span className="um-muted" style={{ fontSize: 12 }}>
                 Your account has no employee profile — ORIC records are filed under a faculty/staff profile.
               </span>
             )}
           </div>
 
           {showForm && (
-            <div style={{ marginTop: 16, borderTop: "1px solid var(--uaf-gray-400)", paddingTop: 16 }}>
+            <div style={{ marginTop: 16, borderTop: "1px solid var(--um-gray-400)", paddingTop: 16 }}>
               <RegisterForm reg={reg} form={form} setForm={setForm} onSave={create} onCancel={() => setShowForm(false)} />
             </div>
           )}

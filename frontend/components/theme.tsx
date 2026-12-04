@@ -11,13 +11,13 @@ export function applyTheme(theme: string) {
         ? "light"
         : "dark"
       : theme;
-  document.documentElement.dataset.uafTheme = resolved;
+  document.documentElement.dataset.umTheme = resolved;
   localStorage.setItem(KEY, theme);
 }
 
 export function ThemeScript() {
-  // runs before hydration to avoid flash — dark is the uaf_suite default
-  const code = `(function(){try{var t=localStorage.getItem("${KEY}")||"dark";var r=t==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):t;document.documentElement.dataset.uafTheme=r;}catch(e){document.documentElement.dataset.uafTheme="dark";}})();`;
+  // runs before hydration to avoid flash — dark is the UNI-MASS default
+  const code = `(function(){try{var t=localStorage.getItem("${KEY}")||"dark";var r=t==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):t;document.documentElement.dataset.umTheme=r;}catch(e){document.documentElement.dataset.umTheme="dark";}})();`;
   return <script dangerouslySetInnerHTML={{ __html: code }} />;
 }
 
@@ -33,13 +33,13 @@ export function ThemeSwitch() {
     setTheme(localStorage.getItem(KEY) || "dark");
   }, []);
   return (
-    <span data-uaf-theme-slot>
-      <span className="uaf-theme-switch" role="group" aria-label="Theme">
+    <span data-um-theme-slot>
+      <span className="um-theme-switch" role="group" aria-label="Theme">
         {OPTIONS.map((o) => (
           <button
             key={o.key}
             type="button"
-            className="uaf-theme-option"
+            className="um-theme-option"
             aria-pressed={theme === o.key}
             title={o.label}
             onClick={() => {

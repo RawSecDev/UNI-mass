@@ -14,7 +14,7 @@ Custom build. **No Frappe.** Backend: Django 6 + DRF (`backend/`, port 8001 — 
 - Django version resolved: 6.1.x on Python 3.14.
 
 ## Rules
-- Theme: reuse `--uaf-*` CSS tokens in `frontend/app/globals.css` (ported from uaf_portal.css). Dark is default; `data-uaf-theme="dark|light"` + localStorage `unimass_theme`.
+- Theme: reuse `--um-*` CSS tokens in `frontend/app/globals.css` (ported from portal.css). Dark is default; `data-um-theme="dark|light"` + localStorage `unimass_theme`.
 - Sensitive fields (CNIC, NTN, bank) — mask in list serializers; never log; encrypt at rest before production.
 - Evidence files are private only — authorization-checked endpoints, never public `/media/` links.
 - Audit: `apps.audit.AuditEntry` is append-only and hash-chained — never update/delete rows.

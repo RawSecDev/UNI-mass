@@ -53,9 +53,9 @@ export default function Profile() {
   const missing: string[] = emp?.completeness?.missing ?? [];
 
   const ro = (label: string, value: any, master = false) => (
-    <div className="uaf-field" key={label}>
-      <label>{label}{master && <span className="uaf-status" style={{ marginLeft: 8 }}>master</span>}</label>
-      <input className="uaf-input" defaultValue={value ?? ""} readOnly />
+    <div className="um-field" key={label}>
+      <label>{label}{master && <span className="um-status" style={{ marginLeft: 8 }}>master</span>}</label>
+      <input className="um-input" defaultValue={value ?? ""} readOnly />
     </div>
   );
 
@@ -98,31 +98,31 @@ export default function Profile() {
         title="My Profile"
         lede="Fill once — every form prefills from here. Master-owned fields are read-only; request changes through HR."
       />
-      <section className="uaf-section">
-        <div className="uaf-stepper" style={{ marginBottom: 24 }}>
+      <section className="um-section">
+        <div className="um-stepper" style={{ marginBottom: 24 }}>
           {STEPS.map((s, i) => (
             <button
               key={s.key}
-              className="uaf-step"
+              className="um-step"
               data-state={i === step ? "active" : i < step ? "done" : "idle"}
               onClick={() => setStep(i)}
             >
-              <span className="uaf-step-dot" />
+              <span className="um-step-dot" />
               {s.label}
             </button>
           ))}
-          <span style={{ marginLeft: "auto", alignSelf: "center" }} className="uaf-mono uaf-muted">
+          <span style={{ marginLeft: "auto", alignSelf: "center" }} className="um-mono um-muted">
             {completeness}% complete
           </span>
         </div>
 
-        {msg && <p className="uaf-muted" style={{ marginBottom: 12 }}>{msg}</p>}
+        {msg && <p className="um-muted" style={{ marginBottom: 12 }}>{msg}</p>}
 
-        <div className="uaf-grid uaf-grid-2">
-          <Panel title={`${STEPS[step].label} details`} badge={<span className="uaf-status">fill once</span>} padded>
-            {!emp && !noEmp && <p className="uaf-muted">Loading profile…</p>}
+        <div className="um-grid um-grid-2">
+          <Panel title={`${STEPS[step].label} details`} badge={<span className="um-status">fill once</span>} padded>
+            {!emp && !noEmp && <p className="um-muted">Loading profile…</p>}
             {noEmp && (
-              <p className="uaf-muted">
+              <p className="um-muted">
                 No employee record is linked to this account — the profile wizard is
                 for faculty and staff. Your access comes from admin/authority roles.
               </p>
@@ -143,18 +143,18 @@ export default function Profile() {
             {emp && STEPS[step].key === "quals" && (
               <>
                 {(emp.qualifications ?? []).map((r: any) => (
-                  <div key={r.id} className="uaf-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
+                  <div key={r.id} className="um-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
                     <span style={{ flex: 1 }}>{r.degree}{r.institute ? ` — ${r.institute}` : ""}{r.year ? ` (${r.year})` : ""}</span>
-                    <button className="uaf-button uaf-button-secondary" onClick={() => delRow("qualifications", r.id)}>×</button>
+                    <button className="um-button um-button-secondary" onClick={() => delRow("qualifications", r.id)}>×</button>
                   </div>
                 ))}
-                <div className="uaf-grid uaf-grid-2">
-                  <input className="uaf-input" placeholder="Degree" value={q.degree} onChange={(e) => setQ({ ...q, degree: e.target.value })} />
-                  <input className="uaf-input" placeholder="Field" value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value })} />
-                  <input className="uaf-input" placeholder="Institute" value={q.institute} onChange={(e) => setQ({ ...q, institute: e.target.value })} />
-                  <input className="uaf-input" placeholder="Year" value={q.year} onChange={(e) => setQ({ ...q, year: e.target.value })} />
+                <div className="um-grid um-grid-2">
+                  <input className="um-input" placeholder="Degree" value={q.degree} onChange={(e) => setQ({ ...q, degree: e.target.value })} />
+                  <input className="um-input" placeholder="Field" value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value })} />
+                  <input className="um-input" placeholder="Institute" value={q.institute} onChange={(e) => setQ({ ...q, institute: e.target.value })} />
+                  <input className="um-input" placeholder="Year" value={q.year} onChange={(e) => setQ({ ...q, year: e.target.value })} />
                 </div>
-                <button className="uaf-button uaf-button-primary" style={{ marginTop: 10 }}
+                <button className="um-button um-button-primary" style={{ marginTop: 10 }}
                   onClick={() => addRow("qualifications", q, () => setQ({ degree: "", field: "", institute: "", year: "" }))}>
                   Add qualification
                 </button>
@@ -163,18 +163,18 @@ export default function Profile() {
             {emp && STEPS[step].key === "exp" && (
               <>
                 {(emp.experiences ?? []).map((r: any) => (
-                  <div key={r.id} className="uaf-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
+                  <div key={r.id} className="um-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
                     <span style={{ flex: 1 }}>{r.post} — {r.organization}{r.from_date ? ` (${r.from_date} → ${r.to_date ?? "present"})` : ""}</span>
-                    <button className="uaf-button uaf-button-secondary" onClick={() => delRow("experiences", r.id)}>×</button>
+                    <button className="um-button um-button-secondary" onClick={() => delRow("experiences", r.id)}>×</button>
                   </div>
                 ))}
-                <div className="uaf-grid uaf-grid-2">
-                  <input className="uaf-input" placeholder="Organization" value={x.organization} onChange={(e) => setX({ ...x, organization: e.target.value })} />
-                  <input className="uaf-input" placeholder="Post" value={x.post} onChange={(e) => setX({ ...x, post: e.target.value })} />
-                  <input className="uaf-input" type="date" value={x.from_date} onChange={(e) => setX({ ...x, from_date: e.target.value })} />
-                  <input className="uaf-input" type="date" value={x.to_date} onChange={(e) => setX({ ...x, to_date: e.target.value })} />
+                <div className="um-grid um-grid-2">
+                  <input className="um-input" placeholder="Organization" value={x.organization} onChange={(e) => setX({ ...x, organization: e.target.value })} />
+                  <input className="um-input" placeholder="Post" value={x.post} onChange={(e) => setX({ ...x, post: e.target.value })} />
+                  <input className="um-input" type="date" value={x.from_date} onChange={(e) => setX({ ...x, from_date: e.target.value })} />
+                  <input className="um-input" type="date" value={x.to_date} onChange={(e) => setX({ ...x, to_date: e.target.value })} />
                 </div>
-                <button className="uaf-button uaf-button-primary" style={{ marginTop: 10 }}
+                <button className="um-button um-button-primary" style={{ marginTop: 10 }}
                   onClick={() => addRow("experiences", x, () => setX({ organization: "", post: "", from_date: "", to_date: "" }))}>
                   Add experience
                 </button>
@@ -183,39 +183,39 @@ export default function Profile() {
             {emp && STEPS[step].key === "contact" && (
               <>
                 {ro("Official email", emp.official_email, true)}
-                <div className="uaf-field">
-                  <label>Personal email <span className="uaf-status" style={{ marginLeft: 8 }}>self</span></label>
-                  <input className="uaf-input" value={edit.personal_email} onChange={(e) => setEdit({ ...edit, personal_email: e.target.value })} />
+                <div className="um-field">
+                  <label>Personal email <span className="um-status" style={{ marginLeft: 8 }}>self</span></label>
+                  <input className="um-input" value={edit.personal_email} onChange={(e) => setEdit({ ...edit, personal_email: e.target.value })} />
                 </div>
-                <div className="uaf-field">
-                  <label>Cell <span className="uaf-status" style={{ marginLeft: 8 }}>self</span></label>
-                  <input className="uaf-input" value={edit.cell} onChange={(e) => setEdit({ ...edit, cell: e.target.value })} />
+                <div className="um-field">
+                  <label>Cell <span className="um-status" style={{ marginLeft: 8 }}>self</span></label>
+                  <input className="um-input" value={edit.cell} onChange={(e) => setEdit({ ...edit, cell: e.target.value })} />
                 </div>
                 {ro("CNIC", emp.cnic, true)}
                 {ro("NTN", emp.ntn)}
-                <button className="uaf-button uaf-button-primary" style={{ marginTop: 10 }} onClick={saveContact}>Save contact details</button>
+                <button className="um-button um-button-primary" style={{ marginTop: 10 }} onClick={saveContact}>Save contact details</button>
               </>
             )}
             {emp && STEPS[step].key === "review" && (
               <>
-                <div className="uaf-progress" style={{ marginBottom: 14 }}>
+                <div className="um-progress" style={{ marginBottom: 14 }}>
                   <span style={{ width: `${completeness}%` }} />
                 </div>
-                <p className="uaf-muted">
+                <p className="um-muted">
                   Profile is {completeness}% complete.
                   {missing.length > 0 && <> Missing for SAR submission: <b>{missing.join(", ")}</b>.</>}
                   {missing.length === 0 && " All required sections complete — SAR submission unlocked."}
                 </p>
               </>
             )}
-            <div className="uaf-actions">
-              <button className="uaf-button uaf-button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-              <button className="uaf-button uaf-button-primary" disabled={step === STEPS.length - 1} onClick={() => setStep(step + 1)}>Next</button>
+            <div className="um-actions">
+              <button className="um-button um-button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+              <button className="um-button um-button-primary" disabled={step === STEPS.length - 1} onClick={() => setStep(step + 1)}>Next</button>
             </div>
           </Panel>
 
           <div>
-            <Panel title="Employment" badge={<span className="uaf-status">master record</span>} padded>
+            <Panel title="Employment" badge={<span className="um-status">master record</span>} padded>
               {emp ? (
                 <>
                   {ro("Department / unit", emp.org_unit_name, true)}
@@ -224,32 +224,32 @@ export default function Profile() {
                   {ro("Verified", emp.verified_at ? new Date(emp.verified_at).toLocaleDateString() : "pending")}
                 </>
               ) : (
-                <p className="uaf-muted">—</p>
+                <p className="um-muted">—</p>
               )}
             </Panel>
 
-            <Panel title="Request a master-field change" badge={<span className="uaf-status">via HR</span>} padded>
-              <div className="uaf-field">
+            <Panel title="Request a master-field change" badge={<span className="um-status">via HR</span>} padded>
+              <div className="um-field">
                 <label>Field</label>
-                <select className="uaf-input" value={cr.field} onChange={(e) => setCr({ ...cr, field: e.target.value })}>
+                <select className="um-input" value={cr.field} onChange={(e) => setCr({ ...cr, field: e.target.value })}>
                   {MASTER_FIELDS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
                 </select>
               </div>
-              <div className="uaf-field">
+              <div className="um-field">
                 <label>New value</label>
-                <input className="uaf-input" value={cr.new_value} onChange={(e) => setCr({ ...cr, new_value: e.target.value })} />
+                <input className="um-input" value={cr.new_value} onChange={(e) => setCr({ ...cr, new_value: e.target.value })} />
               </div>
-              <div className="uaf-field">
+              <div className="um-field">
                 <label>Reason</label>
-                <input className="uaf-input" value={cr.reason} onChange={(e) => setCr({ ...cr, reason: e.target.value })} />
+                <input className="um-input" value={cr.reason} onChange={(e) => setCr({ ...cr, reason: e.target.value })} />
               </div>
-              <button className="uaf-button uaf-button-primary" onClick={submitCr}>Send to HR</button>
+              <button className="um-button um-button-primary" onClick={submitCr}>Send to HR</button>
               {requests.length > 0 && (
                 <div style={{ marginTop: 14 }}>
                   {requests.slice(0, 5).map((r: any) => (
-                    <div key={r.id} className="uaf-row" style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-                      <span style={{ flex: 1 }} className="uaf-muted">{r.field} → {r.new_value}</span>
-                      <span className="uaf-status">{r.approved === null ? "pending" : r.approved ? "approved" : "rejected"}</span>
+                    <div key={r.id} className="um-row" style={{ display: "flex", gap: 8, marginBottom: 6 }}>
+                      <span style={{ flex: 1 }} className="um-muted">{r.field} → {r.new_value}</span>
+                      <span className="um-status">{r.approved === null ? "pending" : r.approved ? "approved" : "rejected"}</span>
                     </div>
                   ))}
                 </div>

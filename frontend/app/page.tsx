@@ -74,7 +74,7 @@ export default function Dashboard() {
               {d?.posts?.length > 0 && (
                 <>
                   <br />
-                  <span className="uaf-status uaf-status-verified">
+                  <span className="um-status um-status-verified">
                     {d.posts.map((p: any) => p.title).join(" · ")}
                   </span>
                 </>
@@ -84,14 +84,14 @@ export default function Dashboard() {
         }
         actions={
           <>
-            {isFaculty && <Link className="uaf-button uaf-button-primary" href="/sar">Continue SAR</Link>}
-            <Link className="uaf-button uaf-button-secondary" href="/pending">My Pending</Link>
+            {isFaculty && <Link className="um-button um-button-primary" href="/sar">Continue SAR</Link>}
+            <Link className="um-button um-button-secondary" href="/pending">My Pending</Link>
           </>
         }
       />
 
-      <section className="uaf-section">
-        <div className="uaf-grid uaf-grid-4">
+      <section className="um-section">
+        <div className="um-grid um-grid-4">
           <Kpi label="Pending on my desk" value={d?.pending_count ?? "—"} detail="Items awaiting your action." />
           <Kpi label="SAR status" value={sar ? <StatusPill status={sar.status} /> : "—"} detail={sar ? `${sar.cycle_name}` : "No SAR yet."} />
           <Kpi label="Claimed / Verified" value={sar ? `${claimed.toFixed(0)} / ${verifiedGrand.toFixed(0)}` : "—"} detail="Marks so far (of 100)." />
@@ -101,19 +101,19 @@ export default function Dashboard() {
 
       {/* ---------- AUTHORITY DESK ---------- */}
       {isAuthority && (
-        <section className="uaf-section">
-          <div className="uaf-section-header">
+        <section className="um-section">
+          <div className="um-section-header">
             <div>
               <h2>Authority desk</h2>
-              <p className="uaf-section-note">
+              <p className="um-section-note">
                 {d?.posts?.map((p: any) => `${p.title} — ${p.org_unit}`).join(" · ") || "SARs routed to you."}
               </p>
             </div>
-            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/pending">Open inbox</Link>
+            <Link className="um-button um-button-secondary um-btn--compact" href="/pending">Open inbox</Link>
           </div>
-          <Panel title="SARs awaiting my action" badge={<span className="uaf-status">{d?.desk_sars?.length ?? 0} on desk</span>}>
-            <div className="uaf-table-wrap">
-              <table className="uaf-table">
+          <Panel title="SARs awaiting my action" badge={<span className="um-status">{d?.desk_sars?.length ?? 0} on desk</span>}>
+            <div className="um-table-wrap">
+              <table className="um-table">
                 <thead>
                   <tr><th>Faculty</th><th>P.No</th><th>Status</th><th>Claimed</th><th>My stage</th><th></th></tr>
                 </thead>
@@ -121,15 +121,15 @@ export default function Dashboard() {
                   {(d?.inbox ?? []).map((t: any) => (
                     <tr key={t.id}>
                       <td>{t.subject_employee?.name ?? "—"}</td>
-                      <td className="uaf-mono">{t.subject_employee?.p_no ?? "—"}</td>
+                      <td className="um-mono">{t.subject_employee?.p_no ?? "—"}</td>
                       <td><StatusPill status={t.doc_type} /></td>
-                      <td className="uaf-muted uaf-mono">{t.subject?.split("·").pop()?.trim()}</td>
+                      <td className="um-muted um-mono">{t.subject?.split("·").pop()?.trim()}</td>
                       <td>{t.stage_label}</td>
-                      <td><Link className="uaf-button uaf-button-accent uaf-btn--compact" href={`/sar?id=${t.subject_id}`}>Review</Link></td>
+                      <td><Link className="um-button um-button-accent um-btn--compact" href={`/sar?id=${t.subject_id}`}>Review</Link></td>
                     </tr>
                   ))}
                   {(d?.inbox ?? []).length === 0 && (
-                    <tr><td colSpan={6} className="uaf-muted">Nothing routed to you right now.</td></tr>
+                    <tr><td colSpan={6} className="um-muted">Nothing routed to you right now.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -140,23 +140,23 @@ export default function Dashboard() {
 
       {/* ---------- ORIC VERIFICATION DESK ---------- */}
       {isOric && (
-        <section className="uaf-section">
-          <div className="uaf-section-header">
+        <section className="um-section">
+          <div className="um-section-header">
             <div>
               <h2>ORIC verification queue</h2>
-              <p className="uaf-section-note">Claimed records waiting for office verification, per register.</p>
+              <p className="um-section-note">Claimed records waiting for office verification, per register.</p>
             </div>
-            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/oric">Open registers</Link>
+            <Link className="um-button um-button-secondary um-btn--compact" href="/oric">Open registers</Link>
           </div>
-          <div className="uaf-grid uaf-grid-4">
+          <div className="um-grid um-grid-4">
             {Object.entries(REGISTER_LABELS).map(([key, label]) => {
               const c = (d?.oric_counts ?? {})[key] ?? {};
               return (
-                <div className="uaf-card" key={key}>
-                  <span className="uaf-card-label">{label}</span>
-                  <span className="uaf-card-detail">
-                    <strong className="uaf-mono" style={{ fontSize: 20 }}>{c.CLAIMED ?? 0}</strong> claimed ·{" "}
-                    <span className="uaf-muted">{c.VERIFIED ?? 0} verified · {c.DRAFT ?? 0} drafts</span>
+                <div className="um-card" key={key}>
+                  <span className="um-card-label">{label}</span>
+                  <span className="um-card-detail">
+                    <strong className="um-mono" style={{ fontSize: 20 }}>{c.CLAIMED ?? 0}</strong> claimed ·{" "}
+                    <span className="um-muted">{c.VERIFIED ?? 0} verified · {c.DRAFT ?? 0} drafts</span>
                   </span>
                 </div>
               );
@@ -167,14 +167,14 @@ export default function Dashboard() {
 
       {/* ---------- SAR PIPELINE (authority + admin) ---------- */}
       {d?.sar_status_counts && (
-        <section className="uaf-section">
-          <div className="uaf-section-header">
+        <section className="um-section">
+          <div className="um-section-header">
             <div>
               <h2>SAR pipeline</h2>
-              <p className="uaf-section-note">Status of all SARs in your scope this cycle.</p>
+              <p className="um-section-note">Status of all SARs in your scope this cycle.</p>
             </div>
           </div>
-          <div className="uaf-grid uaf-grid-4">
+          <div className="um-grid um-grid-4">
             {["DRAFT", "SUBMITTED", "HOD_REVIEW", "DEAN_REVIEW", "VC_REVIEW", "LOCKED", "RETURNED"].map((s) => (
               <Kpi key={s} label={s.replace("_", " ").toLowerCase()} value={d.sar_status_counts[s] ?? 0} detail="SARs" />
             ))}
@@ -184,33 +184,33 @@ export default function Dashboard() {
 
       {/* ---------- MY PENDING (everyone) ---------- */}
       {!isAuthority && (
-        <section className="uaf-section">
-          <div className="uaf-section-header">
+        <section className="um-section">
+          <div className="um-section-header">
             <div>
               <h2>My Pending</h2>
-              <p className="uaf-section-note">Items waiting on your desk, oldest first.</p>
+              <p className="um-section-note">Items waiting on your desk, oldest first.</p>
             </div>
-            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/pending">Open inbox</Link>
+            <Link className="um-button um-button-secondary um-btn--compact" href="/pending">Open inbox</Link>
           </div>
-          <Panel title="Approval queue" badge={<span className="uaf-status">authority scope</span>}>
-            <div className="uaf-table-wrap">
-              <table className="uaf-table">
+          <Panel title="Approval queue" badge={<span className="um-status">authority scope</span>}>
+            <div className="um-table-wrap">
+              <table className="um-table">
                 <thead>
                   <tr><th>Item</th><th>Stage</th><th>Type</th><th>Due</th><th>Status</th><th></th></tr>
                 </thead>
                 <tbody>
                   {(d?.inbox ?? []).map((t: any) => (
                     <tr key={t.id}>
-                      <td className="uaf-mono">{t.subject_employee?.name ?? t.subject}</td>
+                      <td className="um-mono">{t.subject_employee?.name ?? t.subject}</td>
                       <td>{t.stage_label}</td>
                       <td>{t.doc_type}</td>
-                      <td className="uaf-muted">{t.due_at || "—"}</td>
+                      <td className="um-muted">{t.due_at || "—"}</td>
                       <td><StatusPill status={t.status} /></td>
-                      <td><Link className="uaf-button uaf-button-accent uaf-btn--compact" href="/pending">Act</Link></td>
+                      <td><Link className="um-button um-button-accent um-btn--compact" href="/pending">Act</Link></td>
                     </tr>
                   ))}
                   {(d?.inbox ?? []).length === 0 && (
-                    <tr><td colSpan={6} className="uaf-muted">Nothing pending — your desk is clear.</td></tr>
+                    <tr><td colSpan={6} className="um-muted">Nothing pending — your desk is clear.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -221,16 +221,16 @@ export default function Dashboard() {
 
       {/* ---------- FACULTY SAR ---------- */}
       {isFaculty && sar && (
-        <section className="uaf-section">
-          <div className="uaf-section-header">
+        <section className="um-section">
+          <div className="um-section-header">
             <div>
               <h2>My SAR — {sar.cycle_name}</h2>
-              <p className="uaf-section-note">Claimed vs verified marks per category (max 100).</p>
+              <p className="um-section-note">Claimed vs verified marks per category (max 100).</p>
             </div>
-            <Link className="uaf-button uaf-button-secondary uaf-btn--compact" href="/sar">Open SAR</Link>
+            <Link className="um-button um-button-secondary um-btn--compact" href="/sar">Open SAR</Link>
           </div>
-          <div className="uaf-grid uaf-grid-2">
-            <Panel title="Score breakdown" badge={<span className="uaf-badge">{verifiedGrand.toFixed(0)} / 100 verified</span>} padded>
+          <div className="um-grid um-grid-2">
+            <Panel title="Score breakdown" badge={<span className="um-badge">{verifiedGrand.toFixed(0)} / 100 verified</span>} padded>
               {sectionKeys.map((k) => {
                 const sec = breakdown.sections[k];
                 const secVerified = Object.entries(breakdown.params ?? {})
@@ -240,33 +240,33 @@ export default function Dashboard() {
                   <div key={k} style={{ marginBottom: 14 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                       <span style={{ fontWeight: 550 }}>
-                        <span className="uaf-mono" style={{ marginRight: 8 }}>{k}</span>
+                        <span className="um-mono" style={{ marginRight: 8 }}>{k}</span>
                         {sar.template.sections.find((s: any) => s.key === k)?.title ?? ""}
                       </span>
-                      <span className="uaf-muted uaf-mono" style={{ fontSize: 12 }}>
+                      <span className="um-muted um-mono" style={{ fontSize: 12 }}>
                         {sec.claimed?.toFixed(1)} / {Math.min(secVerified, sec.max).toFixed(1)} of {sec.max}
                       </span>
                     </div>
-                    <div className="uaf-progress">
+                    <div className="um-progress">
                       <span style={{ width: `${((sec.claimed / (sec.max || 1)) * 100).toFixed(0)}%` }} />
                     </div>
                   </div>
                 );
               })}
-              <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--uaf-gray-400)", paddingTop: 12, fontWeight: 650 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--um-gray-400)", paddingTop: 12, fontWeight: 650 }}>
                 <span>Grand total</span>
-                <span className="uaf-mono">{claimed.toFixed(1)} / {verifiedGrand.toFixed(1)} of 100</span>
+                <span className="um-mono">{claimed.toFixed(1)} / {verifiedGrand.toFixed(1)} of 100</span>
               </div>
             </Panel>
             <Panel title="Outcome" badge={<StatusPill status={sar.status} />}>
-              <div className="uaf-table-wrap">
-                <table className="uaf-table">
+              <div className="um-table-wrap">
+                <table className="um-table">
                   <tbody>
                     <tr><td>Grade</td><td><strong>{sar.grade_label || "—"}</strong></td></tr>
                     <tr><td>Increment eligible</td><td>{sar.increment_eligible === null ? "—" : sar.increment_eligible ? "Yes" : "No"}</td></tr>
                     <tr><td>Appreciation letter</td><td>{sar.appreciation_letter ? "Yes" : "—"}</td></tr>
                     <tr><td>Extra increment</td><td>{sar.extra_increment ? "Yes" : "—"}</td></tr>
-                    <tr><td>Submitted</td><td className="uaf-muted">{sar.submitted_at?.slice(0, 10) ?? "not yet"}</td></tr>
+                    <tr><td>Submitted</td><td className="um-muted">{sar.submitted_at?.slice(0, 10) ?? "not yet"}</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -275,9 +275,9 @@ export default function Dashboard() {
         </section>
       )}
 
-      <footer className="uaf-footer">
+      <footer className="um-footer">
         <span>UNI-MASS — University Management, Appraisal &amp; Services Suite</span>
-        <span className="uaf-footer-links">
+        <span className="um-footer-links">
           <Link href="/sar">SAR</Link>
           <Link href="/oric">ORIC</Link>
           <Link href="/admin">Admin</Link>

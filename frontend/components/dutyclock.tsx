@@ -61,8 +61,8 @@ export function DutyClock() {
         padding: "5px 11px", borderRadius: 999,
         fontFamily: "Geist Mono, monospace", fontSize: 12.5, fontWeight: 700,
         letterSpacing: 0.4, flexShrink: 0,
-        background: over ? "var(--uaf-gray-200, rgba(128,128,128,.15))" : "linear-gradient(180deg, rgba(255,200,80,.32), rgba(255,174,0,.24))",
-        border: over ? "1.5px solid var(--uaf-gray-400, rgba(128,128,128,.4))" : "1.5px solid #e6a700",
+        background: over ? "var(--um-gray-200, rgba(128,128,128,.15))" : "linear-gradient(180deg, rgba(255,200,80,.32), rgba(255,174,0,.24))",
+        border: over ? "1.5px solid var(--um-gray-400, rgba(128,128,128,.4))" : "1.5px solid #e6a700",
         color: "inherit",
         boxShadow: over ? "none" : "0 0 10px rgba(255,190,60,.3)",
       }}>

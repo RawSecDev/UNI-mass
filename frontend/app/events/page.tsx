@@ -48,17 +48,17 @@ function RegisterBlock({ regKey, editable, onChanged }: { regKey: string; editab
   };
 
   return (
-    <div style={{ marginTop: 20, borderTop: "1px solid var(--uaf-gray-400)", paddingTop: 14 }}>
+    <div style={{ marginTop: 20, borderTop: "1px solid var(--um-gray-400)", paddingTop: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
         <strong style={{ fontSize: 14 }}>{reg.label}</strong>
-        <span className="uaf-status">{rows.length} records</span>
+        <span className="um-status">{rows.length} records</span>
         {editable && !showForm && (
-          <button className="uaf-button uaf-button-secondary uaf-btn--compact"
+          <button className="um-button um-button-secondary um-btn--compact"
             style={{ marginLeft: "auto" }} onClick={() => setShowForm(true)}>+ Add record</button>
         )}
       </div>
-      <div className="uaf-table-wrap">
-        <table className="uaf-table">
+      <div className="um-table-wrap">
+        <table className="um-table">
           <thead>
             <tr>
               {reg.columns.filter((c) => c !== "status").map((c) => <th key={c}>{c.replace(/_/g, " ")}</th>)}
@@ -69,23 +69,23 @@ function RegisterBlock({ regKey, editable, onChanged }: { regKey: string; editab
             {rows.map((r) => (
               <tr key={r.id}>
                 {reg.columns.filter((c) => c !== "status").map((c) => <td key={c}>{cell(r, c)}</td>)}
-                <td><span className={`uaf-status${r.status === "VERIFIED" ? " uaf-status-verified" : ""}`}>{r.status}</span></td>
+                <td><span className={`um-status${r.status === "VERIFIED" ? " um-status-verified" : ""}`}>{r.status}</span></td>
                 <td>
                   {editable && ["DRAFT", "REJECTED"].includes(r.status) && (
-                    <button className="uaf-button uaf-button-accent uaf-btn--compact" onClick={() => call(r.id, "submit")}>Submit</button>
+                    <button className="um-button um-button-accent um-btn--compact" onClick={() => call(r.id, "submit")}>Submit</button>
                   )}
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={reg.columns.length + 1} className="uaf-muted">No records yet.</td></tr>
+              <tr><td colSpan={reg.columns.length + 1} className="um-muted">No records yet.</td></tr>
             )}
           </tbody>
         </table>
       </div>
-      {msg && <p className="uaf-muted" style={{ fontSize: 12, marginTop: 6 }}>{msg}</p>}
+      {msg && <p className="um-muted" style={{ fontSize: 12, marginTop: 6 }}>{msg}</p>}
       {showForm && (
-        <div style={{ marginTop: 12, borderTop: "1px dashed var(--uaf-gray-400)", paddingTop: 12 }}>
+        <div style={{ marginTop: 12, borderTop: "1px dashed var(--um-gray-400)", paddingTop: 12 }}>
           <RegisterForm reg={reg} form={form} setForm={setForm} onSave={create} onCancel={() => setShowForm(false)} />
         </div>
       )}
@@ -226,26 +226,26 @@ export default function EventsPage() {
         title="Your activity, organized by SAR section."
         lede="Enter records and figures once — the SAR proforma auto-calculates from verified data. Only ORIC-verified records count."
       />
-      <section className="uaf-section">
+      <section className="um-section">
         {noSar && (
           <Panel title="No appraisal record" padded>
-            <p className="uaf-muted">No SAR exists for your account yet. Data entry applies to faculty/staff with an appraisal cycle.</p>
+            <p className="um-muted">No SAR exists for your account yet. Data entry applies to faculty/staff with an appraisal cycle.</p>
           </Panel>
         )}
         {sar && (
           <>
-            <div className="uaf-stepper" style={{ marginBottom: 16, flexWrap: "nowrap" }}>
+            <div className="um-stepper" style={{ marginBottom: 16, flexWrap: "nowrap" }}>
               {sections.map((s) => {
                 const sc = secScore(s.key);
                 return (
-                  <button key={s.key} className="uaf-step" data-state={tab === s.key ? "active" : "idle"}
+                  <button key={s.key} className="um-step" data-state={tab === s.key ? "active" : "idle"}
                     onClick={() => setTab(s.key)}
                     style={{ flex: "1 1 0", minWidth: 0, padding: "8px 10px" }}>
-                    <span className="uaf-step-dot" style={{ flexShrink: 0 }} />
+                    <span className="um-step-dot" style={{ flexShrink: 0 }} />
                     <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {s.title}
                     </span>
-                    <span className="uaf-status" style={{ marginLeft: 6, flexShrink: 0 }}>
+                    <span className="um-status" style={{ marginLeft: 6, flexShrink: 0 }}>
                       {sc ? `${Number(sc.claimed).toFixed(1)}/${sc.max ?? s.max_marks ?? "—"}` : "—"}
                     </span>
                   </button>
@@ -256,11 +256,11 @@ export default function EventsPage() {
             {sec && (
               <Panel
                 title={sec.title}
-                badge={<span className="uaf-status">{editable ? "editable" : sar.status.toLowerCase()}</span>}
+                badge={<span className="um-status">{editable ? "editable" : sar.status.toLowerCase()}</span>}
                 padded
               >
-                <div className="uaf-table-wrap">
-                  <table className="uaf-table">
+                <div className="um-table-wrap">
+                  <table className="um-table">
                     <thead>
                       <tr>
                         <th style={{ maxWidth: 420 }}>Parameter</th>
@@ -280,19 +280,19 @@ export default function EventsPage() {
                           <tr key={p.id}>
                             <td style={{ maxWidth: 420 }}>
                               {p.label}
-                              {p.requires_evidence && <span className="uaf-status" style={{ marginLeft: 8 }}>evidence</span>}
-                              {p.rule?.note && <div className="uaf-muted" style={{ fontSize: 11, marginTop: 2 }}>{p.rule.note}</div>}
+                              {p.requires_evidence && <span className="um-status" style={{ marginLeft: 8 }}>evidence</span>}
+                              {p.rule?.note && <div className="um-muted" style={{ fontSize: 11, marginTop: 2 }}>{p.rule.note}</div>}
                               <EvidenceChips items={v.evidence} canManage={editable} onRemove={removeEvidence} />
                               {editable && (p.requires_evidence || (v.evidence?.length ?? 0) > 0) && (
                                 <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-                                  <label className="uaf-button uaf-button-secondary"
+                                  <label className="um-button um-button-secondary"
                                     style={{ cursor: "pointer", minHeight: 22, padding: "0 7px", fontSize: 11, lineHeight: 1 }}
                                     title="Attach file evidence">
                                     📎
                                     <input type="file" hidden
                                       onChange={(e) => e.target.files?.[0] && uploadEvidence(p.id, e.target.files[0])} />
                                   </label>
-                                  <button className="uaf-button uaf-button-secondary"
+                                  <button className="um-button um-button-secondary"
                                     style={{ minHeight: 22, padding: "0 7px", fontSize: 11, lineHeight: 1 }}
                                     title="Attach external link (DOI, LMS, journal page…)"
                                     onClick={() => attachUrl(p.id)}>
@@ -301,11 +301,11 @@ export default function EventsPage() {
                                 </div>
                               )}
                             </td>
-                            <td className="uaf-mono uaf-muted">{p.weight != null ? `${p.weight} ×` : "—"}</td>
+                            <td className="um-mono um-muted">{p.weight != null ? `${p.weight} ×` : "—"}</td>
                             <td>
                               {manual && editable ? (
                                 <input
-                                  className="uaf-input uaf-mono" type="number" step="any" min={0}
+                                  className="um-input um-mono" type="number" step="any" min={0}
                                   style={{ height: 32, width: 100 }} placeholder="0"
                                   value={(isMoney ? v.amount_million : v.number) ?? ""}
                                   onChange={(e) => setVal(p.id, isMoney
@@ -313,13 +313,13 @@ export default function EventsPage() {
                                     : { number: e.target.value || null })}
                                 />
                               ) : manual ? (
-                                <span className="uaf-mono">{(isMoney ? v.amount_million : v.number) ?? "—"}</span>
+                                <span className="um-mono">{(isMoney ? v.amount_million : v.number) ?? "—"}</span>
                               ) : (
-                                <span className="uaf-muted" style={{ fontSize: 12 }}>auto</span>
+                                <span className="um-muted" style={{ fontSize: 12 }}>auto</span>
                               )}
                             </td>
-                            <td className="uaf-mono">{claimed != null ? `= ${Number(claimed).toFixed(2)}` : "= —"}</td>
-                            <td className="uaf-muted" style={{ fontSize: 12 }}>
+                            <td className="um-mono">{claimed != null ? `= ${Number(claimed).toFixed(2)}` : "= —"}</td>
+                            <td className="um-muted" style={{ fontSize: 12 }}>
                               {p.data_source === "ACTIVITY" ? "verified records" : p.data_source === "AUTHORITY" ? "authority" : "manual"}
                             </td>
                           </tr>
@@ -329,15 +329,15 @@ export default function EventsPage() {
                   </table>
                 </div>
 
-                {msg && <p className="uaf-muted" style={{ marginTop: 10 }}>{msg}</p>}
-                <div className="uaf-actions" style={{ marginTop: 12 }}>
+                {msg && <p className="um-muted" style={{ marginTop: 10 }}>{msg}</p>}
+                <div className="um-actions" style={{ marginTop: 12 }}>
                   {editable && sec.parameters.some(isManual) && (
-                    <button className="uaf-button uaf-button-primary uaf-btn--compact" disabled={busy} onClick={() => saveSection(sec)}>
+                    <button className="um-button um-button-primary um-btn--compact" disabled={busy} onClick={() => saveSection(sec)}>
                       {busy ? "Saving…" : "Save section → SAR"}
                     </button>
                   )}
                   {sec.key === "F" && (
-                    <span className="uaf-muted" style={{ fontSize: 12 }}>
+                    <span className="um-muted" style={{ fontSize: 12 }}>
                       Derived from your posts &amp; admin assignments — nothing to enter.
                     </span>
                   )}

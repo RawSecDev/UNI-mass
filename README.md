@@ -2,7 +2,7 @@
 
 **University Management, Appraisal & Services Suite** — fully custom build (no Frappe).
 
-Stack: **Django 6 + DRF + PostgreSQL** (backend) · **Next.js + React + Geist/uaf_portal design system** (frontend) · Redis + Celery · Docker Compose.
+Stack: **Django 6 + DRF + PostgreSQL** (backend) · **Next.js + React + Geist/UNI-MASS design system** (frontend) · Redis + Celery · Docker Compose.
 
 ## Quick start (dev, no Docker needed)
 
@@ -34,7 +34,7 @@ docker compose up --build
 ```
 backend/   Django project — config/ + apps/ (accounts, org, people, evidence,
            audit, workflow, forms, sar, oric, notifications)
-frontend/  Next.js App Router — uaf_portal design system (dark/light themes)
+frontend/  Next.js App Router — UNI-MASS design system (dark/light themes)
 media/     private evidence storage (never public URLs)
 PLAN_V2_CUSTOM.md  ← the build plan this repo implements
 ```

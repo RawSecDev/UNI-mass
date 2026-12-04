@@ -45,14 +45,14 @@ export default function Directory() {
         title="Directory"
         lede="People within your jurisdiction — search by name, P.No or official email."
       />
-      <section className="uaf-section">
+      <section className="um-section">
         <Panel
           title={`Employees (${items.length})`}
-          badge={<span className="uaf-status">your jurisdiction</span>}
+          badge={<span className="um-status">your jurisdiction</span>}
         >
           <div style={{ marginBottom: 12 }}>
             <input
-              className="uaf-input"
+              className="um-input"
               style={{ maxWidth: 380 }}
               placeholder="Search name, P.No, or email…"
               value={q}
@@ -60,9 +60,9 @@ export default function Directory() {
               autoFocus
             />
           </div>
-          {err && <p className="uaf-status uaf-status-overdue">{err}</p>}
-          <div className="uaf-table-wrap">
-            <table className="uaf-table">
+          {err && <p className="um-status um-status-overdue">{err}</p>}
+          <div className="um-table-wrap">
+            <table className="um-table">
               <thead>
                 <tr>
                   <th>P.No</th><th>Name</th><th>Designation</th><th>BPS</th>
@@ -72,7 +72,7 @@ export default function Directory() {
               <tbody>
                 {items.map((e) => (
                   <tr key={e.id}>
-                    <td className="uaf-mono">{e.p_no}</td>
+                    <td className="um-mono">{e.p_no}</td>
                     <td><strong>{e.full_name}</strong></td>
                     <td>{e.designation}</td>
                     <td>{e.bps_grade ?? "—"}</td>
@@ -80,14 +80,14 @@ export default function Directory() {
                     <td>{e.faculty_name || "—"}</td>
                     <td><a href={`mailto:${e.official_email}`}>{e.official_email}</a></td>
                     <td>
-                      <span className={`uaf-status ${e.is_active ? "uaf-status-verified" : "uaf-status-overdue"}`}>
+                      <span className={`um-status ${e.is_active ? "um-status-verified" : "um-status-overdue"}`}>
                         {e.is_active ? "active" : "inactive"}
                       </span>
                     </td>
                   </tr>
                 ))}
                 {!loading && items.length === 0 && !err && (
-                  <tr><td colSpan={8} className="uaf-muted">No employees match in your jurisdiction.</td></tr>
+                  <tr><td colSpan={8} className="um-muted">No employees match in your jurisdiction.</td></tr>
                 )}
               </tbody>
             </table>

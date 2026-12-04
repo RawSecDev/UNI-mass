@@ -53,18 +53,18 @@ export default function AttendancePage() {
         title="Duty Clock"
         lede="Mark present once when you arrive — your 8-hour duty counts down in the top bar all day."
       />
-      <section className="uaf-section">
-        <div className="uaf-grid uaf-grid-2">
-          <Panel title="Today" badge={<span className="uaf-status">{new Date().toLocaleDateString()}</span>}>
+      <section className="um-section">
+        <div className="um-grid um-grid-2">
+          <Panel title="Today" badge={<span className="um-status">{new Date().toLocaleDateString()}</span>}>
             <div style={{ padding: 18 }}>
               {!loaded ? (
-                <span className="uaf-muted">Loading…</span>
+                <span className="um-muted">Loading…</span>
               ) : !record ? (
                 <div style={{ textAlign: "center", padding: "18px 0" }}>
-                  <div className="uaf-muted" style={{ marginBottom: 14, fontSize: 13 }}>
+                  <div className="um-muted" style={{ marginBottom: 14, fontSize: 13 }}>
                     You have not marked present today.
                   </div>
-                  <button className="uaf-button" onClick={markPresent} disabled={marking}
+                  <button className="um-button" onClick={markPresent} disabled={marking}
                     style={{
                       padding: "13px 34px", fontSize: 15, fontWeight: 700, borderRadius: 10,
                       background: "#ffae00", border: "1px solid #d98e00", color: "#2a1a00",
@@ -76,36 +76,36 @@ export default function AttendancePage() {
               ) : (
                 <>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                    <span className="uaf-muted">Checked in</span>
+                    <span className="um-muted">Checked in</span>
                     <strong>{new Date(record.check_in).toLocaleTimeString()}</strong>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginTop: 6 }}>
-                    <span className="uaf-muted">Duty ends</span>
+                    <span className="um-muted">Duty ends</span>
                     <strong>{new Date(record.duty_end).toLocaleTimeString()}</strong>
                   </div>
                   <div style={{
                     margin: "16px 0 8px", textAlign: "center",
                     fontFamily: "Geist Mono, monospace", fontSize: 44, fontWeight: 800,
-                    letterSpacing: 2, color: left != null && left <= 0 ? "var(--uaf-gray-900)" : "inherit",
+                    letterSpacing: 2, color: left != null && left <= 0 ? "var(--um-gray-900)" : "inherit",
                     textShadow: left != null && left > 0 ? "0 0 18px rgba(255,190,60,.35)" : "none",
                   }}>
                     {left == null ? "—" : left <= 0 ? "DUTY OVER" : fmtHMS(left)}
                   </div>
-                  <div className="uaf-progress" style={{ height: 8 }}>
+                  <div className="um-progress" style={{ height: 8 }}>
                     <span style={{ width: `${progress}%`, background: "#ffae00" }} />
                   </div>
-                  <div className="uaf-muted" style={{ fontSize: 11, marginTop: 6, textAlign: "center" }}>
+                  <div className="um-muted" style={{ fontSize: 11, marginTop: 6, textAlign: "center" }}>
                     {progress.toFixed(0)}% of 8-hour duty completed
                   </div>
                 </>
               )}
-              {msg && <div className="uaf-muted" style={{ marginTop: 12, fontSize: 12 }}>{msg}</div>}
+              {msg && <div className="um-muted" style={{ marginTop: 12, fontSize: 12 }}>{msg}</div>}
             </div>
           </Panel>
 
-          <Panel title={`Recent (${history.length})`} badge={<span className="uaf-status">last 30 days</span>}>
-            <div className="uaf-table-wrap">
-              <table className="uaf-table">
+          <Panel title={`Recent (${history.length})`} badge={<span className="um-status">last 30 days</span>}>
+            <div className="um-table-wrap">
+              <table className="um-table">
                 <thead>
                   <tr><th>Date</th><th>Check-in</th><th>Duty end</th><th>Status</th></tr>
                 </thead>
@@ -114,17 +114,17 @@ export default function AttendancePage() {
                     const done = new Date(r.duty_end).getTime() < Date.now();
                     return (
                       <tr key={r.id}>
-                        <td className="uaf-mono">{r.date}</td>
-                        <td className="uaf-mono">{new Date(r.check_in).toLocaleTimeString()}</td>
-                        <td className="uaf-mono">{new Date(r.duty_end).toLocaleTimeString()}</td>
+                        <td className="um-mono">{r.date}</td>
+                        <td className="um-mono">{new Date(r.check_in).toLocaleTimeString()}</td>
+                        <td className="um-mono">{new Date(r.duty_end).toLocaleTimeString()}</td>
                         <td>{done
-                          ? <span className="uaf-status">completed</span>
-                          : <span className="uaf-status uaf-status-pending">on duty</span>}</td>
+                          ? <span className="um-status">completed</span>
+                          : <span className="um-status um-status-pending">on duty</span>}</td>
                       </tr>
                     );
                   })}
                   {history.length === 0 && (
-                    <tr><td colSpan={4} className="uaf-muted">No presence records yet.</td></tr>
+                    <tr><td colSpan={4} className="um-muted">No presence records yet.</td></tr>
                   )}
                 </tbody>
               </table>

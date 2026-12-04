@@ -13,14 +13,14 @@ export function EvidenceChips({ items, canManage, onRemove }: {
       {(items ?? []).map((ev, i) => (
         <span key={ev.id ?? i} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
           {ev.url ? (
-            <a className="uaf-status"
+            <a className="um-status"
               style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
               href={ev.url} target="_blank" rel="noopener noreferrer"
               title={ev.url}>
               🔗 {(ev.label || ev.url)!.length > 16 ? (ev.label || ev.url)!.slice(0, 14) + "…" : (ev.label || ev.url)}
             </a>
           ) : (
-            <a className="uaf-status uaf-status-verified"
+            <a className="um-status um-status-verified"
               style={{ fontSize: 10.5, padding: "1px 7px", lineHeight: 1.6, textDecoration: "none", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
               href={`/api/v1/evidence/files/${ev.file_id}/download`}
               title={`sha256 ${ev.sha256 ?? ""}`}>

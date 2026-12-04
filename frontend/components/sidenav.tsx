@@ -54,19 +54,19 @@ export function Sidenav() {
   if (hide) return null;
 
   return (
-    <aside className={`uaf-sidenav${open ? " open" : ""}`} aria-label="Main menu">
-      <Link className="uaf-sidenav-brand" href="/">
-        <span className="uaf-brand-mark" aria-hidden="true" />
-        <span className="uaf-sidenav-lbl uaf-sidenav-brand-name">UNI-mass</span>
+    <aside className={`um-sidenav${open ? " open" : ""}`} aria-label="Main menu">
+      <Link className="um-sidenav-brand" href="/">
+        <span className="um-brand-mark" aria-hidden="true" />
+        <span className="um-sidenav-lbl um-sidenav-brand-name">UNI-mass</span>
       </Link>
-      <nav className="uaf-sidenav-menu">
+      <nav className="um-sidenav-menu">
         {ITEMS.filter((it) => canSeeNav(it, user)).map((it) => {
           const active = it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);
-          const cls = active ? "uaf-active" : undefined;
+          const cls = active ? "um-active" : undefined;
           const body = (
             <>
-              <span className="uaf-sidenav-ico" aria-hidden="true">{it.icon}</span>
-              <span className="uaf-sidenav-lbl">{it.label}</span>
+              <span className="um-sidenav-ico" aria-hidden="true">{it.icon}</span>
+              <span className="um-sidenav-lbl">{it.label}</span>
             </>
           );
           return (it as { raw?: boolean }).raw ? (
@@ -77,11 +77,11 @@ export function Sidenav() {
           );
         })}
       </nav>
-      <button type="button" className="uaf-sidenav-fold"
+      <button type="button" className="um-sidenav-fold"
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
         title={open ? "Collapse" : "Expand"}>
-        <span className="uaf-sidenav-chev">❯</span>
+        <span className="um-sidenav-chev">❯</span>
       </button>
     </aside>
   );

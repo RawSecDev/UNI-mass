@@ -2,7 +2,7 @@ import React from "react";
 
 export function StatusPill({ status }: { status?: string }) {
   const key = (status || "unknown").toLowerCase().replace(/[\s_]+/g, "-");
-  return <span className={`uaf-status uaf-status-${key}`}>{status || "—"}</span>;
+  return <span className={`um-status um-status-${key}`}>{status || "—"}</span>;
 }
 
 export function Kpi({
@@ -15,10 +15,10 @@ export function Kpi({
   detail?: string;
 }) {
   return (
-    <div className="uaf-card">
-      <span className="uaf-card-label">{label}</span>
-      <span className="uaf-card-value">{value}</span>
-      {detail && <span className="uaf-card-detail">{detail}</span>}
+    <div className="um-card">
+      <span className="um-card-label">{label}</span>
+      <span className="um-card-value">{value}</span>
+      {detail && <span className="um-card-detail">{detail}</span>}
     </div>
   );
 }
@@ -35,12 +35,12 @@ export function Panel({
   padded?: boolean;
 }) {
   return (
-    <div className="uaf-panel">
-      <div className="uaf-panel-header">
-        <h3 className="uaf-panel-title">{title}</h3>
+    <div className="um-panel">
+      <div className="um-panel-header">
+        <h3 className="um-panel-title">{title}</h3>
         {badge}
       </div>
-      {padded ? <div className="uaf-panel-body">{children}</div> : children}
+      {padded ? <div className="um-panel-body">{children}</div> : children}
     </div>
   );
 }
@@ -59,11 +59,11 @@ export function Hero({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className={`uaf-hero${compact ? " uaf-hero-compact" : ""}`}>
-      <span className="uaf-eyebrow">{eyebrow}</span>
+    <header className={`um-hero${compact ? " um-hero-compact" : ""}`}>
+      <span className="um-eyebrow">{eyebrow}</span>
       <h1>{title}</h1>
-      {lede && <p className="uaf-lede">{lede}</p>}
-      {actions && <div className="uaf-actions">{actions}</div>}
+      {lede && <p className="um-lede">{lede}</p>}
+      {actions && <div className="um-actions">{actions}</div>}
     </header>
   );
 }

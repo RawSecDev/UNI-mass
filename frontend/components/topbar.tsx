@@ -58,45 +58,45 @@ export function Topbar() {
   }
 
   return (
-    <nav className="uaf-topbar" aria-label="Portal utilities">
+    <nav className="um-topbar" aria-label="Portal utilities">
       <DutyClock />
       <ThemeSwitch />
       <div ref={bellRef} style={{ position: "relative" }}>
         <button
-          type="button" className="uaf-userchip" onClick={toggleBell}
+          type="button" className="um-userchip" onClick={toggleBell}
           title="Notifications" aria-label="Notifications"
         >
-          ◈{unread > 0 && <span className="uaf-badge" style={{ marginLeft: 5 }}>{unread}</span>}
+          ◈{unread > 0 && <span className="um-badge" style={{ marginLeft: 5 }}>{unread}</span>}
         </button>
         {open && (
-          <div className="uaf-panel" style={{
+          <div className="um-panel" style={{
             position: "absolute", right: 0, top: "calc(100% + 8px)", width: 340, zIndex: 60,
             maxHeight: 420, overflowY: "auto",
           }}>
-            <div className="uaf-panel-header">
-              <h3 className="uaf-panel-title">Notifications</h3>
-              <button className="uaf-button uaf-button-secondary uaf-btn--compact"
+            <div className="um-panel-header">
+              <h3 className="um-panel-title">Notifications</h3>
+              <button className="um-button um-button-secondary um-btn--compact"
                 onClick={async () => { await api("/v1/notifications/read_all", { method: "POST" }); setUnread(0); setNotes(notes.map((n) => ({ ...n, read_at: "now" }))); }}>
                 Mark all read
               </button>
             </div>
-            <div className="uaf-panel-body" style={{ padding: 0 }}>
+            <div className="um-panel-body" style={{ padding: 0 }}>
               {notes.map((n) => (
                 <button key={n.id} type="button" onClick={() => openNote(n)}
                   style={{
                     display: "block", width: "100%", textAlign: "left", border: 0, cursor: "pointer",
-                    padding: "10px 14px", background: n.read_at ? "transparent" : "var(--uaf-accent-050)",
-                    borderBottom: "1px solid var(--uaf-gray-200)",
+                    padding: "10px 14px", background: n.read_at ? "transparent" : "var(--um-accent-050)",
+                    borderBottom: "1px solid var(--um-gray-200)",
                   }}>
                   <div style={{ fontWeight: n.read_at ? 450 : 650, fontSize: 13 }}>{n.title}</div>
-                  {n.body && <div className="uaf-muted" style={{ fontSize: 12, marginTop: 2 }}>{n.body}</div>}
-                  <div className="uaf-muted uaf-mono" style={{ fontSize: 11, marginTop: 4 }}>
+                  {n.body && <div className="um-muted" style={{ fontSize: 12, marginTop: 2 }}>{n.body}</div>}
+                  <div className="um-muted um-mono" style={{ fontSize: 11, marginTop: 4 }}>
                     {n.kind} · {n.created_at?.slice(0, 10)}
                   </div>
                 </button>
               ))}
               {notes.length === 0 && (
-                <div className="uaf-muted" style={{ padding: 18 }}>No notifications.</div>
+                <div className="um-muted" style={{ padding: 18 }}>No notifications.</div>
               )}
             </div>
           </div>
@@ -104,13 +104,13 @@ export function Topbar() {
       </div>
       {user ? (
         <button
-          type="button" className="uaf-userchip" title="Sign out"
+          type="button" className="um-userchip" title="Sign out"
           onClick={() => { clearTokens(); location.href = "/login"; }}
         >
           {user.first_name || user.email}
         </button>
       ) : (
-        <Link className="uaf-userchip" href="/login">Sign in</Link>
+        <Link className="um-userchip" href="/login">Sign in</Link>
       )}
     </nav>
   );

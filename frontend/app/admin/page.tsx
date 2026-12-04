@@ -40,21 +40,21 @@ export default function Admin() {
         title="Admin & configuration"
         lede="Org structure, templates, routing, cycles, users — every rule is configuration, not code."
       />
-      <section className="uaf-section">
-        <div className="uaf-grid uaf-grid-3">
+      <section className="um-section">
+        <div className="um-grid um-grid-3">
           {GROUPS.map((g) => (
             <Panel key={g.name} title={g.name} padded>
               <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 8 }}>
                 {g.items.map((i) => (
                   <li key={i}>
-                    <a href="/admin/" onClick={(e) => e.preventDefault()} className="uaf-muted" style={{ fontSize: 14 }}>
+                    <a href="/admin/" onClick={(e) => e.preventDefault()} className="um-muted" style={{ fontSize: 14 }}>
                       {i}
                     </a>
                   </li>
                 ))}
               </ul>
-              <div className="uaf-actions" style={{ marginTop: 18 }}>
-                <a className="uaf-button uaf-button-secondary uaf-btn--compact" href="/api/docs/" target="_blank">API docs</a>
+              <div className="um-actions" style={{ marginTop: 18 }}>
+                <a className="um-button um-button-secondary um-btn--compact" href="/api/docs/" target="_blank">API docs</a>
               </div>
             </Panel>
           ))}
