@@ -57,7 +57,11 @@ class SelfEditSerializer(serializers.ModelSerializer):
     routes through ProfileChangeRequest → HR."""
     class Meta:
         model = Employee
-        fields = ("personal_email", "cell")
+        fields = (
+            "personal_email", "cell", "postal_address",
+            "gender", "father_name", "domicile", "nationality", "marital_status",
+            "orcid", "google_scholar_id", "scopus_id", "wos_researcher_id",
+        )
 
 
 class ProfileChangeRequestSerializer(serializers.ModelSerializer):

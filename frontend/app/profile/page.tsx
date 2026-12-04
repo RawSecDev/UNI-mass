@@ -28,7 +28,7 @@ export default function Profile() {
   const [step, setStep] = useState(0);
   const [emp, setEmp] = useState<any>(null);
   const [requests, setRequests] = useState<any[]>([]);
-  const [edit, setEdit] = useState({ personal_email: "", cell: "" });
+  const [edit, setEdit] = useState<Record<string, string>>({ personal_email: "", cell: "" });
   const [cr, setCr] = useState({ field: "full_name", new_value: "", reason: "" });
   const [q, setQ] = useState({ degree: "", field: "", institute: "", year: "" });
   const [x, setX] = useState({ organization: "", post: "", from_date: "", to_date: "" });
@@ -38,7 +38,15 @@ export default function Profile() {
   const load = () => {
     api<any>("/v1/people/employees/me/").then((e) => {
       setEmp(e);
-      setEdit({ personal_email: e.personal_email ?? "", cell: e.cell ?? "" });
+      setEdit({
+        personal_email: e.personal_email ?? "", cell: e.cell ?? "",
+        postal_address: e.postal_address ?? "",
+        gender: e.gender ?? "", father_name: e.father_name ?? "",
+        domicile: e.domicile ?? "", nationality: e.nationality ?? "",
+        marital_status: e.marital_status ?? "",
+        orcid: e.orcid ?? "", google_scholar_id: e.google_scholar_id ?? "",
+        scopus_id: e.scopus_id ?? "", wos_researcher_id: e.wos_researcher_id ?? "",
+      });
     }).catch((err: any) => {
       // no linked employee record (admin/authority-only accounts) — show a
       // proper empty state instead of hanging on "Loading profile…"
@@ -191,7 +199,51 @@ export default function Profile() {
                 </div>
                 {ro("CNIC", emp.cnic, true)}
                 {ro("NTN", emp.ntn)}
-                <button className="um-button um-button-primary" style={{ marginTop: 10 }} onClick={saveContact}>Save contact details</button>
+                <div className="um-field">
+                  <label>Postal address <span className="um-status" style={{ marginLeft: 8 }}>self</span></label>
+                  <input className="um-input" value={edit.postal_address ?? ""} onChange={(e) => setEdit({ ...edit, postal_address: e.target.value })} />
+                </div>
+                <div className="um-field">
+                  <label>Father's name <span className="um-status" style={{ marginLeft: 8 }}>self</span></label>
+                  <input className="um-input" value={edit.father_name ?? ""} onChange={(e) => setEdit({ ...edit, father_name: e.target.value })} />
+                </div>
+                <div className="um-field">
+                  <label>Gender</label>
+                  <select className="um-input" value={edit.gender ?? ""} onChange={(e) => setEdit({ ...edit, gender: e.target.value })}>
+                    <option value="">—</option><option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option>
+                  </select>
+                </div>
+                <div className="um-field">
+                  <label>Domicile</label>
+                  <input className="um-input" value={edit.domicile ?? ""} onChange={(e) => setEdit({ ...edit, domicile: e.target.value })} />
+                </div>
+                <div className="um-field">
+                  <label>Nationality</label>
+                  <input className="um-input" value={edit.nationality ?? ""} onChange={(e) => setEdit({ ...edit, nationality: e.target.value })} />
+                </div>
+                <div className="um-field">
+                  <label>Marital status</label>
+                  <select className="um-input" value={edit.marital_status ?? ""} onChange={(e) => setEdit({ ...edit, marital_status: e.target.value })}>
+                    <option value="">—</option><option value="SINGLE">Single</option><option value="MARRIED">Married</option>
+                  </select>
+                </div>
+                <div className="um-field">
+                  <label>ORCID iD <span className="um-status" style={{ marginLeft: 8 }}>auto-harvest key</span></label>
+                  <input className="um-input" placeholder="0000-0002-1825-0097" value={edit.orcid ?? ""} onChange={(e) => setEdit({ ...edit, orcid: e.target.value })} />
+                </div>
+                <div className="um-field">
+                  <label>Google Scholar ID</label>
+                  <input className="um-input" value={edit.google_scholar_id ?? ""} onChange={(e) => setEdit({ ...edit, google_scholar_id: e.target.value })} />
+                </div>
+                <div className="um-field">
+                  <label>Scopus ID</label>
+                  <input className="um-input" value={edit.scopus_id ?? ""} onChange={(e) => setEdit({ ...edit, scopus_id: e.target.value })} />
+                </div>
+                <div className="um-field">
+                  <label>WoS ResearcherID</label>
+                  <input className="um-input" value={edit.wos_researcher_id ?? ""} onChange={(e) => setEdit({ ...edit, wos_researcher_id: e.target.value })} />
+                </div>
+                <button className="um-button um-button-primary" style={{ marginTop: 10 }} onClick={saveContact}>Save my details</button>
               </>
             )}
             {emp && STEPS[step].key === "review" && (

@@ -56,6 +56,26 @@ export default function Events() {
     } catch (e: any) { setMsg(e.message); }
   }
 
+  async function harvestDoi() {
+    const doi = prompt("Paste the DOI (e.g. 10.1038/nature12373):");
+    if (!doi) return;
+    try {
+      const d = await api<any>("/v1/oric/publications/harvest", { method: "POST", body: JSON.stringify({ doi }) });
+      setForm({ ...d, evidence_url: "" });
+      setShowForm(true);
+      setMsg(`Fetched from Crossref — review and save. ${d.author_count ?? 0} authors on record.`);
+    } catch (e: any) { alert(e.message); }
+  }
+
+  async function harvestOrcid() {
+    if (!confirm("Import your public ORCID works as draft publications? Duplicates are skipped.")) return;
+    try {
+      const d = await api<any>("/v1/oric/publications/harvest_orcid", { method: "POST", body: JSON.stringify({}) });
+      setMsg(d.detail);
+      await load();
+    } catch (e: any) { alert(e.message); }
+  }
+
   async function call(id: string, action: string, body: any = {}) {
     try {
       await api(`/v1/oric/${reg.key}/${id}/${action}`, { method: "POST", body: JSON.stringify(body) });
@@ -122,6 +142,9 @@ export default function Events() {
                       {r.status === "REJECTED" && r.rejection_reason && (
                         <div className="um-muted" style={{ fontSize: 11, marginTop: 4 }}>{r.rejection_reason}</div>
                       )}
+                      {r.status === "QUERIED" && r.verification_note && (
+                        <div className="um-muted" style={{ fontSize: 11, marginTop: 4 }}>Office asks: {r.verification_note}</div>
+                      )}
                     </td>
                     <td>
                       {["DRAFT", "REJECTED"].includes(r.status) && (
@@ -143,6 +166,12 @@ export default function Events() {
             {msg && <span className="um-alert" style={{ padding: "8px 14px" }}>{msg}</span>}
             {hasEmployee === true && !showForm && (
               <button className="um-button um-button-primary" onClick={() => setShowForm(true)}>+ New record</button>
+            )}
+            {hasEmployee === true && !showForm && reg.key === "publications" && (
+              <>
+                <button className="um-button um-button-secondary" onClick={harvestDoi}>⌁ Fetch by DOI</button>
+                <button className="um-button um-button-secondary" onClick={harvestOrcid}>⌁ Import from ORCID</button>
+              </>
             )}
             {hasEmployee === false && (
               <span className="um-muted" style={{ fontSize: 12 }}>

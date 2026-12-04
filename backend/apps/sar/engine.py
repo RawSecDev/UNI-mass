@@ -42,6 +42,14 @@ def resolve_activity(employee, spec, year=None):
                 "student_published_article", "kind", "produced", "tier", "oric_screened"):
         if key in spec:
             qs = qs.filter(**{key: spec[key]})
+    # B3 — comprehensive-exam gate: PhD/MS "produced" counts only when the
+    # student actually passed comprehensive/defense. Rows without deep data
+    # (legacy) are grandfathered; once deep data exists the gate enforces.
+    if spec.get("produced") and model.__name__ == "Supervision":
+        from django.db.models import Q
+        shallow = Q(comprehensive_date__isnull=True, defense_date__isnull=True, stage__in=["", "SYNOPSIS"])
+        gate = Q(comprehensive_date__isnull=False) | Q(defense_date__isnull=False) | Q(stage__in=["DEFENSE", "COMPLETED"])
+        qs = qs.filter(shallow | gate)
     if "min_turnover" in spec:
         qs = qs.filter(turnover_million__gte=spec["min_turnover"])
     if "if_min" in spec:

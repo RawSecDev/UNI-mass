@@ -135,6 +135,10 @@ export default function Oric() {
                           <>
                             <button className="um-button um-button-accent um-btn--compact" onClick={() => call(r.id, "verify")}>Verify</button>
                             <button className="um-button um-button-secondary um-btn--compact"
+                              onClick={() => { const note = prompt("Query for the faculty member:"); if (note) call(r.id, "query", { note }); }}>
+                              Query
+                            </button>
+                            <button className="um-button um-button-secondary um-btn--compact"
                               onClick={() => { const reason = prompt("Rejection reason:"); if (reason) call(r.id, "reject", { reason }); }}>
                               Reject
                             </button>

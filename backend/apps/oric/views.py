@@ -4,7 +4,7 @@ from django.utils import timezone
 from django.http import HttpResponse
 from rest_framework import decorators, response, status, viewsets
 
-from .models import VerificationStatus
+from .models import Publication, VerificationStatus
 from .serializers import build_serializer
 
 
@@ -75,7 +75,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         obj = self.get_object()
-        if obj.status not in (VerificationStatus.DRAFT, VerificationStatus.REJECTED):
+        if obj.status not in (VerificationStatus.DRAFT, VerificationStatus.REJECTED, VerificationStatus.QUERIED):
             return response.Response({"detail": "Already claimed/verified."}, status=400)
         obj.status = VerificationStatus.CLAIMED
         obj.rejection_reason = ""
@@ -101,6 +101,114 @@ class ActivityViewSet(viewsets.ModelViewSet):
         _audit(request, "ORIC_VERIFY", obj, {"status": "VERIFIED"})
         _notify(obj, "ORIC_VERIFIED", "Record verified", f"'{obj}' is verified and now feeds your SAR.")
         return response.Response({"detail": "Verified.", "status": obj.status})
+
+    @decorators.action(detail=True, methods=["post"])
+    def query(self, request, pk=None):
+        """B6 — office sends record back with a question instead of rejecting."""
+        office = _verifier_office(self.model)
+        if not _can_verify(request.user, self.model):
+            return response.Response({"detail": f"{office} office only."}, status=403)
+        obj = self.get_object()
+        if obj.status != VerificationStatus.CLAIMED:
+            return response.Response({"detail": "Only claimed records can be queried."}, status=400)
+        note = (request.data.get("note") or "").strip()
+        if not note:
+            return response.Response({"detail": "Query note required."}, status=400)
+        obj.status = VerificationStatus.QUERIED
+        obj.verification_note = note
+        obj.save(update_fields=["status", "verification_note"])
+        _audit(request, "ORIC_QUERY", obj, {"status": "QUERIED", "note": note})
+        _notify(obj, "ORIC_QUERIED", "Verification query", f"'{obj}': {note}")
+        return response.Response({"detail": "Queried.", "status": obj.status})
+
+    @decorators.action(detail=False, methods=["post"])
+    def harvest(self, request):
+        """B4 — DOI auto-harvest: faculty pastes a DOI, machine fetches the rest
+        from Crossref. Faculty confirms instead of typing (multi-reports §1.2)."""
+        doi = (request.data.get("doi") or "").strip()
+        if not doi:
+            return response.Response({"detail": "doi required."}, status=400)
+        if self.model.__name__ != "Publication":
+            return response.Response({"detail": "Harvest applies to publications."}, status=400)
+        import urllib.request, json as _json
+        url = f"https://api.crossref.org/works/{doi}"
+        try:
+            with urllib.request.urlopen(url, timeout=10) as r:
+                m = _json.loads(r.read())["message"]
+        except Exception as e:
+            return response.Response({"detail": f"Crossref lookup failed: {e}"}, status=404)
+        authors = m.get("author", [])
+        pos = ""
+        if authors:
+            pos = "first" if len(authors) > 1 else "co"
+        container = (m.get("container-title") or [""])[0]
+        year = None
+        for key in ("published-print", "published-online", "issued"):
+            parts = m.get(key, {}).get("date-parts")
+            if parts and parts[0]:
+                year = parts[0][0]
+                break
+        return response.Response({
+            "title": (m.get("title") or [""])[0],
+            "journal": container,
+            "year": year,
+            "doi": m.get("DOI", doi),
+            "issn": (m.get("ISSN") or [""])[0],
+            "volume": m.get("volume", ""),
+            "issue": m.get("issue", ""),
+            "pages": m.get("page", ""),
+            "publisher": m.get("publisher", ""),
+            "month": (m.get("issued", {}).get("date-parts", [[None]])[0] + [None])[1] if m.get("issued") else None,
+            "author_position": pos,
+            "author_count": len(authors),
+            "pub_type": "JOURNAL_IF" if m.get("type") == "journal-article" else "CONFERENCE" if "proceedings" in m.get("type", "") else "JOURNAL_NON_IF",
+        })
+
+    @decorators.action(detail=False, methods=["post"])
+    def harvest_orcid(self, request):
+        """B5 — pull public works from the faculty member's ORCID profile as
+        DRAFT publications they confirm instead of typing (public API, no OAuth)."""
+        if self.model.__name__ != "Publication":
+            return response.Response({"detail": "ORCID harvest applies to publications."}, status=400)
+        orcid = (request.data.get("orcid") or "").strip() or getattr(
+            getattr(request.user, "employee", None), "orcid", "")
+        if not orcid:
+            return response.Response({"detail": "Add your ORCID iD to your profile first."}, status=400)
+        import urllib.request, json as _json
+        emp = getattr(request.user, "employee", None)
+        if emp is None:
+            return response.Response({"detail": "No employee profile."}, status=400)
+        try:
+            req = urllib.request.Request(
+                f"https://pub.orcid.org/v3.0/{orcid}/works",
+                headers={"Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = _json.loads(r.read())
+        except Exception as e:
+            return response.Response({"detail": f"ORCID lookup failed: {e}"}, status=404)
+        created = 0
+        for group in data.get("group", [])[:50]:
+            for summ in group.get("work-summary", []):
+                doi = ""
+                for ext in summ.get("external-ids", {}).get("external-id", []):
+                    if ext.get("external-id-type") == "doi":
+                        doi = ext.get("external-id-value", "")
+                title = (summ.get("title") or {}).get("title", {}).get("value", "")
+                year = ((summ.get("publication-date") or {}).get("year") or {}).get("value")
+                journal = (summ.get("journal-title") or {}).get("value", "")
+                if not title or not year:
+                    continue
+                qs = Publication.objects.filter(employee=emp, year=int(year))
+                if doi and qs.filter(doi=doi).exists():
+                    continue
+                if qs.filter(title__iexact=title).exists():
+                    continue
+                Publication.objects.create(
+                    employee=emp, title=title, journal=journal or "", doi=doi,
+                    year=int(year), tenant=emp.tenant,
+                )
+                created += 1
+        return response.Response({"detail": f"{created} publications imported as drafts.", "created": created})
 
     @decorators.action(detail=False, methods=["get"])
     def export(self, request):
