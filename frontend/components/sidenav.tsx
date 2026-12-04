@@ -24,9 +24,14 @@ const ITEMS = [
   { href: "/profile", label: "My Profile", icon: "◍" },
   { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
   { href: "/admin/workflows", label: "Chains", icon: "⛓", roles: ["ADMIN", "REGISTRAR"] },
-  { href: "/platform", label: "Platform", icon: "◆", roles: ["PLATFORM_ADMIN"] },
   // Django admin proxied in-domain — plain <a>, not a Next route.
   { href: "/sysadmin/", label: "API Admin", icon: "☁", roles: ["ADMIN", "REGISTRAR"], raw: true },
+];
+
+const PORTAL_ITEMS = [
+  { href: "/platform", label: "Overview", icon: "◆" },
+  { href: "/platform/universities", label: "Universities", icon: "▤" },
+  { href: "/platform/quotes", label: "Quotes", icon: "▥" },
 ];
 
 const HIDE_ON = ["/login", "/claim"];
@@ -66,14 +71,11 @@ export function Sidenav() {
         <span className="um-sidenav-lbl um-sidenav-brand-name">UNI-mass</span>
       </Link>
       <nav className="um-sidenav-menu">
-        {ITEMS.filter((it) => {
-          const rs = (user?.roles ?? []).map((r: any) => r.role ?? r);
-          // the platform owner operates the console, not a university — hide tenant surfaces
-          if (rs.includes("PLATFORM_ADMIN") && it.href !== "/platform" && it.href !== "/") return false;
-          if (rs.includes("PLATFORM_ADMIN") && it.href === "/") return false; // / redirects to /platform for them
-          return canSeeNav(it, user);
-        }).map((it) => {
-          const active = it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);
+        {((user?.roles ?? []).map((r: any) => r.role ?? r).includes("PLATFORM_ADMIN")
+          ? PORTAL_ITEMS
+          : ITEMS.filter((it) => canSeeNav(it, user))
+        ).map((it) => {
+          const active = it.href === "/" || it.href === "/platform" ? pathname === it.href : pathname.startsWith(it.href);
           const cls = active ? "um-active" : undefined;
           const body = (
             <>
