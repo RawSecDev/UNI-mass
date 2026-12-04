@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 
 import { Hero, Panel, StatusPill } from "@/components/bits";
 import { EvidenceChips } from "@/components/evidence-chips";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 import {
   attachEvidenceUrl, removeEvidenceLink, uploadEvidenceFile,
@@ -470,7 +469,6 @@ function SARPage() {
 
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="SAR 2026 · Faculty ≤10 Jan · HoD ≤20 Jan · Dean ≤31 Jan"

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import { Hero, Kpi, Panel } from "@/components/bits";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 export default function ReportsPage() {
@@ -20,7 +19,6 @@ export default function ReportsPage() {
 
   return (
     <>
-      <Topbar />
       <Hero compact eyebrow="Transparency" title="Efficiency Report"
         lede="Computed from real system data — presence, desk speed, SAR record, ORIC output. Nothing self-declared." />
       <section className="um-section">

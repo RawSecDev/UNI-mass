@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Hero, Panel } from "@/components/bits";
 import { EvidenceChips } from "@/components/evidence-chips";
 import { RegisterForm } from "@/components/register-form";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 import {
   attachEvidenceUrl, removeEvidenceLink, uploadEvidenceFile,
@@ -219,7 +218,6 @@ export default function EventsPage() {
 
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="Appraisal data"

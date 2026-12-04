@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 // Bank/payroll fields (bank_*, vpf_no, ecr_no) removed per client request —
@@ -91,7 +90,6 @@ export default function Profile() {
 
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="Single source of truth"

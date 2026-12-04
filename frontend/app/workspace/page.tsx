@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
 import { fmtHMS, useDutyToday } from "@/components/dutyclock";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 const KIND_STYLE: Record<string, { dot: string; label: string }> = {
@@ -89,7 +88,6 @@ export default function WorkspacePage() {
 
   return (
     <>
-      <Topbar />
       <Hero compact eyebrow="Office workspace" title="My Workspace"
         lede="One calendar for meetings, classes, deadlines and your daily presence." />
       <section className="um-section">

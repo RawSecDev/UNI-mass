@@ -1,7 +1,6 @@
 "use client";
 
 import { Hero, Panel } from "@/components/bits";
-import { Topbar } from "@/components/topbar";
 
 const GROUPS = [
   {
@@ -33,7 +32,6 @@ const GROUPS = [
 export default function Admin() {
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="System administration"

@@ -22,35 +22,48 @@ export function ThemeScript() {
 }
 
 const OPTIONS = [
-  { key: "light", label: "Light", icon: <circle cx="7" cy="7" r="3.5" /> },
-  { key: "dark", label: "Dark", icon: <path d="M11.5 1.5a6 6 0 1 0 0 11 4.7 4.7 0 0 1 0-11Z" /> },
-  { key: "system", label: "Auto", icon: <rect x="1.5" y="2.5" width="11" height="9" rx="1.5" /> },
+  { key: "dark", label: "Dark", color: "#0090ff" },
+  { key: "light", label: "Light", color: "#006efe" },
+  { key: "midnight", label: "Midnight", color: "#22d3ee" },
+  { key: "emerald", label: "Emerald", color: "#34d399" },
+  { key: "violet", label: "Violet", color: "#a78bfa" },
+  { key: "sunset", label: "Sunset", color: "#fb923c" },
+  { key: "system", label: "Auto", color: "#888888" },
 ];
 
 export function ThemeSwitch() {
   const [theme, setTheme] = useState("dark");
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     setTheme(localStorage.getItem(KEY) || "dark");
   }, []);
+  const current = OPTIONS.find((o) => o.key === theme) ?? OPTIONS[0];
   return (
-    <span data-um-theme-slot>
-      <span className="um-theme-switch" role="group" aria-label="Theme">
-        {OPTIONS.map((o) => (
-          <button
-            key={o.key}
-            type="button"
-            className="um-theme-option"
-            aria-pressed={theme === o.key}
-            title={o.label}
-            onClick={() => {
-              setTheme(o.key);
-              applyTheme(o.key);
-            }}
-          >
-            <svg viewBox="0 0 14 14">{o.icon}</svg>
-          </button>
-        ))}
-      </span>
+    <span data-um-theme-slot style={{ position: "relative" }}>
+      <button type="button" className="um-userchip" aria-label="Theme" title={`Theme: ${current.label}`}
+        onClick={() => setOpen((o) => !o)}
+        style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+        <span style={{ width: 12, height: 12, borderRadius: "50%", background: current.color, boxShadow: `0 0 8px ${current.color}` }} />
+      </button>
+      {open && (
+        <span className="um-panel" style={{
+          position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 70, display: "block",
+          padding: 6, borderRadius: 10, background: "var(--um-background-200)", border: "1px solid var(--um-border)", minWidth: 150,
+        }}>
+          {OPTIONS.map((o) => (
+            <button key={o.key} type="button"
+              onClick={() => { setTheme(o.key); applyTheme(o.key); setOpen(false); }}
+              style={{
+                display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "7px 10px",
+                background: theme === o.key ? "var(--um-gray-200)" : "transparent", border: 0, borderRadius: 7,
+                color: "var(--um-text)", cursor: "pointer", fontSize: 13, textAlign: "left",
+              }}>
+              <span style={{ width: 11, height: 11, borderRadius: "50%", background: o.color, boxShadow: `0 0 6px ${o.color}` }} />
+              {o.label}
+            </button>
+          ))}
+        </span>
+      )}
     </span>
   );
 }

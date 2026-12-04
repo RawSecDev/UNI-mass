@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Hero, Panel, StatusPill } from "@/components/bits";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 const ACTION_STYLE: Record<string, string> = {
@@ -55,7 +54,6 @@ export default function Pending() {
 
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="Approval workflow"

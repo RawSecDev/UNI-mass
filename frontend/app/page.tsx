@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Hero, Kpi, Panel, StatusPill } from "@/components/bits";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 const AUTHORITY_ROLES = ["HOD", "PRINCIPAL", "DEAN", "VC"];
@@ -64,7 +63,6 @@ export default function Dashboard() {
 
   return (
     <>
-      <Topbar />
       <Hero
         eyebrow={d?.cycle ? `${d.cycle.name} · open` : "UNI-MASS"}
         title={<>Paperless appraisal,<br />end to end.</>}

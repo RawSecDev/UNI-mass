@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 type Employee = {
@@ -38,7 +37,6 @@ export default function Directory() {
 
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="Employee directory"

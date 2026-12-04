@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { api, clearTokens } from "@/lib/api";
@@ -21,6 +21,9 @@ export function canSeeNav(item: { roles?: string[] }, user: any): boolean {
 
 export function Topbar() {
   const router = useRouter();
+  const pathname = usePathname();
+  // landing/login/claim render their own minimal chrome — no portal utilities
+  if (pathname.startsWith("/login") || pathname.startsWith("/claim")) return null;
   const [user, setUser] = useState<any>(null);
   const [unread, setUnread] = useState(0);
   const [notes, setNotes] = useState<any[]>([]);

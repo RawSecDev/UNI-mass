@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Hero, Kpi, Panel, StatusPill } from "@/components/bits";
 import { RegisterForm } from "@/components/register-form";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 import { REGISTERS } from "@/lib/registers";
 
@@ -75,7 +74,6 @@ export default function Oric() {
 
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="ORIC — year-round capture"

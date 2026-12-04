@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
 import { fmtHMS, useDutyToday } from "@/components/dutyclock";
-import { Topbar } from "@/components/topbar";
 import { api } from "@/lib/api";
 
 const DUTY_SECONDS = 8 * 3600;
@@ -46,7 +45,6 @@ export default function AttendancePage() {
 
   return (
     <>
-      <Topbar />
       <Hero
         compact
         eyebrow="Daily presence"
