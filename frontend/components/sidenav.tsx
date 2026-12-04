@@ -30,6 +30,8 @@ const PORTAL_ITEMS = [
   { href: "/platform", label: "Overview", icon: "◆" },
   { href: "/platform/universities", label: "Universities", icon: "▤" },
   { href: "/platform/quotes", label: "Quotes", icon: "▥" },
+  { href: "/platform/datapool", label: "Data Pool", icon: "◉" },
+  { href: "/platform/reports", label: "Reports", icon: "▤" },
   { href: "/events", label: "Events", icon: "▣" },
   { href: "/workspace", label: "Workspace", icon: "▦" },
   // Django admin proxied in-domain — plain <a>, not a Next route. Owner-only surface.

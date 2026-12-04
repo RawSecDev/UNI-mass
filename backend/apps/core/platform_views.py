@@ -264,3 +264,177 @@ class TenantImpersonateView(views.APIView):
             "as_user": target.username, "as_email": target.email,
             "tenant": tenant.name, "expires_hours": 2,
         })
+
+
+# ---------- Data Pool: cross-tenant staff explorer ----------
+
+def _employee_record_counts(emp_ids):
+    from apps.oric import models as oric_models
+    record_models = [
+        oric_models.Publication, oric_models.ResearchGrant, oric_models.Patent,
+        oric_models.Supervision, oric_models.OutreachActivity, oric_models.Award,
+    ]
+    counts = {}
+    for m in record_models:
+        for row in m.all_objects.filter(employee_id__in=emp_ids).values("employee_id", "status").annotate(n=Count("id")):
+            c = counts.setdefault(str(row["employee_id"]), {"total": 0, "verified": 0})
+            c["total"] += row["n"]
+            if row["status"] == "VERIFIED":
+                c["verified"] += row["n"]
+    return counts
+
+
+class PlatformStaffView(views.APIView):
+    """Every staff record across every tenant — the whole datapool, owner-side."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.people.models import Employee
+        qs = Employee.all_objects.select_related("tenant", "org_unit", "user").order_by("tenant__name", "full_name")
+        tenant_id = request.GET.get("tenant")
+        q = (request.GET.get("q") or "").strip()
+        if tenant_id:
+            qs = qs.filter(tenant_id=tenant_id)
+        if q:
+            qs = qs.filter(full_name__icontains=q) | qs.filter(p_no__icontains=q)
+        rows = list(qs[:500])
+        counts = _employee_record_counts([e.id for e in rows])
+        return Response({"results": [{
+            "id": str(e.id), "full_name": e.full_name, "p_no": e.p_no,
+            "designation": e.designation, "department": getattr(e.org_unit, "name", ""),
+            "email": getattr(e.user, "email", ""),
+            "tenant": e.tenant.name if e.tenant else "", "tenant_code": e.tenant.code if e.tenant else "",
+            "tenant_id": str(e.tenant_id) if e.tenant_id else None,
+            "records": counts.get(str(e.id), {}).get("total", 0),
+            "verified": counts.get(str(e.id), {}).get("verified", 0),
+        } for e in rows]})
+
+
+class PlatformStaffDetailView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.people.models import Employee
+        e = Employee.all_objects.select_related("tenant", "org_unit", "user").filter(pk=pk).first()
+        if not e:
+            return Response({"detail": "Not found."}, status=404)
+        from apps.oric import models as oric_models
+        record_models = [
+            ("publications", oric_models.Publication), ("grants", oric_models.ResearchGrant),
+            ("patents", oric_models.Patent), ("supervisions", oric_models.Supervision),
+            ("outreach", oric_models.OutreachActivity), ("awards", oric_models.Award),
+        ]
+        registers = {}
+        for key, m in record_models:
+            rows = []
+            for r in m.all_objects.filter(employee=e).order_by("-created_at")[:100]:
+                title = getattr(r, "title", None) or getattr(r, "name", None) or str(r.id)[:8]
+                rows.append({
+                    "id": str(r.id), "title": str(title)[:160], "status": r.status,
+                    "year": getattr(r, "year", None), "created_at": r.created_at.isoformat(),
+                })
+            registers[key] = rows
+        return Response({
+            "employee": {
+                "id": str(e.id), "full_name": e.full_name, "p_no": e.p_no,
+                "designation": e.designation, "department": getattr(e.org_unit, "name", ""),
+                "email": getattr(e.user, "email", ""), "joining_date": e.date_of_joining,
+                "tenant": e.tenant.name if e.tenant else "", "tenant_id": str(e.tenant_id),
+            },
+            "registers": registers,
+        })
+
+
+# ---------- Reports: template-driven bulk SAR generation ----------
+
+class PlatformReportTemplatesView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.forms.models import FormTemplate
+        from apps.sar.models import EvaluationCycle
+        tenant_id = request.GET.get("tenant")
+        out = []
+        for tenant in Tenant.objects.all().order_by("name"):
+            if tenant_id and str(tenant.id) != tenant_id:
+                continue
+            tpls = FormTemplate.all_objects.filter(tenant=tenant, is_active=True)
+            cycles = EvaluationCycle.all_objects.filter(tenant=tenant).order_by("-period_from")
+            out.append({
+                "tenant_id": str(tenant.id), "tenant": tenant.name, "code": tenant.code,
+                "templates": [{
+                    "id": str(t.id), "name": t.name, "doc_type": t.doc_type, "version": t.version,
+                    "sections": t.sections.count(),
+                    "parameters": sum(s.parameters.count() for s in t.sections.all()),
+                } for t in tpls],
+                "cycles": [{
+                    "id": str(c.id), "name": c.name, "status": c.status,
+                    "period_from": c.period_from, "period_to": c.period_to,
+                } for c in cycles],
+            })
+        return Response({"results": out})
+
+
+class PlatformReportGenerateView(views.APIView):
+    """Bulk-generate SARs from the datapool: for every staff member of the tenant,
+    create the cycle SAR if missing, prefill from verified pool records, score it.
+    This is the 'publish on demand' engine — scheduling comes on top of this."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.people.models import Employee
+        from apps.sar.engine import prefill_sar, score_sar
+        from apps.sar.models import EvaluationCycle, SAR
+
+        tenant = Tenant.objects.filter(pk=request.data.get("tenant_id")).first()
+        cycle = EvaluationCycle.all_objects.filter(pk=request.data.get("cycle_id")).first()
+        if not tenant or not cycle or cycle.tenant_id != tenant.id:
+            return Response({"detail": "Valid tenant_id and cycle_id required."}, status=400)
+
+        from apps.core.tenancy import tenant_context
+        created = updated = errors = 0
+        with tenant_context(tenant):
+            for emp in Employee.all_objects.filter(tenant=tenant):
+                try:
+                    sar, was_created = SAR.all_objects.get_or_create(
+                        tenant=tenant, cycle=cycle, employee=emp, version=1,
+                        defaults={"status": "DRAFT"})
+                    prefill_sar(sar)
+                    score_sar(sar)
+                    sar.save()
+                    created += 1 if was_created else 0
+                    updated += 0 if was_created else 1
+                except Exception:
+                    errors += 1
+        return Response({
+            "tenant": tenant.name, "cycle": cycle.name,
+            "created": created, "rescored": updated, "errors": errors,
+        })
+
+
+class PlatformReportSarsView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.sar.models import SAR
+        qs = SAR.all_objects.select_related("employee", "cycle", "tenant").order_by("tenant__name", "employee__full_name")
+        if request.GET.get("tenant"):
+            qs = qs.filter(tenant_id=request.GET["tenant"])
+        if request.GET.get("cycle"):
+            qs = qs.filter(cycle_id=request.GET["cycle"])
+        return Response({"results": [{
+            "id": str(s.id), "employee": s.employee.full_name, "p_no": s.employee.p_no,
+            "tenant": s.tenant.name if s.tenant else "", "cycle": s.cycle.name,
+            "status": s.status, "total_claimed": str(s.total_claimed), "total_verified": str(s.total_verified),
+            "updated_at": s.updated_at.isoformat(),
+        } for s in qs[:500]]})
