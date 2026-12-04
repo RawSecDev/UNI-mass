@@ -14,7 +14,8 @@ const REPORT_TYPES = [
   { key: "HEC", label: "HEC HES", enabled: true },
   { key: "QEC", label: "QEC", enabled: true },
   { key: "TTS", label: "TTS", enabled: true },
-  { key: "PREE", label: "PREE/IPES", enabled: true },
+  { key: "PREE", label: "PREE", enabled: true },
+  { key: "RIPE", label: "RIPE/IPER", enabled: true },
   { key: "PEC", label: "PEC", enabled: false },
 ];
 
@@ -138,7 +139,7 @@ export default function ReportsPage() {
             }}>Schedule</button>
           </>
         )}
-        {["HEC", "QEC", "PREE"].includes(reportType) && (
+        {["HEC", "QEC", "PREE", "RIPE"].includes(reportType) && (
           <button className="um-btn um-btn-primary" disabled={busy === reportType} onClick={async () => {
             setBusy(reportType); setErr("");
             const report = reportType.toLowerCase();
@@ -153,7 +154,7 @@ export default function ReportsPage() {
 
       {tplInfo && (
         <p className="um-sub" style={{ margin: "0 0 10px" }}>
-          {reportType === "SAR" ? <>Active proforma: {tplInfo} · coverage: {covered}/{staff.length} staff have a SAR in this cycle</> : reportType === "HEC" ? "HEC HES Faculty Detail 2023-24/2024-25 — one row per active faculty member, exact HEC column order." : reportType === "QEC" ? "QEC self-assessment — verified course files, CLO/PLO attainment, student feedback and missing evidence." : reportType === "PREE" ? "PREE/IPES portfolio — department faculty distribution, qualifications and enrollment ratios." : "TTS dossiers — verified qualifications, experience, publications and supervision evidence."}
+          {reportType === "SAR" ? <>Active proforma: {tplInfo} · coverage: {covered}/{staff.length} staff have a SAR in this cycle</> : reportType === "HEC" ? "HEC HES Faculty Detail 2023-24/2024-25 — one row per active faculty member, exact HEC column order." : reportType === "QEC" ? "QEC self-assessment — verified course files, CLO/PLO attainment, student feedback and missing evidence." : reportType === "PREE" ? "PREE program review — PSG-2023 eight standards, enrollment, course-file evidence and corrective actions." : reportType === "RIPE" ? "RIPE/IPER institutional portfolio — department faculty distribution, qualifications and enrollment ratios." : "TTS dossiers — verified qualifications, experience, publications and supervision evidence."}
         </p>
       )}
 
@@ -192,9 +193,12 @@ export default function ReportsPage() {
                         {busy === s.id ? "…" : sar ? "Regenerate" : "Generate"}
                       </button>
                     )}{" "}
-                    <button className="um-btn" onClick={() => downloadApi(`/v1/platform/reports/cv/${s.id}/`, `CV-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
-                      CV
-                    </button>{" "}
+                    {(["academic", "compact", "dossier"] as const).map((fmt) => (
+                      <button key={fmt} className="um-btn" title={`${fmt} CV`}
+                        onClick={() => downloadApi(`/v1/platform/reports/cv/${s.id}/?format=${fmt}`, `CV-${fmt}-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
+                        {fmt === "academic" ? "CV" : fmt === "compact" ? "CV-C" : "CV-D"}
+                      </button>
+                    ))}{" "}
                     {reportType === "TTS" && (
                       <button className="um-btn" onClick={() => downloadApi(`/v1/platform/reports/tts/${s.id}/`, `TTS-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
                         TTS

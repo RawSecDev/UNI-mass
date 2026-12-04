@@ -145,7 +145,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         if err:
             return err
         from apps.core.reporting import faculty_cv_pdf_response
-        return faculty_cv_pdf_response(employee)
+        return faculty_cv_pdf_response(employee, request.GET.get("format", "academic"))
 
     @decorators.action(detail=False, methods=["post", "delete"], url_path="me/qualifications")
     def my_qualifications(self, request):

@@ -79,6 +79,39 @@ class TenantManager(models.Manager):
         return qs
 
 
+def set_postgres_rls_context(user, tenant):
+    """Best-effort database defense-in-depth for PostgreSQL deployments.
+
+    The ORM TenantManager remains the primary isolation layer. When the
+    operator has run `enable_tenant_rls`, these GUCs let row-level policies
+    enforce the same boundary even if application code forgets a filter.
+    """
+    from django.db import connection
+    if connection.vendor != "postgresql":
+        return
+    tenant_id = str(tenant.id) if tenant is not None else ""
+    # Do not query role rows here: once RLS is enabled those rows are themselves
+    # tenant-protected. Owner accounts are tenant-less by design (plus superuser).
+    is_platform = bool(
+        user is not None and getattr(user, "is_authenticated", False) and (
+            user.is_superuser or getattr(user, "tenant_id", None) is None))
+    with connection.cursor() as cur:
+        cur.execute("SELECT set_config('app.current_tenant', %s, false)", [tenant_id])
+        cur.execute("SELECT set_config('app.is_platform_admin', %s, false)", ["on" if is_platform else "off"])
+
+
+def clear_postgres_rls_context():
+    from django.db import connection
+    if connection.vendor != "postgresql":
+        return
+    try:
+        with connection.cursor() as cur:
+            cur.execute("SELECT set_config('app.current_tenant', '', false)")
+            cur.execute("SELECT set_config('app.is_platform_admin', 'off', false)")
+    except Exception:
+        pass
+
+
 class TenantMiddleware:
     """Resolve the tenant from the authenticated user once per request.
     Must run after AuthenticationMiddleware."""
@@ -108,7 +141,12 @@ class TenantMiddleware:
                 {"detail": "This university subscription is suspended — contact the platform owner."},
                 status=403)
         token = set_current_tenant(tenant)
+        rls_active = False
         try:
+            set_postgres_rls_context(user, tenant)
+            rls_active = True
             return self.get_response(request)
         finally:
+            if rls_active:
+                clear_postgres_rls_context()
             reset_current_tenant(token)

@@ -26,6 +26,22 @@ SECRET_KEY = env("SECRET_KEY", "dev-insecure-secret-key-change-me")
 DEBUG = env("DEBUG", "1") == "1"
 ALLOWED_HOSTS = env("ALLOWED_HOSTS", "*").split(",")
 
+
+# Production safety: never let a mistaken environment silently run as an open dev instance.
+if not DEBUG:
+    from django.core.exceptions import ImproperlyConfigured
+    if SECRET_KEY == "dev-insecure-secret-key-change-me":
+        raise ImproperlyConfigured("SECRET_KEY must be set explicitly when DEBUG=0.")
+    if "*" in ALLOWED_HOSTS:
+        raise ImproperlyConfigured("ALLOWED_HOSTS must be explicit when DEBUG=0.")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = env_int("SECURE_HSTS_SECONDS", 31536000)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", True)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",

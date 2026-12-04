@@ -115,4 +115,5 @@ class EvidenceFileViewSet(viewsets.ReadOnlyModelViewSet):
                     {"detail": "You can only link evidence to your own records."},
                     status=403)
         EvidenceLink.objects.create(file=f, content_type=ct, object_id=str(object_id), label=label)
-        return response.Response(EvidenceFileSerializer(f).data)
+        fresh = EvidenceFile.objects.prefetch_related("versions", "links").get(pk=f.pk)
+        return response.Response(EvidenceFileSerializer(fresh).data)

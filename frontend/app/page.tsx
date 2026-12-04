@@ -99,7 +99,12 @@ export default function Dashboard() {
         actions={
           <>
             {SAR_ENABLED && isFaculty && <Link className="um-button um-button-primary" href="/sar">Continue SAR</Link>}
-            {isFaculty && <button className="um-button um-button-secondary" onClick={() => downloadApi("/v1/people/employees/me/cv", "faculty-cv.pdf")}>Download CV</button>}
+            {isFaculty && (["academic", "compact", "dossier"] as const).map((fmt) => (
+              <button key={fmt} className="um-button um-button-secondary"
+                onClick={() => downloadApi(`/v1/people/employees/me/cv?format=${fmt}`, `faculty-cv-${fmt}.pdf`)}>
+                {fmt === "academic" ? "Full CV" : fmt === "compact" ? "Compact CV" : "Dossier CV"}
+              </button>
+            ))}
             <Link className="um-button um-button-secondary" href="/pending">My Pending</Link>
           </>
         }
@@ -113,6 +118,18 @@ export default function Dashboard() {
           <Kpi label="Awaiting verification" value={claimedOric} detail="Claimed activity records." />
         </div>
       </section>
+
+      {d?.duplicate_warnings?.length > 0 && (
+        <section className="um-section">
+          <div className="um-card" style={{ borderColor: "var(--um-danger)" }}>
+            <h3 style={{ marginTop: 0 }}>Duplicate warnings</h3>
+            <p className="um-sub">These records share identifiers that should normally be unique. Resolve them before verification/report generation.</p>
+            <ul style={{ marginBottom: 0 }}>
+              {d.duplicate_warnings.map((w: any, i: number) => <li key={i}>{w.message}</li>)}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* ---------- AUTHORITY DESK ---------- */}
       {isAuthority && (

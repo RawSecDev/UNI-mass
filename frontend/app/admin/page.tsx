@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
+
 import { Hero, Panel } from "@/components/bits";
 
 const GROUPS = [
   {
     name: "Organization",
-    items: ["Campuses", "Faculties", "Departments / units", "Authority posts", "Assignments", "Delegations"],
+    items: ["Campuses", "Faculties", "Departments / units", "Authority posts", "Assignments", "Delegations", "Academic programs"],
   },
   {
     name: "People",
@@ -39,6 +41,7 @@ export default function Admin() {
         lede="Org structure, templates, routing, cycles, users — every rule is configuration, not code."
       />
       <section className="um-section">
+        <div style={{ marginBottom: 12 }}><Link className="um-button um-button-primary um-btn--compact" href="/admin/programs">Open academic structure</Link></div>
         <div className="um-grid um-grid-3">
           {GROUPS.map((g) => (
             <Panel key={g.name} title={g.name} padded>

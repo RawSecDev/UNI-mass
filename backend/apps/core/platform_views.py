@@ -459,7 +459,7 @@ class PlatformEmployeeCvView(views.APIView):
         if not emp:
             return Response({"detail": "Not found."}, status=404)
         from .reporting import faculty_cv_pdf_response
-        return faculty_cv_pdf_response(emp)
+        return faculty_cv_pdf_response(emp, request.GET.get("format", "academic"))
 
 
 class PlatformTenantWorkbookView(views.APIView):
@@ -477,7 +477,8 @@ class PlatformTenantWorkbookView(views.APIView):
         fn = {
             "hes": reporting.hes_xlsx_response,
             "qec": reporting.qec_self_assessment_response,
-            "pree": reporting.pree_portfolio_response,
+            "pree": reporting.pree_program_review_response,
+            "ripe": reporting.ripe_portfolio_response,
         }.get(report)
         if not fn:
             return Response({"detail": "Unknown report."}, status=404)

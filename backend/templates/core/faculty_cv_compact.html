@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 16mm; } body{font-family:DejaVu Sans,sans-serif;font-size:9.6pt;color:#17202a;line-height:1.32}
+h1{font-size:20pt;margin:0} h2{font-size:11pt;margin:13px 0 5px;border-bottom:1px solid #4a6072;text-transform:uppercase} .meta{color:#52606d} ul{margin:4px 0 0 17px;padding:0} li{margin-bottom:3px}.small{font-size:8.5pt;color:#52606d}
+</style></head><body>
+<h1>{{ e.full_name }}</h1><div class="meta">{{ e.get_designation_display }}{% if e.org_unit %} · {{ e.org_unit.name }}{% endif %}{% if e.faculty %} · {{ e.faculty.name }}{% endif %}<br>{{ e.official_email }}{% if e.cell %} · {{ e.cell }}{% endif %}{% if e.orcid %} · ORCID {{ e.orcid }}{% endif %}</div>
+<h2>Profile</h2><p>{% if qualifications %}{{ qualifications.first.degree }}{% if qualifications.first.field %} in {{ qualifications.first.field }}{% endif %}, {{ qualifications.first.institute }}.{% endif %} Verified academic datapool covering teaching, research, supervision, funding and service.</p>
+<h2>Selected publications</h2><ul>{% for x in publications|slice:":8" %}<li>{{ x.title }}. <em>{{ x.journal }}</em>{% if x.year %} ({{ x.year }}){% endif %}</li>{% empty %}<li>No verified publications recorded.</li>{% endfor %}</ul>
+<h2>Teaching and supervision</h2><ul>{% for x in teaching|slice:":6" %}<li>{{ x.course_code }} — {{ x.course_title }} ({{ x.term }} {{ x.year }})</li>{% endfor %}{% for x in supervisions|slice:":5" %}<li>{{ x.student_name }} — {{ x.level }} {% if x.produced %}produced{% else %}ongoing{% endif %}</li>{% empty %}{% endfor %}</ul>
+<h2>Funding and recognition</h2><ul>{% for x in grants|slice:":5" %}<li>{{ x.title }} — {{ x.funding_agency }}{% if x.amount_million %}, PKR {{ x.amount_million }}m{% endif %}</li>{% endfor %}{% for x in awards|slice:":4" %}<li>{{ x.title }} — {{ x.awarding_body }}</li>{% empty %}{% endfor %}</ul>
+<h2>Service</h2><ul>{% for x in service|slice:":6" %}<li>{{ x.title }}{% if x.detail %} — {{ x.detail }}{% endif %}</li>{% empty %}<li>No verified professional service recorded.</li>{% endfor %}</ul>
+<p class="small">Compact CV generated from verified UNI-MASS datapool records on {% now "d M Y" %}.</p></body></html>

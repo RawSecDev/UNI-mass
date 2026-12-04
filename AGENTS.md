@@ -10,6 +10,8 @@ Custom build. **No Frappe.** Backend: Django 6 + DRF (`backend/`, port 8001 — 
 - Engine tests: `.venv/bin/python manage.py test apps.sar`
 - Run API: `.venv/bin/python manage.py runserver 8001`
 - Frontend: `cd frontend && npm install && npm run dev`
+- Frontend UI/component tests: `cd frontend && npm run test`
+- Frontend typecheck: `cd frontend && npm run typecheck`
 - Lint: `uvx ruff check backend` / `cd frontend && npm run lint`
 - Django version resolved: 6.1.x on Python 3.14.
 

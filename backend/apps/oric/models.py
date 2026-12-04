@@ -224,6 +224,8 @@ class TeachingAssignment(VerifiedActivity):
     employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="teaching")
     course_code = models.CharField(max_length=30)
     course_title = models.CharField(max_length=300)
+    course = models.ForeignKey("org.Course", null=True, blank=True, on_delete=models.SET_NULL, related_name="teaching_assignments")
+    academic_program = models.ForeignKey("org.AcademicProgram", null=True, blank=True, on_delete=models.SET_NULL, related_name="teaching_assignments")
     program = models.CharField(max_length=120, blank=True)  # e.g. BS Computer Science
     level = models.CharField(max_length=10, default="BS")  # BS / MS / PHD
     section = models.CharField(max_length=20, blank=True)
@@ -284,6 +286,7 @@ class CourseCLO(VerifiedActivity):
     description = models.CharField(max_length=300, blank=True)
     taxonomy_level = models.CharField(max_length=30, blank=True)  # Bloom level
     plo_code = models.CharField(max_length=30)  # mapped PLO
+    plo = models.ForeignKey("org.ProgramLearningOutcome", null=True, blank=True, on_delete=models.SET_NULL, related_name="clo_mappings")
     weight_percent = models.DecimalField(max_digits=5, decimal_places=1, default=0)
     attainment_percent = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
     year = models.PositiveIntegerField()

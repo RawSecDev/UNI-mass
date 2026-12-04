@@ -9,6 +9,8 @@ export const REGISTERS: Register[] = [
     fields: [
       { name: "course_code", label: "Course code", type: "text" },
       { name: "course_title", label: "Course title", type: "text" },
+      { name: "course", label: "Canonical course", type: "select", options: [] },
+      { name: "academic_program", label: "Canonical program", type: "select", options: [] },
       { name: "program", label: "Program (e.g. BS CompSci)", type: "text" },
       { name: "level", label: "Level", type: "select", options: [["BS", "BS"], ["MS", "MS"], ["PHD", "PhD"]] },
       { name: "section", label: "Section", type: "text" },
@@ -50,7 +52,8 @@ export const REGISTERS: Register[] = [
       { name: "code", label: "CLO code", type: "text" },
       { name: "description", label: "CLO description", type: "text" },
       { name: "taxonomy_level", label: "Bloom taxonomy level", type: "text" },
-      { name: "plo_code", label: "Mapped PLO", type: "text" },
+      { name: "plo_code", label: "Mapped PLO code", type: "text" },
+      { name: "plo", label: "Canonical PLO", type: "select", options: [] },
       { name: "weight_percent", label: "Weight %", type: "number" },
       { name: "attainment_percent", label: "Attainment %", type: "number" },
       { name: "year", label: "Year", type: "number" },

@@ -53,6 +53,28 @@ def _oric_counts(user, employee):
     return out
 
 
+def _duplicate_warnings(user, employee):
+    """Actionable duplicate detection across the highest-risk identity fields."""
+    officer = user.is_staff or user.roles.filter(role="ORIC").exists()
+    warnings = []
+
+    def scoped(model):
+        return model.objects.all() if officer else model.objects.filter(employee=employee)
+
+    for label, model, field in (
+        ("publication DOI", oric_models.Publication, "doi"),
+        ("grant number", oric_models.ResearchGrant, "grant_number"),
+        ("patent application number", oric_models.Patent, "application_number"),
+    ):
+        rows = (scoped(model).exclude(**{field: ""}).values(field).annotate(n=Count("id")).filter(n__gt=1))
+        for row in rows[:10]:
+            warnings.append({
+                "kind": label, "value": row[field], "count": row["n"],
+                "message": f"{row['n']} records share {label} '{row[field]}'",
+            })
+    return warnings
+
+
 class DashboardView(views.APIView):
     def get(self, request):
         user = request.user
@@ -101,5 +123,6 @@ class DashboardView(views.APIView):
             "sar_status_counts": sar_status_counts,
             "desk_sars": SARSerializer(desk_sars, many=True).data,
             "oric_counts": _oric_counts(user, employee),
+            "duplicate_warnings": _duplicate_warnings(user, employee),
             "has_employee": employee is not None,
         })

@@ -39,6 +39,16 @@ media/     private evidence storage (never public URLs)
 PLAN_V2_CUSTOM.md  ← the build plan this repo implements
 ```
 
+
+## Verification & production hardening
+
+- Backend full suite: `cd backend && .venv/bin/python manage.py test` (tenant isolation, SAR, workflow, reports, evidence)
+- Frontend component tests: `cd frontend && npm run test`
+- Frontend typecheck/build: `npm run typecheck && npm run build`
+- CI runs backend checks/tests plus frontend typecheck/component tests/build.
+
+Production deployments must set `DEBUG=0`, an explicit `SECRET_KEY`, and explicit `ALLOWED_HOSTS`; the backend refuses unsafe production defaults. For PostgreSQL defense-in-depth, run `python manage.py enable_tenant_rls` after migrations, using separate migration/runtime database roles. The runtime role must not be a superuser or `BYPASSRLS`; table ownership/force-RLS details are operator responsibilities described by the command output.
+
 ## API
 
 - `GET /health/` — liveness

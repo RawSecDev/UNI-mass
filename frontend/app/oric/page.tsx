@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Hero, Kpi, Panel, StatusPill } from "@/components/bits";
 import { RegisterForm } from "@/components/register-form";
-import { api } from "@/lib/api";
+import { api, uploadApi } from "@/lib/api";
 import { REGISTERS } from "@/lib/registers";
 
 export default function Oric() {
@@ -49,10 +49,19 @@ export default function Oric() {
     return t;
   }, [rows]);
 
-  async function create() {
+  async function create(evidenceFile?: File | null) {
     try {
-      await api(`/v1/oric/${reg.key}`, { method: "POST", body: JSON.stringify(form) });
-      setForm({}); setMsg("Saved as draft — add another record, or Cancel when done.");
+      const rec = await api<any>(`/v1/oric/${reg.key}`, { method: "POST", body: JSON.stringify(form) });
+      let evidenceNote = "";
+      if (evidenceFile && rec?.id) {
+        const uploaded = await uploadApi("/v1/evidence/files/upload", evidenceFile);
+        await api(`/v1/evidence/files/${uploaded.id}/link`, {
+          method: "POST",
+          body: JSON.stringify({ model: reg.model, object_id: rec.id, label: `${reg.label} evidence` }),
+        });
+        evidenceNote = " Evidence file attached privately.";
+      }
+      setForm({}); setMsg(`Saved as draft — add another record, or Cancel when done.${evidenceNote}`);
       await load();
     } catch (e: any) { setMsg(e.message); }
   }
