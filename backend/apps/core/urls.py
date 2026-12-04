@@ -3,7 +3,7 @@ from django.urls import path
 from .platform_views import (
     QuoteDetailView, QuoteListView, QuoteSubmitView,
     PlatformReportGenerateView, PlatformReportSarsView, PlatformReportTemplatesView,
-    PlatformStaffDetailView, PlatformStaffView,
+    PlatformSarDetailView, PlatformStaffDetailView, PlatformStaffView,
     TenantDetailView, TenantImpersonateView, TenantInspectView, TenantListCreateView,
 )
 from .views import DashboardView
@@ -22,4 +22,5 @@ urlpatterns = [
     path("platform/reports/templates/", PlatformReportTemplatesView.as_view(), name="platform-report-templates"),
     path("platform/reports/generate/", PlatformReportGenerateView.as_view(), name="platform-report-generate"),
     path("platform/reports/sars/", PlatformReportSarsView.as_view(), name="platform-report-sars"),
+    path("platform/reports/sars/<uuid:pk>/", PlatformSarDetailView.as_view(), name="platform-sar-detail"),
 ]

@@ -150,7 +150,8 @@ export default function ReportsPage() {
                   <td>{sar ? sar.status : <span className="um-sub">not generated</span>}</td>
                   <td>{sar?.total_claimed && sar.total_claimed !== "None" ? sar.total_claimed : "—"}</td>
                   <td style={{ color: "var(--um-ok)" }}>{sar?.total_verified && sar.total_verified !== "None" ? sar.total_verified : "—"}</td>
-                  <td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    {sar && <a className="um-btn" href={`/platform/reports/sar/${sar.id}`}>View</a>}{" "}
                     <button className="um-btn" disabled={busy === s.id || !cycleId} onClick={() => generate(s.id)}>
                       {busy === s.id ? "…" : sar ? "Regenerate" : "Generate"}
                     </button>

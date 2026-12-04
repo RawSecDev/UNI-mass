@@ -441,3 +441,49 @@ class PlatformReportSarsView(views.APIView):
             "status": s.status, "total_claimed": str(s.total_claimed), "total_verified": str(s.total_verified),
             "updated_at": s.updated_at.isoformat(),
         } for s in qs[:500]]})
+
+
+class PlatformSarDetailView(views.APIView):
+    """The viewable generated report: template structure overlaid with scored values."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.sar.models import SAR
+        s = SAR.all_objects.select_related(
+            "employee", "employee__org_unit", "cycle", "cycle__template", "tenant"
+        ).prefetch_related("values__parameter").filter(pk=pk).first()
+        if not s:
+            return Response({"detail": "Not found."}, status=404)
+        tpl = s.cycle.template
+        values_by_param = {str(v.parameter_id): v for v in s.values.all()}
+        sections = []
+        for sec in tpl.sections.all().order_by("order"):
+            params = []
+            for p in sec.parameters.all().order_by("order"):
+                v = values_by_param.get(str(p.id))
+                params.append({
+                    "id": str(p.id), "label": p.label, "input_type": p.field_type,
+                    "max_marks": str(p.cap) if p.cap is not None else None,
+                    "number": str(v.number) if v and v.number is not None else None,
+                    "text": v.text if v else "",
+                    "option_value": v.option_value if v else "",
+                    "rows": v.rows if v else [],
+                    "claimed_score": str(v.claimed_score) if v and v.claimed_score is not None else None,
+                    "verified_score": str(v.verified_score) if v and v.verified_score is not None else None,
+                    "source": v.source if v else None,
+                })
+            sections.append({"key": sec.key, "title": sec.title, "order": sec.order, "parameters": params})
+        return Response({
+            "id": str(s.id), "status": s.status,
+            "employee": s.employee.full_name, "p_no": s.employee.p_no,
+            "designation": s.employee.designation,
+            "department": getattr(s.employee.org_unit, "name", ""),
+            "tenant": s.tenant.name if s.tenant else "",
+            "cycle": s.cycle.name, "template": f"{tpl.name} v{tpl.version}",
+            "total_claimed": str(s.total_claimed), "total_verified": str(s.total_verified),
+            "grade_label": s.grade_label, "increment_eligible": s.increment_eligible,
+            "appreciation_letter": s.appreciation_letter, "updated_at": s.updated_at.isoformat(),
+            "sections": sections,
+        })
