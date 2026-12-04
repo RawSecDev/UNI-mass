@@ -13,7 +13,7 @@ const SAR_ENABLED = process.env.NEXT_PUBLIC_ENABLE_SAR === "1";
 
 const ITEMS = [
   { href: "/", label: "Dashboard", icon: "◆" },
-  { href: "/events", label: "Events", icon: "▣" },
+  { href: "/events", label: "Data Pool", icon: "▣" },
   { href: "/pending", label: "My Pending", icon: "◈" },
   { href: "/directory", label: "Directory", icon: "☰", roles: ["HOD", "DEAN", "VC", "ORIC", "REGISTRAR", "ADMIN"] },
   { href: "/workspace", label: "Workspace", icon: "▦" },
@@ -32,7 +32,7 @@ const PORTAL_ITEMS = [
   { href: "/platform/quotes", label: "Quotes", icon: "▥" },
   { href: "/platform/datapool", label: "Data Pool", icon: "◉" },
   { href: "/platform/reports", label: "Reports", icon: "▤" },
-  { href: "/events", label: "Events", icon: "▣" },
+  { href: "/events", label: "Data Pool", icon: "▣" },
   { href: "/workspace", label: "Workspace", icon: "▦" },
   // Django admin proxied in-domain — plain <a>, not a Next route. Owner-only surface.
   { href: "/sysadmin/", label: "API Admin", icon: "☁", raw: true },

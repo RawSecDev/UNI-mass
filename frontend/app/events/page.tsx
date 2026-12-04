@@ -95,7 +95,7 @@ export default function Events() {
     <>
       <Hero
         compact
-        eyebrow="Your datapool — year-round capture"
+        eyebrow="My data pool — year-round capture"
         title="Enter once, reuse everywhere."
         lede="Everything you record here builds your verified pool — publications, grants, supervision, outreach. Reports are generated from this pool automatically; you never fill a proforma by hand."
       />
