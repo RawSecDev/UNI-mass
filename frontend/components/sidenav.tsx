@@ -24,14 +24,16 @@ const ITEMS = [
   { href: "/profile", label: "My Profile", icon: "◍" },
   { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
   { href: "/admin/workflows", label: "Chains", icon: "⛓", roles: ["ADMIN", "REGISTRAR"] },
-  // Django admin proxied in-domain — plain <a>, not a Next route.
-  { href: "/sysadmin/", label: "API Admin", icon: "☁", roles: ["ADMIN", "REGISTRAR"], raw: true },
 ];
 
 const PORTAL_ITEMS = [
   { href: "/platform", label: "Overview", icon: "◆" },
   { href: "/platform/universities", label: "Universities", icon: "▤" },
   { href: "/platform/quotes", label: "Quotes", icon: "▥" },
+  { href: "/events", label: "Events", icon: "▣" },
+  { href: "/workspace", label: "Workspace", icon: "▦" },
+  // Django admin proxied in-domain — plain <a>, not a Next route. Owner-only surface.
+  { href: "/sysadmin/", label: "API Admin", icon: "☁", raw: true },
 ];
 
 const HIDE_ON = ["/login", "/claim"];
