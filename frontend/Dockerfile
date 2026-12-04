@@ -5,6 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci || npm install
 
+ARG UI_BUILD_REV=1
+RUN echo "$UI_BUILD_REV" > /tmp/ui-build-rev
+
 COPY . .
 
 # rewrites resolve env at build time (routes-manifest.json)

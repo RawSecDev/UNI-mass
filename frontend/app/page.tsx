@@ -101,7 +101,7 @@ export default function Dashboard() {
             {SAR_ENABLED && isFaculty && <Link className="um-button um-button-primary" href="/sar">Continue SAR</Link>}
             {isFaculty && (["academic", "compact", "dossier"] as const).map((fmt) => (
               <button key={fmt} className="um-button um-button-secondary"
-                onClick={() => downloadApi(`/v1/people/employees/me/cv?format=${fmt}`, `faculty-cv-${fmt}.pdf`)}>
+                onClick={() => downloadApi(`/v1/people/employees/me/cv?cv_format=${fmt}`, `faculty-cv-${fmt}.pdf`)}>
                 {fmt === "academic" ? "Full CV" : fmt === "compact" ? "Compact CV" : "Dossier CV"}
               </button>
             ))}

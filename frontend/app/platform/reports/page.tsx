@@ -195,7 +195,7 @@ export default function ReportsPage() {
                     )}{" "}
                     {(["academic", "compact", "dossier"] as const).map((fmt) => (
                       <button key={fmt} className="um-btn" title={`${fmt} CV`}
-                        onClick={() => downloadApi(`/v1/platform/reports/cv/${s.id}/?format=${fmt}`, `CV-${fmt}-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
+                        onClick={() => downloadApi(`/v1/platform/reports/cv/${s.id}/?cv_format=${fmt}`, `CV-${fmt}-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
                         {fmt === "academic" ? "CV" : fmt === "compact" ? "CV-C" : "CV-D"}
                       </button>
                     ))}{" "}

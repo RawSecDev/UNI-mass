@@ -459,7 +459,7 @@ class PlatformEmployeeCvView(views.APIView):
         if not emp:
             return Response({"detail": "Not found."}, status=404)
         from .reporting import faculty_cv_pdf_response
-        return faculty_cv_pdf_response(emp, request.GET.get("format", "academic"))
+        return faculty_cv_pdf_response(emp, request.GET.get("cv_format", "academic"))
 
 
 class PlatformTenantWorkbookView(views.APIView):
