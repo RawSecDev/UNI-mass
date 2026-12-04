@@ -46,15 +46,36 @@ class tenant_context:
         return False
 
 
+class TenantQuerySet(models.QuerySet):
+    """Pins the tenant filter at chain time, not just construction time.
+
+    Why: DRF viewsets declare `queryset = Model.objects...` as a class attribute,
+    built once at import (no tenant in context). GenericAPIView.get_queryset then
+    calls `.all()` per request — a chain, which never re-enters the manager.
+    Filtering only in the manager would silently leak across tenants, so the
+    filter is re-applied here at chain time, inside the request lifecycle."""
+
+    def _chain(self, **kwargs):
+        clone = super()._chain(**kwargs)
+        if not getattr(self, "_tenant_pinned", False):
+            tenant = get_current_tenant()
+            if tenant is not None:
+                clone._tenant_pinned = True  # set before filter() re-enters chain
+                clone = clone.filter(tenant_id=tenant.pk)
+                clone._tenant_pinned = True
+        return clone
+
+
 class TenantManager(models.Manager):
     """Auto-scopes querysets to the context tenant. Absent context = unfiltered
     (platform operations, commands); a set tenant = hard isolation."""
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = TenantQuerySet(self.model, using=self._db)
         tenant = get_current_tenant()
         if tenant is not None:
             qs = qs.filter(tenant=tenant)
+            qs._tenant_pinned = True
         return qs
 
 
@@ -68,8 +89,24 @@ class TenantMiddleware:
     def __call__(self, request):
         user = getattr(request, "user", None)
         tenant = None
-        if user is not None and user.is_authenticated:
+        # Session auth populates request.user here; JWT does not — DRF authenticates
+        # inside the view, after middleware. Resolve the bearer token ourselves so
+        # the tenant context exists for the whole request lifecycle.
+        if (user is None or not user.is_authenticated) and "HTTP_AUTHORIZATION" in request.META:
+            try:
+                from rest_framework_simplejwt.authentication import JWTAuthentication
+                result = JWTAuthentication().authenticate(request)
+                if result:
+                    user = result[0]
+            except Exception:
+                user = None
+        if user is not None and getattr(user, "is_authenticated", False):
             tenant = getattr(user, "tenant", None)
+        if tenant is not None and not tenant.is_active:
+            from django.http import JsonResponse
+            return JsonResponse(
+                {"detail": "This university subscription is suspended — contact the platform owner."},
+                status=403)
         token = set_current_tenant(tenant)
         try:
             return self.get_response(request)

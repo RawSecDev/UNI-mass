@@ -21,6 +21,7 @@ class Tenant(TimeStampedModel):
         TRIAL = "TRIAL", "Trial"
         ACTIVE = "ACTIVE", "Active"
         SUSPENDED = "SUSPENDED", "Suspended"
+        EXPIRED = "EXPIRED", "Expired"
 
     name = models.CharField(max_length=200)
     code = models.SlugField(max_length=40, unique=True)

@@ -694,6 +694,7 @@ function SARPage() {
 }
 
 export default function SAR() {
+  if (process.env.NEXT_PUBLIC_ENABLE_SAR !== "1" && typeof window !== "undefined") { window.location.replace("/"); return null; }
   return (
     <Suspense fallback={null}>
       <SARPage />

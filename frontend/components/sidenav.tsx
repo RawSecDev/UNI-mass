@@ -7,6 +7,10 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { canSeeNav } from "./topbar";
 
+// Datapool-first product (multi-reports.md §6.2): SAR is a generated output,
+// not a faculty-facing surface. Flip env to re-enable when report generation ships.
+const SAR_ENABLED = process.env.NEXT_PUBLIC_ENABLE_SAR === "1";
+
 const ITEMS = [
   { href: "/", label: "Dashboard", icon: "◆" },
   { href: "/events", label: "Events", icon: "▣" },
@@ -14,11 +18,12 @@ const ITEMS = [
   { href: "/directory", label: "Directory", icon: "☰", roles: ["HOD", "DEAN", "VC", "ORIC", "REGISTRAR", "ADMIN"] },
   { href: "/workspace", label: "Workspace", icon: "▦" },
   { href: "/reports", label: "My Report", icon: "▥" },
-  { href: "/sar", label: "SAR Proforma", icon: "▤" },
+  ...(SAR_ENABLED ? [{ href: "/sar", label: "SAR Proforma", icon: "▤" }] : []),
   { href: "/attendance", label: "Presence", icon: "◷" },
   { href: "/oric", label: "ORIC Records", icon: "◉", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
   { href: "/profile", label: "My Profile", icon: "◍" },
   { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
+  { href: "/platform", label: "Platform", icon: "◆", roles: ["PLATFORM_ADMIN"] },
   // Django admin proxied in-domain — plain <a>, not a Next route.
   { href: "/sysadmin/", label: "API Admin", icon: "☁", roles: ["ADMIN", "REGISTRAR"], raw: true },
 ];
