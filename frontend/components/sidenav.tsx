@@ -23,6 +23,7 @@ const ITEMS = [
   { href: "/oric", label: "ORIC Records", icon: "◉", roles: ["ORIC", "VC", "REGISTRAR", "ADMIN"] },
   { href: "/profile", label: "My Profile", icon: "◍" },
   { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
+  { href: "/admin/workflows", label: "Chains", icon: "⛓", roles: ["ADMIN", "REGISTRAR"] },
   { href: "/platform", label: "Platform", icon: "◆", roles: ["PLATFORM_ADMIN"] },
   // Django admin proxied in-domain — plain <a>, not a Next route.
   { href: "/sysadmin/", label: "API Admin", icon: "☁", roles: ["ADMIN", "REGISTRAR"], raw: true },

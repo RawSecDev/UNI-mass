@@ -66,3 +66,27 @@ class TenantSetting(TimeStampedModel):
 
     def __str__(self):
         return self.key
+
+
+class QuoteRequest(TimeStampedModel):
+    """A university asking for a subscription — replaces self-service signup.
+    Platform-level (no tenant): the sales pipeline of the SaaS itself."""
+
+    class Status(models.TextChoices):
+        NEW = "NEW", "New"
+        CONTACTED = "CONTACTED", "Contacted"
+        NEGOTIATING = "NEGOTIATING", "Negotiating"
+        CLOSED = "CLOSED", "Closed"
+        REJECTED = "REJECTED", "Rejected"
+
+    university_name = models.CharField(max_length=200)
+    contact_name = models.CharField(max_length=120)
+    email = models.EmailField()
+    phone = models.CharField(max_length=40, blank=True)
+    faculty_count = models.PositiveIntegerField(null=True, blank=True)
+    message = models.TextField(blank=True)
+    status = models.CharField(max_length=14, choices=Status.choices, default=Status.NEW)
+    notes = models.TextField(blank=True)  # owner's private notes
+
+    def __str__(self):
+        return f"{self.university_name} ({self.status})"

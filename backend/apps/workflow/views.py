@@ -1,9 +1,10 @@
+from rest_framework import permissions, viewsets
 from django.conf import settings
 from django.core.cache import cache
 from django.db.models import Q
 from rest_framework import decorators, response, status, viewsets
 
-from .models import TaskStatus, WorkflowTask
+from .models import TaskStatus, WorkflowTask, WorkflowDefinition, WorkflowStage
 from .serializers import ActSerializer, TaskSerializer
 from .services import act, delegating_to
 
@@ -48,3 +49,63 @@ class InboxViewSet(viewsets.ReadOnlyModelViewSet):
         except ValueError as e:
             return response.Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return response.Response({"detail": "Done."})
+
+
+# ---------- Visual workflow builder: definition + stage management ----------
+
+class WorkflowDefinitionViewSet(viewsets.ModelViewSet):
+    """Tenant admins design approval chains here. Stages are edited inline —
+    the nested `stages` list is the single write format, ordered by array position."""
+    serializer_class = None  # set below
+    permission_classes = [permissions.IsAuthenticated]
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        ok = request.user.roles.filter(role__in=("ADMIN", "REGISTRAR")).exists() or request.user.is_staff
+        if not ok:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("University admins only.")
+
+    def get_queryset(self):
+        return WorkflowDefinition.objects.prefetch_related("stages").order_by("doc_type", "-version")
+
+    def get_serializer_class(self):
+        from rest_framework import serializers as s
+
+        class StageS(s.ModelSerializer):
+            class Meta:
+                model = WorkflowStage
+                exclude = ("definition", "tenant")
+                extra_kwargs = {"id": {"read_only": False, "required": False}}
+
+        class DefS(s.ModelSerializer):
+            stages = StageS(many=True)
+
+            class Meta:
+                model = WorkflowDefinition
+                exclude = ("tenant",)
+
+            def create(self, validated):
+                stages = validated.pop("stages", [])
+                obj = WorkflowDefinition.objects.create(**validated)
+                for i, st in enumerate(stages):
+                    st.pop("id", None)
+                    WorkflowStage.objects.create(definition=obj, order=i + 1, **st)
+                return obj
+
+            def update(self, inst, validated):
+                stages = validated.pop("stages", None)
+                for k, v in validated.items():
+                    setattr(inst, k, v)
+                inst.save()
+                if stages is not None:
+                    inst.stages.all().delete()
+                    for i, st in enumerate(stages):
+                        st.pop("id", None)
+                        WorkflowStage.objects.create(definition=inst, order=i + 1, **st)
+                return inst
+
+        return DefS
+
+    def perform_create(self, serializer):
+        serializer.save()
