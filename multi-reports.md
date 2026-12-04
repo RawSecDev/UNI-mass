@@ -1,9 +1,14 @@
 # Multi-Reports Data Pool Blueprint — UNI-MASS
 
-> **Purpose:** Design UNI-MASS as a deep, verified faculty data pool that any
-> university can adopt. Faculty log in, contribute data once, and the pool
-> serves every report — SAR-2026 now; HEC HES, HEC program reviews, TTS
-> dossiers, QEC self-assessment, PEC/PREE accreditation, PHEC, faculty CVs later.
+> **Purpose:** UNI-MASS is a **multi-tenant SaaS faculty datapool**. Universities
+> subscribe; their staff log in, contribute data once, and build a verified
+> institutional datapool. Reports are generated outputs over that pool — SAR-2026
+> first; HEC HES, HEC program reviews, TTS dossiers, QEC self-assessment,
+> PEC/PREE accreditation, PHEC, faculty CVs after.
+>
+> **Product positioning decision (Dec 2026):** the app's visible identity is the
+> datapool itself — data entry + verification. The SAR proforma report page is
+> NOT shown to faculty; report generation is a downstream output product.
 >
 > Compiled: December 2026 — from the official SAR-2026 proforma, HEC/QEC/PEC/TTS
 > published requirements, international CRIS/RIM platforms (Pure, Symplectic
@@ -383,9 +388,100 @@ evidence-requirement enforcement at SAR submit, per record.
 
 ---
 
-## Part VI — Multi-university SaaS architecture requirements
+## Part VI — Multi-university SaaS transformation plan (CONFIRMED ARCHITECTURE)
 
-What "any university can adopt" demands of the codebase:
+### 6.1 The three-tier structure
+
+```
+TIER 1 — PLATFORM OWNER (the developer / super-admin)
+  └─ own dashboard: sees ALL universities as clients
+     manage subscriptions, activate/suspend tenants, monitor usage
+
+TIER 2 — UNIVERSITY (tenant/client — one or multiple logins per uni)
+  └─ university admin(s): manage their own staff, org structure,
+     templates, verification offices — see ONLY their own data
+
+TIER 3 — UNIVERSITY USERS (existing hierarchy, unchanged)
+  └─ Faculty / HoD / Dean / VC / ORIC / Registrar — the roles and
+     procedures already built; they enter data → datapool grows →
+     verification chains run
+```
+
+### 6.2 UI shift: datapool-first, SAR report hidden
+
+The SAR proforma page (`/sar`) is **hidden from the faculty-facing app** —
+feature-flagged, NOT deleted. The app's visible identity becomes the datapool:
+users build their verified record pool. SAR/HEC/QEC reports become generated
+output products later (per Part V: reports are queries).
+
+Faculty-visible surfaces after the shift: Dashboard (reframed around datapool
+health — record counts, verification status, profile completeness instead of
+SAR score focus), Events (entry), My Pending, Directory, Workspace, My Report,
+Presence, Profile. HoD/Dean/VC SAR-review workflow pages go dormant with `/sar`.
+
+**Rationale for feature-flag over deletion:** the SAR implementation is the
+only complete end-to-end proof-of-value artifact and becomes the paid "SAR
+report generator" output later. Zero cost to keep dormant, expensive to rebuild.
+
+### 6.3 What survives the transformation
+
+| Current piece | Fate |
+|---|---|
+| Events page + registers (data entry) | STAYS — becomes the core of the app |
+| ORIC verification chain + offices | STAYS — verification is datapool quality control |
+| Profile wizard + master records | STAYS — tier-2 profile data |
+| Role hierarchy FACULTY→VC + workflow engine | STAYS as-is — per-tenant machinery |
+| `/sar` report page + SAR workflow backend | DORMANT — feature-flagged, restorable |
+| SAR scoring engine | DORMANT — same reasoning |
+| DB-driven templates/workflows/org structure | PAYOFF — each tenant configures their own |
+
+### 6.4 What needs building
+
+**A. Tenancy core (the foundation — must go first)**
+
+- `Tenant` model: university name, code, logo, subscription status/plan/expiry,
+  created-at, active flag
+- `tenant` FK on every data table (Employee, SAR, records, org units, workflow,
+  evidence…) + **tenant-scoped query enforcement** — the critical security
+  property: no query may ever cross tenants. Pattern: middleware resolves
+  tenant from authenticated user → custom managers/querysets filter
+  automatically. Audit risk if done casually: cross-university data leaks —
+  needs careful implementation, not scattered per-view filtering.
+- user membership: a user belongs to a tenant. v1 simplification:
+  one-user-one-tenant (multi-university adjuncts get separate accounts per uni).
+
+**B. Platform-owner dashboard (Tier 1 — new)**
+
+- new role `PLATFORM_ADMIN` above everything (not tenant-scoped)
+- universities list: status, staff counts, record counts, last activity
+- actions: create university, activate/suspend, set plan/expiry, usage stats
+- lives inside the same app at `/platform` — no separate codebase
+
+**C. Tenant provisioning flow**
+
+- platform owner creates university → system generates first university-admin
+  login → admin configures org structure/faculties/departments → imports staff
+  (`import_employees` CSV already exists) → staff claim accounts (`/claim` flow
+  already exists)
+- university multi-login = multiple REGISTRAR/ADMIN accounts within the tenant —
+  already supported by the role model
+
+**D. Frontend surgery**
+
+- remove `/sar` from nav; dashboard reframed to datapool health; new `/platform`
+  section for the owner
+
+### 6.5 Product decisions (recommended defaults — confirm before build)
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | SAR page: hide vs hard-delete | HIDE (feature-flag, restorable) |
+| 2 | tenant onboarding: self-service signup vs owner-provisioned | owner-provisioned for v1 — simpler, safer, sales-driven |
+| 3 | subscription enforcement: track-only vs blocking | track-only for v1 (status fields, no login blocking) |
+| 4 | one user one university? | yes for v1 — simplest |
+| 5 | existing demo data (fac1, hod, oric… + naveed) | becomes tenant #1 — permanent demo university for sales demos |
+
+### 6.6 Requirements matrix — what the codebase already provides
 
 | Requirement | Design answer | Status today |
 |---|---|---|
@@ -398,10 +494,18 @@ What "any university can adopt" demands of the codebase:
 | standards-aligned entities | CERIF-style role+time links for clean export to any future national format | PARTIAL — assignments already time-bounded |
 | per-tenant controlled vocabularies | HEC dropdown codes as baseline, overridable | MISSING |
 
-**Strategic read:** the codebase is accidentally well-positioned — templates,
-workflows, org structure, verification routing are all configuration-driven.
-What the product vision adds: tenant isolation, the auto-harvest layer, and
-the deeper domains (teaching, course files).
+### 6.7 Effort assessment
+
+| Chunk | Weight |
+|---|---|
+| tenancy core + query enforcement + migration of existing data into tenant #1 | the heavy lift — touches every model and query |
+| platform-owner dashboard + provisioning flow | medium — standard CRUD + roles |
+| auth/membership changes | medium |
+| frontend SAR removal + dashboard reframe | small |
+
+**Ordering rationale:** tenancy pulled forward ahead of the deep-domain
+expansion (Parts III–IV) — multi-tenancy is cheapest to build before new
+models ship, because every new model then arrives tenant-native.
 
 ---
 
@@ -443,22 +547,48 @@ the deeper domains (teaching, course files).
 
 ---
 
-## Part IX — Build order (SAR-impact first, product-vision aware)
+## Part IX — Build order (tenancy-first, per the confirmed SaaS pivot)
 
-| Step | Work | Why first |
+> Revised Dec 2026: multi-tenancy pulled to the front — cheapest before the
+> deep-domain expansion, because every new model then ships tenant-native.
+> The SaaS pivot also reframes phases: Phase A = become a SaaS datapool;
+> Phase B = deepen the pool; Phase C = generate reports.
+
+### Phase A — SaaS transformation
+
+| Step | Work | Why |
 |---|---|---|
-| 1 | record-level evidence + verification provenance (functions 1–2) | foundation; everything builds on it; infrastructure already exists |
-| 2 | TeachingAssignment register + auto-computed A1 credit hours | biggest SAR hole (18 marks typed blind) + biggest future payload (HES/QEC) |
-| 3 | Supervision depth fields + student-article linkage + comprehensive gate | most complex proforma rules become enforceable |
-| 4 | Publication types for D5–D8 + ISBN/ISSN + **Crossref DOI harvest/verify** | kills last flat numbers in D; anti-fraud automation; the efficiency breakthrough |
-| 5 | ORCID integration — researcher identifiers on profile + sync prefill | portable identity; harvest keys |
-| 6 | query loop + correct office routing config | workflow quality |
-| 7 | depth fields for B (grants/consultancy/awards), C (patents/NCBI/startups), E (approvals) | section completion |
-| 8 | HoD course-file marking + authority-awarded A1 marks | proforma fidelity |
-| 9 | missing proforma rules: proportionate A for year-1/2, TTS year-in-designation, G delegation, F duration gates, international derivation | correctness completion |
-| 10 | tenant isolation + per-university config hardening | the SaaS enabler — required before onboarding university #2 |
-| 11 | domain extensions: promotion history, professional service, faculty development, HEC vocabularies | data-pool completion — the multi-report enabler |
-| 12 | first additional report generator: **HEC HES Faculty Detail export** | proves the multi-report thesis to every university demoed |
+| A1 | tenancy core: `Tenant` model, tenant FK everywhere, middleware + tenant-scoped managers, existing data migrated into tenant #1 (demo university) | the foundation — no query may ever cross tenants |
+| A2 | `PLATFORM_ADMIN` role + owner dashboard at `/platform` — universities list, create/activate/suspend, usage stats | Tier-1 control surface |
+| A3 | tenant provisioning flow — create uni → first admin login → org setup → staff import/claim | onboarding pipeline (mostly reuses existing import + claim) |
+| A4 | frontend surgery: `/sar` hidden behind feature flag, dashboard reframed to datapool health, SAR review pages dormant | the datapool-first identity |
+
+### Phase B — datapool deepening
+
+| Step | Work | Why |
+|---|---|---|
+| B1 | record-level evidence + verification provenance | trust foundation; infrastructure already exists |
+| B2 | TeachingAssignment register + auto-computed credit hours | biggest data hole + biggest future payload (HES/QEC) |
+| B3 | Supervision depth fields + student-article linkage + comprehensive gate | proforma rules become enforceable |
+| B4 | Publication types (conf/popular/abstract/book/chapter) + ISBN/ISSN + **Crossref DOI harvest/verify** | kills flat numbers; the efficiency breakthrough |
+| B5 | ORCID integration — researcher identifiers + sync prefill | portable identity; harvest keys |
+| B6 | query loop + correct office routing config | verification workflow quality |
+| B7 | depth fields for grants/consultancy/awards, patents/NCBI/startups, outreach approvals | section completion |
+| B8 | domain extensions: promotion history, professional service, faculty development, HEC vocabularies | pool completeness — the multi-report enabler |
+
+### Phase C — report generation (the revenue products)
+
+| Step | Work | Why |
+|---|---|---|
+| C1 | re-activate SAR proforma as a generated output (per-tenant feature flag) + proforma-fidelity fixes (authority-awarded A1, comprehensive gate enforcement, proportionate A, TTS year-in-designation, G delegation, F duration gates, international derivation) | first sellable report — the original use case, now correct |
+| C2 | **HEC HES Faculty Detail export** | the multi-report thesis proof — one pool, second report |
+| C3 | faculty CV / profile export | free byproduct, user-facing delight |
+| C4 | QEC/TTS/PREE report generators | the long tail of institutional value |
+
+**Sequencing logic:** A before B because new models must ship tenant-native;
+B before C because reports are only as good as the pool depth; SAR reactivation
+deliberately deferred into C — its fidelity fixes (Part II) are cheaper to
+implement on top of deep domains than on the shallow ones.
 
 ---
 
