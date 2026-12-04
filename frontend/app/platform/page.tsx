@@ -37,11 +37,7 @@ function Gadget({ label, value, sub, ok }: { label: string; value: number; sub: 
   const n = useCountUp(value);
   return (
     <div className={`um-gadget${ok ? " um-g-ok" : ""}`}>
-      <div className="um-orb">
-        <span className="um-orb-ring" />
-        <span className="um-orb-ring2" />
-        <span className="um-orb-core">{n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n}</span>
-      </div>
+      <div className="um-gadget-value">{n.toLocaleString()}</div>
       <div className="um-gadget-label">{label}</div>
       <div className="um-gadget-sub">{sub}</div>
     </div>
@@ -86,7 +82,7 @@ export default function PlatformHome() {
   const active = tenants.filter((t) => t.status === "ACTIVE").length;
 
   return (
-    <div className="um-page um-mc-scanline">
+    <div className="um-page">
       <div className="um-pagehead">
         <div>
           <div className="um-mc-head">
@@ -110,7 +106,7 @@ export default function PlatformHome() {
       </div>
 
       <div className="um-grid um-grid-2">
-        <div className="um-card um-mc-scanline">
+        <div className="um-card">
           <h3 className="um-h3">Datapool trust gauge</h3>
           <Ring pct={pct} label="verified / total records"
             sub="Share of datapool rows that passed office verification — the platform-wide data quality index." />

@@ -1126,20 +1126,24 @@ a {
 /* ---- futuristic mission-control gadgets ---- */
 .um-mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
 .um-gadget {
-  position: relative; padding: 18px; border-radius: 14px; overflow: hidden;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--um-accent) 8%, transparent), color-mix(in srgb, var(--um-accent) 2%, transparent));
-  border: 1px solid color-mix(in srgb, var(--um-accent) 35%, transparent);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--um-accent) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
-  transition: transform .25s ease, box-shadow .25s ease;
+  position: relative; padding: 18px 20px; border-radius: 14px; overflow: hidden;
+  background: var(--um-background-200);
+  border: 1px solid var(--um-border);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
-.um-gadget:hover { transform: translateY(-3px); box-shadow: 0 0 34px color-mix(in srgb, var(--um-accent) 22%, transparent); }
-.um-gadget::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--um-accent) 4%, transparent) 3px 4px);
+.um-gadget:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--um-accent) 55%, transparent);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--um-accent) 14%, transparent);
 }
-.um-gadget-label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--um-text-dim); }
-.um-gadget-value { font-size: 38px; font-weight: 700; line-height: 1.1; margin: 6px 0 2px; color: var(--um-accent); text-shadow: 0 0 18px color-mix(in srgb, var(--um-accent) 60%, transparent); font-variant-numeric: tabular-nums; }
-.um-gadget-sub { font-size: 12px; color: var(--um-text-dim); }
+.um-gadget-label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--um-text-dim); margin-top: 2px; }
+.um-gadget-value {
+  font-size: 34px; font-weight: 650; line-height: 1.1; margin-bottom: 6px;
+  color: var(--um-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+  transition: color .2s ease, text-shadow .2s ease;
+}
+.um-gadget:hover .um-gadget-value { color: var(--um-accent); text-shadow: 0 0 24px color-mix(in srgb, var(--um-accent) 45%, transparent); }
+.um-gadget-sub { font-size: 12px; color: var(--um-text-dim); margin-top: 4px; }
 .um-gadget.um-g-ok { border-color: color-mix(in srgb, var(--um-ok) 35%, transparent); }
 .um-gadget.um-g-ok .um-gadget-value { color: var(--um-ok); text-shadow: 0 0 18px color-mix(in srgb, var(--um-ok) 60%, transparent); }
 .um-gadget.um-g-warn .um-gadget-value { color: var(--um-accent); }
@@ -1309,7 +1313,7 @@ html[data-um-theme="sunset"] {
 .um-orb-ring2 { position: absolute; inset: 6px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--um-accent) 35%, transparent); animation: um-orbspin 9s linear infinite reverse; }
 @keyframes um-orbspin { to { transform: rotate(360deg); } }
 .um-orb-core { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--um-accent) 30%, transparent), color-mix(in srgb, var(--um-accent) 6%, transparent) 70%); box-shadow: 0 0 22px color-mix(in srgb, var(--um-accent) 30%, transparent), inset 0 0 14px color-mix(in srgb, var(--um-accent) 20%, transparent); font-size: 19px; font-weight: 700; color: var(--um-accent); font-variant-numeric: tabular-nums; }
-.um-gadget { text-align: center; }
+
 .um-gadget.um-g-ok .um-orb-core { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--um-ok) 30%, transparent), color-mix(in srgb, var(--um-ok) 6%, transparent) 70%); box-shadow: 0 0 22px color-mix(in srgb, var(--um-ok) 30%, transparent), inset 0 0 14px color-mix(in srgb, var(--um-ok) 20%, transparent); }
 .um-gadget.um-g-ok .um-orb-ring { border-color: color-mix(in srgb, var(--um-ok) 55%, transparent); border-top-color: transparent; border-left-color: transparent; }
 .um-gadget.um-g-ok .um-orb-ring2 { border-color: color-mix(in srgb, var(--um-ok) 35%, transparent); }
