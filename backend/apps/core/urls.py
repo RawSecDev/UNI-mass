@@ -4,6 +4,7 @@ from .platform_views import (
     QuoteDetailView, QuoteListView, QuoteSubmitView,
     PlatformEmployeeCvView, PlatformHesExportView, PlatformReportGenerateView,
     PlatformReportSarsView, PlatformReportSchedulesView, PlatformReportTemplatesView,
+    PlatformTenantWorkbookView, PlatformTtsDossierView,
     PlatformSarDetailView, PlatformStaffDetailView, PlatformStaffView,
     TenantDetailView, TenantImpersonateView, TenantInspectView, TenantListCreateView,
 )
@@ -25,6 +26,8 @@ urlpatterns = [
     path("platform/reports/schedules/", PlatformReportSchedulesView.as_view(), name="platform-report-schedules"),
     path("platform/reports/hes/", PlatformHesExportView.as_view(), name="platform-report-hes"),
     path("platform/reports/cv/<uuid:employee_id>/", PlatformEmployeeCvView.as_view(), name="platform-report-cv"),
+    path("platform/reports/tenant/<str:report>/", PlatformTenantWorkbookView.as_view(), name="platform-report-workbook"),
+    path("platform/reports/tts/<uuid:employee_id>/", PlatformTtsDossierView.as_view(), name="platform-report-tts"),
     path("platform/reports/sars/", PlatformReportSarsView.as_view(), name="platform-report-sars"),
     path("platform/reports/sars/<uuid:pk>/", PlatformSarDetailView.as_view(), name="platform-sar-detail"),
 ]

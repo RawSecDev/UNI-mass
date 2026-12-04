@@ -238,6 +238,57 @@ class TeachingAssignment(VerifiedActivity):
     feedback_score = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)  # QEC input
 
 
+class CourseFile(VerifiedActivity):
+    """QEC/PEC course-file evidence pack — one per taught course offering."""
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="course_files")
+    teaching_assignment = models.ForeignKey(
+        TeachingAssignment, null=True, blank=True, on_delete=models.SET_NULL, related_name="course_files")
+    program = models.CharField(max_length=150, blank=True)
+    term = models.CharField(max_length=10, blank=True)
+    year = models.PositiveIntegerField()
+    description = models.TextField(blank=True)  # contents, textbooks, weekly breakdown, office hours
+    assessment_tools = models.TextField(blank=True)  # tools + weightages
+    grading_policy = models.TextField(blank=True)
+    exam_schedule = models.TextField(blank=True)  # sessional/midterm/final schedule
+    question_papers_url = models.URLField(blank=True)
+    model_solutions_url = models.URLField(blank=True)
+    best_answers_url = models.URLField(blank=True)
+    worst_answers_url = models.URLField(blank=True)
+    average_answers_url = models.URLField(blank=True)
+    makeup_classes = models.TextField(blank=True)
+    lab_breakdown = models.TextField(blank=True)
+    corrective_actions = models.TextField(blank=True)  # CQI notes
+    feedback_score = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    feedback_responses = models.PositiveIntegerField(null=True, blank=True)
+
+    def completeness(self):
+        required = [
+            self.description, self.assessment_tools, self.grading_policy,
+            self.exam_schedule, self.question_papers_url, self.model_solutions_url,
+            self.best_answers_url, self.worst_answers_url, self.average_answers_url,
+            self.corrective_actions,
+        ]
+        present = sum(bool(x) for x in required)
+        if self.feedback_score is not None:
+            present += 1
+        return round(present / (len(required) + 1) * 100)
+
+
+class CourseCLO(VerifiedActivity):
+    """CLO → PLO mapping and measured attainment for QEC/PEC course files."""
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="course_clos")
+    course_file = models.ForeignKey(CourseFile, null=True, blank=True, on_delete=models.CASCADE, related_name="clos")
+    teaching_assignment = models.ForeignKey(
+        TeachingAssignment, null=True, blank=True, on_delete=models.SET_NULL, related_name="clos")
+    code = models.CharField(max_length=20)  # CLO1, CLO2...
+    description = models.CharField(max_length=300, blank=True)
+    taxonomy_level = models.CharField(max_length=30, blank=True)  # Bloom level
+    plo_code = models.CharField(max_length=30)  # mapped PLO
+    weight_percent = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    attainment_percent = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    year = models.PositiveIntegerField()
+
+
 class ProfessionalService(VerifiedActivity):
     """Domain 10 — absent from SAR but in every CV/tenure dossier:
     editorships, reviewing, external examining, society memberships."""

@@ -12,7 +12,9 @@ type Staff = {
 const REPORT_TYPES = [
   { key: "SAR", label: "SAR", enabled: true },
   { key: "HEC", label: "HEC HES", enabled: true },
-  { key: "QEC", label: "QEC", enabled: false },
+  { key: "QEC", label: "QEC", enabled: true },
+  { key: "TTS", label: "TTS", enabled: true },
+  { key: "PREE", label: "PREE/IPES", enabled: true },
   { key: "PEC", label: "PEC", enabled: false },
 ];
 
@@ -136,20 +138,22 @@ export default function ReportsPage() {
             }}>Schedule</button>
           </>
         )}
-        {reportType === "HEC" && (
-          <button className="um-btn um-btn-primary" disabled={busy === "hes"} onClick={async () => {
-            setBusy("hes"); setErr("");
-            try { await downloadApi(`/v1/platform/reports/hes/?tenant_id=${tenantId}`, "HES-Faculty-Detail.xlsx"); }
+        {["HEC", "QEC", "PREE"].includes(reportType) && (
+          <button className="um-btn um-btn-primary" disabled={busy === reportType} onClick={async () => {
+            setBusy(reportType); setErr("");
+            const report = reportType.toLowerCase();
+            try { await downloadApi(`/v1/platform/reports/tenant/${report}/?tenant_id=${tenantId}`, `${reportType}-report.xlsx`); }
             catch (ex: any) { setErr(ex.message); } finally { setBusy(""); }
           }}>
-            {busy === "hes" ? "Preparing…" : "Download HEC HES workbook"}
+            {busy === reportType ? "Preparing…" : `Download ${reportType} workbook`}
           </button>
         )}
+        {reportType === "TTS" && <span className="um-sub">TTS dossiers are individual PDFs — use the TTS button on each staff row.</span>}
       </div>
 
       {tplInfo && (
         <p className="um-sub" style={{ margin: "0 0 10px" }}>
-          {reportType === "SAR" ? <>Active proforma: {tplInfo} · coverage: {covered}/{staff.length} staff have a SAR in this cycle</> : "HEC HES Faculty Detail 2023-24/2024-25 — one row per active faculty member, exact HEC column order."}
+          {reportType === "SAR" ? <>Active proforma: {tplInfo} · coverage: {covered}/{staff.length} staff have a SAR in this cycle</> : reportType === "HEC" ? "HEC HES Faculty Detail 2023-24/2024-25 — one row per active faculty member, exact HEC column order." : reportType === "QEC" ? "QEC self-assessment — verified course files, CLO/PLO attainment, student feedback and missing evidence." : reportType === "PREE" ? "PREE/IPES portfolio — department faculty distribution, qualifications and enrollment ratios." : "TTS dossiers — verified qualifications, experience, publications and supervision evidence."}
         </p>
       )}
 
@@ -178,7 +182,7 @@ export default function ReportsPage() {
                   <td>{s.designation}</td>
                   <td>{s.records}</td>
                   <td style={{ color: s.verified ? "var(--um-ok)" : "inherit" }}>{s.verified}</td>
-                  <td>{reportType === "SAR" ? (sar ? sar.status : <span className="um-sub">not generated</span>) : <span className="um-sub">included in workbook</span>}</td>
+                  <td>{reportType === "SAR" ? (sar ? sar.status : <span className="um-sub">not generated</span>) : reportType === "TTS" ? <span className="um-sub">dossier available</span> : <span className="um-sub">included in workbook</span>}</td>
                   <td>{reportType === "SAR" && sar?.total_claimed && sar.total_claimed !== "None" ? sar.total_claimed : "—"}</td>
                   <td style={{ color: "var(--um-ok)" }}>{reportType === "SAR" && sar?.total_verified && sar.total_verified !== "None" ? sar.total_verified : "—"}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
@@ -190,7 +194,12 @@ export default function ReportsPage() {
                     )}{" "}
                     <button className="um-btn" onClick={() => downloadApi(`/v1/platform/reports/cv/${s.id}/`, `CV-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
                       CV
-                    </button>
+                    </button>{" "}
+                    {reportType === "TTS" && (
+                      <button className="um-btn" onClick={() => downloadApi(`/v1/platform/reports/tts/${s.id}/`, `TTS-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
+                        TTS
+                      </button>
+                    )}
                   </td>
                 </tr>
               );

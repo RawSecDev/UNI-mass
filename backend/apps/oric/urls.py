@@ -17,6 +17,8 @@ REGISTERS = {
     "linkages": m.IndustryLinkage,
     "disclosures": m.InventionDisclosure,
     "teaching": m.TeachingAssignment,
+    "coursefiles": m.CourseFile,
+    "courseclos": m.CourseCLO,
     "profservice": m.ProfessionalService,
     "facdev": m.FacultyDevelopment,
 }

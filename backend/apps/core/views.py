@@ -15,6 +15,7 @@ ACTIVITY_MODELS = [
     oric_models.Supervision, oric_models.OutreachActivity,
     oric_models.ConsultancyAgreement, oric_models.Technology,
     oric_models.IndustryLinkage, oric_models.InventionDisclosure,
+    oric_models.CourseFile, oric_models.CourseCLO,
 ]
 
 

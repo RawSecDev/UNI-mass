@@ -30,6 +30,7 @@ def _tenant_stats(tenant):
     record_models = [
         oric_models.Publication, oric_models.ResearchGrant, oric_models.Patent,
         oric_models.Supervision, oric_models.OutreachActivity, oric_models.Award,
+        oric_models.CourseFile, oric_models.CourseCLO,
     ]
     records = sum(m.all_objects.filter(tenant=tenant).count() for m in record_models)
     verified = sum(
@@ -205,6 +206,7 @@ class TenantInspectView(views.APIView):
         record_models = [
             oric_models.Publication, oric_models.ResearchGrant, oric_models.Patent,
             oric_models.Supervision, oric_models.OutreachActivity, oric_models.Award,
+        oric_models.CourseFile, oric_models.CourseCLO,
         ]
         per_register = {}
         for m in record_models:
@@ -273,6 +275,7 @@ def _employee_record_counts(emp_ids):
     record_models = [
         oric_models.Publication, oric_models.ResearchGrant, oric_models.Patent,
         oric_models.Supervision, oric_models.OutreachActivity, oric_models.Award,
+        oric_models.CourseFile, oric_models.CourseCLO,
     ]
     counts = {}
     for m in record_models:
@@ -457,6 +460,42 @@ class PlatformEmployeeCvView(views.APIView):
             return Response({"detail": "Not found."}, status=404)
         from .reporting import faculty_cv_pdf_response
         return faculty_cv_pdf_response(emp)
+
+
+class PlatformTenantWorkbookView(views.APIView):
+    """Tenant-level generated workbooks: HEC HES, QEC self-assessment, PREE portfolio."""
+    permission_classes = [IsAuthenticated]
+    generators = {}
+
+    def get(self, request, report):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        tenant = Tenant.objects.filter(pk=request.GET.get("tenant_id")).first()
+        if not tenant:
+            return Response({"detail": "Valid tenant_id required."}, status=400)
+        from . import reporting
+        fn = {
+            "hes": reporting.hes_xlsx_response,
+            "qec": reporting.qec_self_assessment_response,
+            "pree": reporting.pree_portfolio_response,
+        }.get(report)
+        if not fn:
+            return Response({"detail": "Unknown report."}, status=404)
+        return fn(tenant)
+
+
+class PlatformTtsDossierView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, employee_id):
+        if not _is_platform_admin(request.user):
+            return Response({"detail": "Platform owner only."}, status=403)
+        from apps.people.models import Employee
+        emp = Employee.all_objects.filter(pk=employee_id).first()
+        if not emp:
+            return Response({"detail": "Not found."}, status=404)
+        from .reporting import tts_dossier_response
+        return tts_dossier_response(emp)
 
 
 class PlatformReportSchedulesView(views.APIView):

@@ -15,6 +15,7 @@ const REGISTER_LABELS: Record<string, string> = {
   supervision: "Supervision", outreachactivity: "Outreach",
   consultancyagreement: "Consultancy", technology: "Technology transfer",
   industrylinkage: "Industry linkages", inventiondisclosure: "Disclosures",
+  coursefile: "Course files", courseclo: "CLO/PLO attainment",
 };
 
 const SAR_ENABLED = process.env.NEXT_PUBLIC_ENABLE_SAR === "1";
