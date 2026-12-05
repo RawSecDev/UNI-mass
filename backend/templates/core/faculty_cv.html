@@ -21,7 +21,7 @@ ul { margin: 5px 0 0 18px; padding: 0; } li { margin-bottom: 4px; } .small { fon
 
 <h2>Grants and funding</h2><ul>{% for x in grants %}<li>{{ x.title }} — {{ x.funding_agency }}{% if x.amount_million %}, PKR {{ x.amount_million }} million{% endif %} ({{ x.role }}, {{ x.year }})</li>{% empty %}<li>No verified grants recorded.</li>{% endfor %}</ul>
 
-<h2>Awards and honours</h2><ul>{% for x in awards %}<li>{{ x.title }} — {{ x.awarding_body }}{% if x.scope %} ({{ x.scope }}){% endif %}{% if x.year %}, {{ x.year }}{% endif %}</li>{% empty %}<li>No verified awards recorded.</li>{% endfor %}</ul>
+<h2>Awards and honours</h2><ul>{% for x in awards %}<li>{{ x.title }} — {{ x.body }}{% if x.level %} ({{ x.level }}){% endif %}{% if x.year %}, {{ x.year }}{% endif %}</li>{% empty %}<li>No verified awards recorded.</li>{% endfor %}</ul>
 
 <h2>Professional service</h2><ul>{% for x in service %}<li>{{ x.title }}{% if x.detail %} — {{ x.detail }}{% endif %} ({{ x.kind }}, {{ x.year }})</li>{% empty %}<li>No verified professional service recorded.</li>{% endfor %}</ul>
 

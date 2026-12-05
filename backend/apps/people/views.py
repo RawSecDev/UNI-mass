@@ -144,8 +144,14 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         employee, err = self._my_employee(request)
         if err:
             return err
-        from apps.core.reporting import faculty_cv_pdf_response
-        return faculty_cv_pdf_response(employee, request.GET.get("cv_format", "academic"))
+        cv_format = request.GET.get("cv_format", "academic")
+        output = request.GET.get("output", "pdf")
+        if cv_format not in ("academic", "compact", "dossier"):
+            return response.Response({"detail": "cv_format must be academic, compact or dossier."}, status=400)
+        if output not in ("html", "pdf", "docx"):
+            return response.Response({"detail": "output must be html, pdf or docx."}, status=400)
+        from apps.core.reporting import faculty_cv_output_response
+        return faculty_cv_output_response(employee, cv_format, output)
 
     @decorators.action(detail=False, methods=["post", "delete"], url_path="me/qualifications")
     def my_qualifications(self, request):

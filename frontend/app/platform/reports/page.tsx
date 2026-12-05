@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { CvActions } from "@/components/cv-actions";
 import { api, downloadApi } from "@/lib/api";
 
 type Staff = {
@@ -193,12 +194,7 @@ export default function ReportsPage() {
                         {busy === s.id ? "…" : sar ? "Regenerate" : "Generate"}
                       </button>
                     )}{" "}
-                    {(["academic", "compact", "dossier"] as const).map((fmt) => (
-                      <button key={fmt} className="um-btn" title={`${fmt} CV`}
-                        onClick={() => downloadApi(`/v1/platform/reports/cv/${s.id}/?cv_format=${fmt}`, `CV-${fmt}-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
-                        {fmt === "academic" ? "CV" : fmt === "compact" ? "CV-C" : "CV-D"}
-                      </button>
-                    ))}{" "}
+                    <CvActions employeeId={s.id} compact />{" "}
                     {reportType === "TTS" && (
                       <button className="um-btn" onClick={() => downloadApi(`/v1/platform/reports/tts/${s.id}/`, `TTS-${s.p_no}.pdf`).catch((ex) => setErr(ex.message))}>
                         TTS

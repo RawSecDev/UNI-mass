@@ -458,8 +458,14 @@ class PlatformEmployeeCvView(views.APIView):
         emp = Employee.all_objects.select_related("org_unit", "faculty").filter(pk=employee_id).first()
         if not emp:
             return Response({"detail": "Not found."}, status=404)
-        from .reporting import faculty_cv_pdf_response
-        return faculty_cv_pdf_response(emp, request.GET.get("cv_format", "academic"))
+        cv_format = request.GET.get("cv_format", "academic")
+        output = request.GET.get("output", "pdf")
+        if cv_format not in ("academic", "compact", "dossier"):
+            return Response({"detail": "cv_format must be academic, compact or dossier."}, status=400)
+        if output not in ("html", "pdf", "docx"):
+            return Response({"detail": "output must be html, pdf or docx."}, status=400)
+        from .reporting import faculty_cv_output_response
+        return faculty_cv_output_response(emp, cv_format, output)
 
 
 class PlatformTenantWorkbookView(views.APIView):

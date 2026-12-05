@@ -57,7 +57,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         return build_serializer(self.model)
 
     def get_queryset(self):
-        qs = self.model.objects.select_related("employee")
+        qs = self.model.objects.select_related("employee").order_by("-year", "-created_at")
         user = self.request.user
         if _can_verify(user, self.model):
             return qs

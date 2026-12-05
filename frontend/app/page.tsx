@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Hero, Kpi, Panel, StatusPill } from "@/components/bits";
-import { api, downloadApi } from "@/lib/api";
+import { CvActions } from "@/components/cv-actions";
+import { api } from "@/lib/api";
 
 const AUTHORITY_ROLES = ["HOD", "PRINCIPAL", "DEAN", "VC"];
 const ADMIN_ROLES = ["ADMIN", "REGISTRAR", "AUDITOR"];
@@ -105,12 +106,7 @@ export default function Dashboard() {
         actions={
           <>
             {SAR_ENABLED && isFaculty && <Link className="um-button um-button-primary" href="/sar">Continue SAR</Link>}
-            {isFaculty && (["academic", "compact", "dossier"] as const).map((fmt) => (
-              <button key={fmt} className="um-button um-button-secondary"
-                onClick={() => downloadApi(`/v1/people/employees/me/cv?cv_format=${fmt}`, `faculty-cv-${fmt}.pdf`)}>
-                {fmt === "academic" ? "Full CV" : fmt === "compact" ? "Compact CV" : "Dossier CV"}
-              </button>
-            ))}
+            {isFaculty && <CvActions />}
             <Link className="um-button um-button-secondary" href="/pending">My Pending</Link>
           </>
         }

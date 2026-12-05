@@ -50,7 +50,7 @@ def _current_additional_charge(employee):
     from apps.org.models import AuthorityAssignment
     a = AuthorityAssignment.objects.filter(
         user_id=employee.user_id, end_date__isnull=True).select_related("post").first()
-    return a.post.name if a and a.post else ""
+    return a.post.title if a and a.post else ""
 
 
 def _hes_row(tenant, emp):
@@ -123,9 +123,8 @@ def hes_xlsx_response(tenant):
     ])
 
 
-def faculty_cv_html(employee, format="academic"):
-    """Printable faculty CV assembled across pool domains.
-    Formats: academic (full), compact (short profile), dossier (evidence/promotion)."""
+def _cv_context(employee):
+    """Verified datapool projection shared by HTML/PDF/DOCX CV outputs."""
     emp = employee
     verified = {"status": "VERIFIED"}
     def rows(manager, fields):
@@ -133,8 +132,7 @@ def faculty_cv_html(employee, format="academic"):
             {f: getattr(x, f, "") for f in fields}
             for x in manager.filter(**verified).order_by("-year")
         ] if hasattr(manager, "filter") else []
-
-    context = {
+    return {
         "e": emp,
         "qualifications": emp.qualifications.all().order_by("-year"),
         "experiences": emp.experiences.all().order_by("-from_date"),
@@ -142,10 +140,15 @@ def faculty_cv_html(employee, format="academic"):
         "publications": rows(emp.publications, ["title", "journal", "year", "impact_factor", "hec_category", "doi"]),
         "supervisions": rows(emp.supervisions, ["student_name", "level", "thesis_title", "produced", "year"]),
         "grants": rows(emp.grants, ["title", "funding_agency", "amount_million", "role", "year"]),
-        "awards": rows(emp.awards, ["title", "awarding_body", "scope", "year"]),
+        "awards": rows(emp.awards, ["title", "body", "level", "year"]),
         "service": rows(emp.prof_service, ["kind", "title", "detail", "year"]),
         "development": rows(emp.faculty_dev, ["title", "organizer", "days", "year"]),
     }
+
+
+def faculty_cv_html(employee, format="academic"):
+    """Printable faculty CV assembled across verified pool domains."""
+    context = _cv_context(employee)
     template = {
         "academic": "core/faculty_cv.html",
         "compact": "core/faculty_cv_compact.html",
@@ -153,6 +156,93 @@ def faculty_cv_html(employee, format="academic"):
     }.get(format, "core/faculty_cv.html")
     context["format"] = format
     return render_to_string(template, context)
+
+
+def faculty_cv_html_response(employee, format="academic"):
+    return HttpResponse(faculty_cv_html(employee, format), content_type="text/html; charset=utf-8")
+
+
+def faculty_cv_docx_response(employee, format="academic"):
+    """Editable Word CV generated from the same verified datapool projection."""
+    from docx import Document
+    from docx.shared import Inches, Pt
+
+    ctx = _cv_context(employee)
+    emp = employee
+    doc = Document()
+    sec = doc.sections[0]
+    sec.top_margin = sec.bottom_margin = Inches(0.65)
+    sec.left_margin = sec.right_margin = Inches(0.7)
+    styles = doc.styles
+    styles["Normal"].font.name = "Calibri"
+    styles["Normal"].font.size = Pt(10)
+
+    title = doc.add_heading(emp.full_name, 0)
+    title.alignment = 1
+    subtitle = doc.add_paragraph()
+    subtitle.alignment = 1
+    subtitle.add_run(" · ".join(str(x) for x in [
+        emp.get_designation_display() if hasattr(emp, "get_designation_display") else emp.designation,
+        getattr(emp.org_unit, "name", ""), getattr(emp.faculty, "name", ""), emp.official_email or "",
+    ] if x))
+    doc.add_paragraph(f"Generated from the verified faculty datapool · {format} format").italic = True
+
+    def table(headers, rows):
+        if not rows:
+            doc.add_paragraph("No verified records.").italic = True
+            return
+        t = doc.add_table(rows=1, cols=len(headers))
+        t.style = "Table Grid"
+        for i, h in enumerate(headers):
+            t.rows[0].cells[i].text = h
+        for row in rows:
+            cells = t.add_row().cells
+            for i, v in enumerate(row):
+                cells[i].text = "" if v is None else str(v)
+
+    def model_rows(items, fields):
+        return [[getattr(x, f, "") for f in fields] for x in items]
+
+    def add_rows_section(name, headers, rows, fields):
+        doc.add_heading(name, level=1)
+        table(headers, [[r.get(f, "") for f in fields] for r in rows])
+
+    if format == "compact":
+        doc.add_heading("Profile summary", level=1)
+        doc.add_paragraph(
+            f"{len(ctx['publications'])} verified publications · {len(ctx['grants'])} verified grants · "
+            f"{len(ctx['supervisions'])} verified supervisions · {len(ctx['teaching'])} verified teaching rows")
+        add_rows_section("Selected publications", ["Title", "Journal", "Year"], ctx["publications"][:8], ["title", "journal", "year"])
+        doc.add_heading("Qualifications", level=1)
+        table(["Degree", "Institute", "Year"], model_rows(ctx["qualifications"], ["degree", "institute", "year"]))
+    else:
+        doc.add_heading("Qualifications", level=1)
+        table(["Degree", "Institute", "Year"], model_rows(ctx["qualifications"], ["degree", "institute", "year"]))
+        doc.add_heading("Experience", level=1)
+        table(["Organization", "Post", "From", "To"], model_rows(ctx["experiences"], ["organization", "post", "from_date", "to_date"]))
+        add_rows_section("Teaching", ["Course", "Title", "Program", "Term", "Year", "CH"], ctx["teaching"], ["course_code", "course_title", "program", "term", "year", "credit_hours"])
+        add_rows_section("Publications", ["Title", "Journal", "Year", "IF", "HEC", "DOI"], ctx["publications"], ["title", "journal", "year", "impact_factor", "hec_category", "doi"])
+        add_rows_section("Supervision", ["Student", "Level", "Thesis", "Produced", "Year"], ctx["supervisions"], ["student_name", "level", "thesis_title", "produced", "year"])
+        add_rows_section("Research grants", ["Title", "Agency", "Amount (m)", "Role", "Year"], ctx["grants"], ["title", "funding_agency", "amount_million", "role", "year"])
+        if format == "academic":
+            add_rows_section("Awards", ["Title", "Body", "Scope", "Year"], ctx["awards"], ["title", "body", "level", "year"])
+            add_rows_section("Professional service", ["Kind", "Title", "Detail", "Year"], ctx["service"], ["kind", "title", "detail", "year"])
+            add_rows_section("Faculty development", ["Title", "Organizer", "Days", "Year"], ctx["development"], ["title", "organizer", "days", "year"])
+
+    buf = BytesIO()
+    doc.save(buf)
+    safe = emp.full_name.replace(" ", "-")[:60]
+    resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    resp["Content-Disposition"] = f'attachment; filename="CV-{format}-{safe}.docx"'
+    return resp
+
+
+def faculty_cv_output_response(employee, format="academic", output="pdf"):
+    if output == "html":
+        return faculty_cv_html_response(employee, format)
+    if output == "docx":
+        return faculty_cv_docx_response(employee, format)
+    return faculty_cv_pdf_response(employee, format)
 
 
 def faculty_cv_pdf_response(employee, format="academic"):

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
-import { api, downloadApi } from "@/lib/api";
+import { CvActions } from "@/components/cv-actions";
+import { api } from "@/lib/api";
 
 // Bank/payroll fields (bank_*, vpf_no, ecr_no) removed per client request —
 // data stays in the Employee model; restore the step + REQUIRED_CORE_FIELDS
@@ -105,12 +106,7 @@ export default function Profile() {
         lede="Fill once — every form prefills from here. Master-owned fields are read-only; request changes through HR."
         actions={emp && (
           <>
-            {(["academic", "compact", "dossier"] as const).map((fmt) => (
-              <button key={fmt} className="um-button um-button-secondary"
-                onClick={() => downloadApi(`/v1/people/employees/me/cv?cv_format=${fmt}`, `faculty-cv-${fmt}.pdf`)}>
-                {fmt === "academic" ? "Full CV" : fmt === "compact" ? "Compact CV" : "Dossier CV"}
-              </button>
-            ))}
+            <CvActions />
           </>
         )}
       />

@@ -95,6 +95,22 @@ export function restoreOwnerTokens() {
   } catch { return false; }
 }
 
+
+export async function textApi(path: string): Promise<string> {
+  const token = getToken();
+  if (!token) {
+    clearTokens();
+    if (typeof window !== "undefined" && !location.pathname.startsWith("/login")) location.href = "/login";
+    throw new Error("unauthorized");
+  }
+  const res = await fetch(`/api${path.replace(/\/+$/, "")}`, {
+    credentials: "same-origin",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+  return res.text();
+}
+
 export async function uploadApi(path: string, file: File, extra: Record<string, string> = {}) {
   const token = getToken();
   const fd = new FormData();

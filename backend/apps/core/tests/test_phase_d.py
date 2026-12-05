@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from apps.core.models import Tenant
 from apps.core.reporting import (
-    faculty_cv_pdf_response, hes_xlsx_response, pree_program_review_response,
+    faculty_cv_output_response, faculty_cv_pdf_response, hes_xlsx_response, pree_program_review_response,
     qec_self_assessment_response, ripe_portfolio_response, tts_dossier_response,
 )
 from apps.core.tenancy import tenant_context
@@ -94,6 +94,20 @@ class ReportingTest(TestCase):
                 self.assertEqual(r.status_code, 200)
                 self.assertTrue(r.content.startswith(b"%PDF"))
                 self.assertIn(f"CV-{fmt}", r["Content-Disposition"])
+
+
+    def test_cv_html_pdf_and_docx_outputs_for_all_formats(self):
+        for fmt in ("academic", "compact", "dossier"):
+            for output in ("html", "pdf", "docx"):
+                with self.subTest(fmt=fmt, output=output):
+                    r = faculty_cv_output_response(self.emp, fmt, output)
+                    self.assertEqual(r.status_code, 200)
+                    if output == "html":
+                        self.assertIn(b"<", r.content[:100])
+                    elif output == "pdf":
+                        self.assertTrue(r.content.startswith(b"%PDF"))
+                    else:
+                        self.assertTrue(r.content.startswith(b"PK"))
 
     def test_tts_dossier_uses_tenant_configured_rule(self):
         TtsEligibilityRule.objects.create(
