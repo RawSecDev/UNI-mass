@@ -106,6 +106,64 @@ class EmployeeViewSet(viewsets.ModelViewSet):
                 ip=request.META.get("REMOTE_ADDR"))
         return super().retrieve(request, *a, **kw)
 
+
+    @decorators.action(detail=False, methods=["post"], url_path="create_with_account")
+    def create_with_account(self, request):
+        """Development-friendly one-step provisioning: create/link a login and
+        employee with minimal data. This is intentionally permissive for the
+        current testing phase; tighten mandatory profile fields before production."""
+        deny = self._deny_unless_staff()
+        if deny:
+            return deny
+        from django.contrib.auth import get_user_model
+        from apps.accounts.models import Role, Scope, UserRole
+        from apps.core.tenancy import get_current_tenant
+        User = get_user_model()
+        tenant = get_current_tenant()
+        full_name = (request.data.get("full_name") or "").strip()
+        if not full_name:
+            return response.Response({"detail": "full_name is required."}, status=400)
+        email = (request.data.get("email") or request.data.get("official_email") or "").strip().lower()
+        p_no = (request.data.get("p_no") or "").strip()
+        if not p_no:
+            n = Employee.objects.count() + 1
+            p_no = f"EMP-{n:03d}"
+            while Employee.objects.filter(p_no=p_no).exists():
+                n += 1; p_no = f"EMP-{n:03d}"
+        if not email:
+            email = f"{p_no.lower()}@{tenant.code}.test"
+        user = User.objects.filter(email=email).first()
+        if user and Employee.objects.filter(user=user).exists():
+            return response.Response({"detail": "This email already has a linked employee account."}, status=409)
+        password = request.data.get("password") or "Test@12345"
+        if user is None:
+            base = email.split("@")[0] or p_no.lower()
+            username = base
+            n = 1
+            while User.objects.filter(username=username).exists():
+                n += 1; username = f"{base}{n}"
+            user = User.objects.create_user(username, email, password, tenant=tenant, first_name=full_name)
+        elif user.tenant_id != tenant.id:
+            return response.Response({"detail": "Existing login belongs to another tenant."}, status=409)
+        user.p_no = p_no
+        user.save(update_fields=["p_no"])
+        employee = Employee.objects.create(
+            user=user, p_no=p_no, full_name=full_name,
+            designation=request.data.get("designation") or "LECTURER",
+            appointment_type=request.data.get("appointment_type") or "BPS_REGULAR",
+            bps_grade=request.data.get("bps_grade") or None,
+            org_unit_id=request.data.get("org_unit") or None,
+            faculty_id=request.data.get("faculty") or None,
+            official_email=email,
+            cell=request.data.get("cell", ""),
+        )
+        role = request.data.get("role") or Role.FACULTY
+        if role in dict(Role.choices):
+            UserRole.objects.get_or_create(user=user, role=role, scope=Scope.SELF)
+        data = EmployeeSerializer(employee).data
+        data["login"] = {"email": email, "username": user.username, "password": password}
+        return response.Response(data, status=201)
+
     @decorators.action(detail=False, methods=["get", "patch"])
     def me(self, request):
         employee = Employee.objects.filter(user=request.user).first()

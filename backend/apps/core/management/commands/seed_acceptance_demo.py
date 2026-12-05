@@ -42,11 +42,17 @@ PASSWORD = "Test@12345"
 class Command(BaseCommand):
     help = "Seed realistic fabricated multi-university acceptance-test data."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--single", choices=["north", "south"], help="Seed only one tenant.")
+
     def handle(self, *args, **opts):
-        for spec in [
+        all_specs = [
             ("north-test", "North Test University", "north.test"),
             ("south-test", "South Test University", "south.test"),
-        ]:
+        ]
+        if opts.get("single"):
+            all_specs = [x for x in all_specs if x[0].startswith(opts["single"])]
+        for spec in all_specs:
             tenant, _ = Tenant.objects.get_or_create(
                 code=spec[0],
                 defaults={"name": spec[1], "status": "ACTIVE", "plan": "enterprise", "contact_email": f"admin@{spec[2]}"},

@@ -23,6 +23,9 @@ export default function Directory() {
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const [showNew, setShowNew] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [form, setForm] = useState<any>({ full_name: "", email: "", password: "", role: "FACULTY" });
 
   useEffect(() => {
     setLoading(true);
@@ -46,7 +49,7 @@ export default function Directory() {
       <section className="um-section">
         <Panel
           title={`Employees (${items.length})`}
-          badge={<span className="um-status">your jurisdiction</span>}
+          badge={<span style={{display:"flex",gap:8,alignItems:"center"}}><span className="um-status">your jurisdiction</span><button type="button" className="um-button um-button-primary um-btn--compact" onClick={() => setShowNew(!showNew)}>{showNew ? "Close" : "+ New user"}</button></span>}
         >
           <div style={{ marginBottom: 12 }}>
             <input
@@ -58,6 +61,18 @@ export default function Directory() {
               autoFocus
             />
           </div>
+          {showNew && (
+            <form style={{display:"grid",gridTemplateColumns:"2fr 2fr 1fr 1fr auto",gap:8,marginBottom:14}} onSubmit={async (e)=>{e.preventDefault();setErr("");setMsg("");
+              try{const r=await api<any>("/v1/people/employees/create_with_account",{method:"POST",body:JSON.stringify(form)});setMsg(`Created ${r.full_name}. Login ${r.login.email} / ${r.login.password}`);setForm({full_name:"",email:"",password:"",role:"FACULTY"});setItems([r,...items]);}
+              catch(x:any){setErr(x.message)}}}>
+              <input className="um-input" required placeholder="Full name" value={form.full_name} onChange={(e)=>setForm({...form,full_name:e.target.value})}/>
+              <input className="um-input" placeholder="Email (optional)" value={form.email} onChange={(e)=>setForm({...form,email:e.target.value})}/>
+              <input className="um-input" placeholder="Password (optional)" value={form.password} onChange={(e)=>setForm({...form,password:e.target.value})}/>
+              <select className="um-input" value={form.role} onChange={(e)=>setForm({...form,role:e.target.value})}><option value="FACULTY">Faculty</option><option value="ORIC">ORIC</option><option value="HOD">HoD</option><option value="DEAN">Dean</option><option value="REGISTRAR">Registrar</option></select>
+              <button className="um-button um-button-primary">Create</button>
+            </form>
+          )}
+          {msg && <p className="um-status um-status-verified">{msg}</p>}
           {err && <p className="um-status um-status-overdue">{err}</p>}
           <div className="um-table-wrap">
             <table className="um-table">
