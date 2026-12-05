@@ -26,15 +26,21 @@ export default function Dashboard() {
   const [d, setD] = useState<any>(null);
 
   useEffect(() => {
+    let cancelled = false;
     api<any>("/v1/accounts/me").then((u) => {
+      if (cancelled) return;
       setMe(u);
       // the platform owner is tenant-less: the faculty dashboard is meaningless
       // (and would aggregate across tenants) — their home is the console
       const rs = (u?.roles ?? []).map((r: any) => r.role ?? r);
-      if (rs.includes("PLATFORM_ADMIN")) location.replace("/platform");
+      if (rs.includes("PLATFORM_ADMIN")) {
+        location.replace("/platform");
+        return;
+      }
+      api<any>("/v1/people/employees/me").then((e) => { if (!cancelled) setEmployee(e); }).catch(() => {});
+      api<any>("/v1/dashboard").then((x) => { if (!cancelled) setD(x); }).catch(() => {});
     }).catch(() => {});
-    api<any>("/v1/people/employees/me").then(setEmployee).catch(() => {});
-    api<any>("/v1/dashboard").then(setD).catch(() => {});
+    return () => { cancelled = true; };
   }, []);
 
   const roles: string[] = d?.roles ?? [];

@@ -127,6 +127,12 @@ export async function downloadApi(path: string, fallbackName: string) {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let token = getToken();
+  if (!token && typeof window !== "undefined") {
+    clearTokens();
+    if (!location.pathname.startsWith("/login") && !location.pathname.startsWith("/claim"))
+      location.href = "/login";
+    throw new Error("unauthorized");
+  }
   const url = `/api${path.replace(/\/+$/, "")}`; // canonical = slashless; Django middleware restores it
   const doFetch = (t: string | null) =>
     fetch(url, {
