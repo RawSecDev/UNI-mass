@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework import decorators, permissions, response, status, viewsets
+from rest_framework import decorators, permissions, response, status, views, viewsets
 
 from apps.audit.services import log
 
@@ -334,3 +334,52 @@ class ChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
                    f"{cr.field}: {'set to ' + cr.new_value if approve else cr.reason}",
                    link="/profile")
         return response.Response(ProfileChangeRequestSerializer(cr).data)
+
+
+class ProfileRecordLifecycleView(views.APIView):
+    """HR lifecycle for qualification/experience/designation/training rows."""
+    MODELS = {}
+
+    def _model(self, kind):
+        from .models import DesignationHistory, Experience, Qualification, Training
+        return {"qualifications": Qualification, "experiences": Experience,
+                "designation-history": DesignationHistory, "trainings": Training}.get(kind)
+
+    def post(self, request, kind, pk):
+        model = self._model(kind)
+        if model is None:
+            return response.Response({"detail": "Unknown profile record type."}, status=404)
+        if not _is_staff_or_registrar(request.user):
+            return response.Response({"detail": "Only HR/registrar can verify profile records."}, status=403)
+        obj = model.objects.filter(pk=pk).select_related("employee__user").first()
+        if not obj:
+            return response.Response({"detail": "Not found."}, status=404)
+        action = request.data.get("action")
+        note = request.data.get("note", "")
+        from django.utils import timezone
+        from .models import ProfileVerificationStatus
+        if action == "verify":
+            obj.verify(request.user, note)
+        elif action == "amend":
+            if obj.status != ProfileVerificationStatus.VERIFIED:
+                return response.Response({"detail": "Only verified records need amendment."}, status=400)
+            clone = obj.amendment()
+            clone.save()
+            obj.status = ProfileVerificationStatus.SUPERSEDED
+            obj.superseded_by = clone
+            obj.save(update_fields=["status", "superseded_by"])
+            log(request.user, "PROFILE_RECORD_AMENDED", model._meta.label, str(obj.pk),
+                after={"new_record": str(clone.pk)}, ip=request.META.get("REMOTE_ADDR"))
+            return response.Response({"id": str(clone.pk), "status": clone.status}, status=201)
+        elif action in ("query", "reject", "claim"):
+            obj.status = {"query": ProfileVerificationStatus.QUERIED, "reject": ProfileVerificationStatus.REJECTED,
+                          "claim": ProfileVerificationStatus.CLAIMED}[action]
+            obj.verification_note = note
+            obj.verified_by = request.user if action in ("query", "reject") else None
+            obj.verified_at = timezone.now() if action in ("query", "reject") else None
+            obj.save()
+        else:
+            return response.Response({"detail": "action must be verify, amend, query, reject or claim."}, status=400)
+        log(request.user, f"PROFILE_RECORD_{action.upper()}", model._meta.label, str(obj.pk),
+            after={"status": obj.status}, ip=request.META.get("REMOTE_ADDR"))
+        return response.Response({"id": str(obj.pk), "status": obj.status})

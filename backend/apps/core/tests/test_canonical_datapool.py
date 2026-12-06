@@ -1,6 +1,8 @@
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.models import ReportingPeriod, Term, Vocabulary
 from apps.core.tenancy import tenant_context
@@ -49,3 +51,23 @@ class CanonicalDatapoolTest(TestCase):
             ResearchGrant.objects.create(employee=emp2, title="Shared Grant", grant_number="G-1", year=2026)
             work = CanonicalWork.objects.get(kind="GRANT", grant_number="G-1")
             self.assertEqual(WorkClaim.objects.filter(work=work).count(), 2)
+
+
+    def test_profile_record_lifecycle_endpoint_verify_and_amend(self):
+        emp = Employee.objects.get(user__email="faculty1@north.test")
+        from django.contrib.auth import get_user_model
+        admin_user = get_user_model().objects.get(email="admin@north.test")
+        with tenant_context(emp.tenant):
+            q = Qualification.objects.create(employee=emp, degree="MS Computer Science", degree_type="MS", year=2018)
+        user = admin_user
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+        r = c.post(f"/api/v1/people/profile-records/qualifications/{q.pk}/", {"action": "verify"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        q.refresh_from_db()
+        self.assertEqual(q.status, ProfileVerificationStatus.VERIFIED)
+        r = c.post(f"/api/v1/people/profile-records/qualifications/{q.pk}/", {"action": "amend"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        q.refresh_from_db()
+        self.assertEqual(q.status, ProfileVerificationStatus.SUPERSEDED)
+        self.assertEqual(str(q.superseded_by_id), r.data["id"])

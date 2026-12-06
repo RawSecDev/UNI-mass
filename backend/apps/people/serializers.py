@@ -32,6 +32,15 @@ class QualificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Qualification
         fields = "__all__"
+        read_only_fields = ("status", "verified_by", "verified_at", "verified_payload_hash", "supersedes", "superseded_by")
+
+    def validate_degree_type(self, value):
+        if not value:
+            return value
+        from apps.core.models import Term
+        if not Term.objects.filter(vocabulary__code="degree_type", code=value, active=True).exists():
+            raise serializers.ValidationError("Unknown degree_type vocabulary term.")
+        return value
 
 
 class ExperienceSerializer(serializers.ModelSerializer):

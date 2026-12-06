@@ -20,6 +20,12 @@ class ActivitySerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"amount_million": "Consultancy/testing service must be at least 0.5 million Rs to count."}
                 )
+        if model.__name__ == "Publication":
+            pub_type = attrs.get("pub_type", getattr(self.instance, "pub_type", "") if self.instance else "")
+            if pub_type:
+                from apps.core.models import Term
+                if not Term.objects.filter(vocabulary__code="publication_type", code=pub_type, active=True).exists():
+                    raise serializers.ValidationError({"pub_type": "Unknown publication_type vocabulary term."})
         if model.__name__ == "Supervision" and attrs.get("student_article"):
             article = attrs["student_article"]
             if not article.issn:
