@@ -9,6 +9,7 @@ class VerificationStatus(models.TextChoices):
     QUERIED = "QUERIED", "Queried"
     VERIFIED = "VERIFIED", "Verified"
     REJECTED = "REJECTED", "Rejected"
+    SUPERSEDED = "SUPERSEDED", "Superseded"
 
 
 class VerifiedActivity(TenantModel):
@@ -31,9 +32,83 @@ class VerifiedActivity(TenantModel):
         related_name="%(class)s_rows",
         help_text="Canonical reporting window; integer year remains as legacy/backfill input.",
     )
+    # Canonical datapool envelope: provenance, real dates, versions and verification hash.
+    source = models.CharField(max_length=20, default="SELF", db_index=True)  # SELF/ORCID/CROSSREF/OPENALEX/IMPORT/HR/SYSTEM
+    source_ref = models.CharField(max_length=160, blank=True)
+    period_start = models.DateField(null=True, blank=True)
+    period_end = models.DateField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    supersedes = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    superseded_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    verified_payload_hash = models.CharField(max_length=64, blank=True)
 
     class Meta:
         abstract = True
+
+    SYSTEM_FIELDS = {
+        "id", "created_at", "updated_at", "status", "rejection_reason", "verified_by",
+        "verified_at", "verifying_office", "verification_note", "reporting_period",
+        "version", "supersedes", "superseded_by", "verified_payload_hash",
+    }
+
+    def payload_dict(self):
+        """Business payload used for immutability hashes and amendment copies."""
+        data = {}
+        for field in self._meta.fields:
+            if field.name in self.SYSTEM_FIELDS or getattr(field, "auto_created", False):
+                continue
+            if field.name == "tenant":
+                data[field.name] = str(getattr(self, "tenant_id", "") or "")
+            elif field.is_relation:
+                data[field.name] = str(getattr(self, field.attname, "") or "")
+            else:
+                data[field.name] = getattr(self, field.name, None)
+        return data
+
+    def payload_hash(self):
+        import hashlib, json
+        raw = json.dumps(self.payload_dict(), sort_keys=True, default=str)
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def business_payload_changed(self, other):
+        return self.payload_hash() != other.payload_hash()
+
+    def seal_verification(self, user, office):
+        from django.utils import timezone
+        self.status = VerificationStatus.VERIFIED
+        self.rejection_reason = ""
+        self.verified_by = user
+        self.verified_at = timezone.now()
+        self.verifying_office = office
+        self.verified_payload_hash = self.payload_hash()
+
+    def amendment(self):
+        """Return an unsaved next-version draft which supersedes this verified row."""
+        if self.status != VerificationStatus.VERIFIED:
+            raise ValueError("Only verified records can be amended.")
+        payload = self.payload_dict()
+        copy = type(self)()
+        for field in self._meta.fields:
+            if field.name in self.SYSTEM_FIELDS or getattr(field, "auto_created", False):
+                continue
+            if field.is_relation:
+                setattr(copy, field.attname, getattr(self, field.attname))
+            else:
+                setattr(copy, field.name, getattr(self, field.name))
+        copy.status = VerificationStatus.DRAFT
+        copy.version = (self.version or 1) + 1
+        copy.supersedes = self
+        copy.verified_payload_hash = ""
+        copy.source_ref = self.source_ref
+        return copy
+
+    def _enforce_verified_immutability(self):
+        if not self.pk or self.status != VerificationStatus.VERIFIED:
+            return
+        previous = type(self).all_objects.filter(pk=self.pk).first()
+        if previous and previous.status == VerificationStatus.VERIFIED and previous.verified_payload_hash and self.business_payload_changed(previous):
+            from django.core.exceptions import ValidationError
+            raise ValidationError("Verified records are immutable; create an amendment instead.")
 
     def _assign_default_reporting_period(self):
         tenant_id = self.tenant_id
@@ -47,7 +122,17 @@ class VerifiedActivity(TenantModel):
         self.reporting_period = ReportingPeriod.all_objects.filter(
             tenant_id=tenant_id, kind="CALENDAR_YEAR", start_date__year=self.year).first()
 
+    def _assign_period_dates(self):
+        import datetime
+        year = getattr(self, "year", None)
+        if self.period_start is None and year:
+            self.period_start = datetime.date(int(year), 1, 1)
+        if self.period_end is None and year:
+            self.period_end = datetime.date(int(year), 12, 31)
+
     def save(self, *args, **kwargs):
+        self._enforce_verified_immutability()
+        self._assign_period_dates()
         self._assign_default_reporting_period()
         super().save(*args, **kwargs)
 

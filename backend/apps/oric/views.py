@@ -116,12 +116,14 @@ class ActivityViewSet(viewsets.ModelViewSet):
         obj = self.get_object()
         if obj.status != VerificationStatus.CLAIMED:
             return response.Response({"detail": "Only claimed records can be verified."}, status=400)
-        obj.status = VerificationStatus.VERIFIED
-        obj.rejection_reason = ""
-        obj.verified_by = request.user
-        obj.verified_at = timezone.now()
-        obj.verifying_office = office
-        obj.save(update_fields=["status", "rejection_reason", "verified_by", "verified_at", "verifying_office"])
+        obj.seal_verification(request.user, office)
+        obj.save(update_fields=["status", "rejection_reason", "verified_by", "verified_at", "verifying_office", "verified_payload_hash"])
+        if obj.supersedes_id:
+            previous = type(obj).all_objects.filter(pk=obj.supersedes_id).first()
+            if previous:
+                previous.status = VerificationStatus.SUPERSEDED
+                previous.superseded_by = obj
+                previous.save(update_fields=["status", "superseded_by"])
         # SAR A2/D overlap rule: once the MS supervision claim is verified,
         # the linked student article is locked out of Category D.
         if obj._meta.model_name == "supervision" and getattr(obj, "student_article_id", None):
@@ -130,6 +132,20 @@ class ActivityViewSet(viewsets.ModelViewSet):
         _audit(request, "ORIC_VERIFY", obj, {"status": "VERIFIED"})
         _notify(obj, "ORIC_VERIFIED", "Record verified", f"'{obj}' is verified and now feeds your SAR.")
         return response.Response({"detail": "Verified.", "status": obj.status})
+
+    @decorators.action(detail=True, methods=["post"])
+    def amend(self, request, pk=None):
+        """Create the next-version editable draft for a locked verified record."""
+        obj = self.get_object()
+        owner = getattr(getattr(obj, "employee", None), "user_id", None)
+        if obj.status != VerificationStatus.VERIFIED:
+            return response.Response({"detail": "Only verified records can be amended."}, status=400)
+        if owner != request.user.id and not _can_verify(request.user, self.model):
+            return response.Response({"detail": "Not authorized to amend this record."}, status=403)
+        draft = obj.amendment()
+        draft.save()
+        _audit(request, "ORIC_AMEND", draft, {"supersedes": str(obj.pk), "version": draft.version})
+        return response.Response({"id": str(draft.pk), "status": draft.status, "version": draft.version}, status=201)
 
     @decorators.action(detail=True, methods=["post"])
     def query(self, request, pk=None):
@@ -234,10 +250,64 @@ class ActivityViewSet(viewsets.ModelViewSet):
                     continue
                 Publication.objects.create(
                     employee=emp, title=title, journal=journal or "", doi=doi,
-                    year=int(year), tenant=emp.tenant,
+                    year=int(year), tenant=emp.tenant, source="ORCID", source_ref=str(summ.get("put-code", "")),
                 )
                 created += 1
         return response.Response({"detail": f"{created} publications imported as drafts.", "created": created})
+
+    @decorators.action(detail=False, methods=["post"])
+    def harvest_openalex(self, request):
+        """Harvest public OpenAlex works into draft publications.
+
+        OpenAlex is free and complements ORCID/Crossref: officers can capture a
+        broader bibliography while faculty still confirm each row before it can
+        enter the verified datapool.
+        """
+        if self.model.__name__ != "Publication":
+            return response.Response({"detail": "OpenAlex harvest applies to publications."}, status=400)
+        emp = getattr(request.user, "employee", None)
+        if emp is None:
+            return response.Response({"detail": "No employee profile."}, status=400)
+        author_id = (request.data.get("author_id") or "").strip()
+        orcid = (request.data.get("orcid") or "").strip() or getattr(emp, "orcid", "")
+        if author_id:
+            filt = f"author.id:{author_id}"
+        elif orcid:
+            full_orcid = orcid if orcid.startswith("http") else f"https://orcid.org/{orcid}"
+            filt = f"author.orcid:{full_orcid}"
+        else:
+            return response.Response({"detail": "OpenAlex author_id or ORCID iD required."}, status=400)
+        import urllib.parse, urllib.request, json as _json
+        url = "https://api.openalex.org/works?" + urllib.parse.urlencode({
+            "filter": filt, "per-page": min(int(request.data.get("limit", 50)), 100),
+            "mailto": "support@unimass.local",
+        })
+        try:
+            with urllib.request.urlopen(url, timeout=15) as r:
+                data = _json.loads(r.read())
+        except Exception as e:
+            return response.Response({"detail": f"OpenAlex lookup failed: {e}"}, status=404)
+        created = 0
+        for work in data.get("results", []):
+            title = work.get("title") or ""
+            year = work.get("publication_year")
+            if not title or not year:
+                continue
+            doi = (work.get("doi") or "").replace("https://doi.org/", "")
+            qs = Publication.objects.filter(employee=emp, year=int(year))
+            if (doi and qs.filter(doi=doi).exists()) or qs.filter(title__iexact=title).exists():
+                continue
+            source_obj = ((work.get("primary_location") or {}).get("source") or {})
+            biblio = work.get("biblio") or {}
+            Publication.objects.create(
+                employee=emp, title=title, journal=source_obj.get("display_name") or "",
+                doi=doi, year=int(year), issn=(source_obj.get("issn") or [""])[0],
+                volume=biblio.get("volume") or "", issue=biblio.get("issue") or "",
+                pages=f"{biblio.get('first_page') or ''}-{biblio.get('last_page') or ''}".strip("-"),
+                tenant=emp.tenant, source="OPENALEX", source_ref=work.get("id", ""),
+            )
+            created += 1
+        return response.Response({"detail": f"{created} OpenAlex publications imported as drafts.", "created": created})
 
     @decorators.action(detail=False, methods=["get"])
     def export(self, request):

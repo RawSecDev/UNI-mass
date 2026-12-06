@@ -49,6 +49,7 @@ class ActivitySerializer(serializers.ModelSerializer):
         read_only_fields = (
             "status", "rejection_reason", "employee", "verified_by", "verified_at",
             "verifying_office", "verification_note", "claimed_in_a2",
+            "verified_payload_hash", "version", "supersedes", "superseded_by",
         )
 
 
@@ -56,4 +57,5 @@ def build_serializer(model):
     return type(f"{model.__name__}Serializer", (ActivitySerializer,), {"Meta": type("Meta", (), {"model": model, "fields": "__all__", "read_only_fields": (
         "status", "rejection_reason", "employee", "verified_by", "verified_at",
         "verifying_office", "verification_note", "claimed_in_a2",
+            "verified_payload_hash", "version", "supersedes", "superseded_by",
     )})})

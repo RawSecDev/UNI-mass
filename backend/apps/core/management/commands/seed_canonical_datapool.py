@@ -56,18 +56,26 @@ class Command(BaseCommand):
 
     def _semantic_layer(self):
         from apps.datapool.models import Dataset, Metric, ReportColumn, ReportSection, ReportTemplate
-        pubs, _ = Dataset.objects.get_or_create(
+        pubs, _ = Dataset.objects.update_or_create(
             code="verified_publications",
-            defaults={"label": "Verified publications", "base_model": "oric.Publication", "trust": "VERIFIED_ONLY"})
-        Metric.objects.get_or_create(
+            defaults={"label": "Verified publication register", "base_model": "oric.Publication", "trust": "VERIFIED_ONLY"})
+        canonical_pubs, _ = Dataset.objects.update_or_create(
+            code="canonical_verified_publications",
+            defaults={"label": "Distinct verified publications", "base_model": "oric.CanonicalWork",
+                      "default_filters": {"kind": "PUBLICATION", "claims__publication__status": "VERIFIED"}, "trust": "ALL"})
+        Metric.objects.update_or_create(
             code="verified_publication_count",
-            defaults={"label": "Verified publication count", "dataset": pubs, "aggregation": "COUNT", "unit": "publications"})
-        grants, _ = Dataset.objects.get_or_create(
+            defaults={"label": "Distinct verified publication count", "dataset": canonical_pubs, "aggregation": "DISTINCT", "field": "pk", "unit": "publications"})
+        grants, _ = Dataset.objects.update_or_create(
             code="verified_grants",
-            defaults={"label": "Verified grants", "base_model": "oric.ResearchGrant", "trust": "VERIFIED_ONLY"})
-        Metric.objects.get_or_create(
+            defaults={"label": "Verified grant register", "base_model": "oric.ResearchGrant", "trust": "VERIFIED_ONLY"})
+        canonical_grants, _ = Dataset.objects.update_or_create(
+            code="canonical_verified_grants",
+            defaults={"label": "Distinct verified grants", "base_model": "oric.CanonicalWork",
+                      "default_filters": {"kind": "GRANT", "claims__grant__status": "VERIFIED"}, "trust": "ALL"})
+        Metric.objects.update_or_create(
             code="verified_grant_count",
-            defaults={"label": "Verified grant count", "dataset": grants, "aggregation": "COUNT", "unit": "grants"})
+            defaults={"label": "Distinct verified grant count", "dataset": canonical_grants, "aggregation": "DISTINCT", "field": "pk", "unit": "grants"})
         tpl, _ = ReportTemplate.objects.get_or_create(
             code="ORIC_RESEARCH_SUMMARY", version=1,
             defaults={"label": "ORIC research summary", "regulator": "ORIC", "output_kinds": ["json", "xlsx"]})
@@ -77,6 +85,40 @@ class Command(BaseCommand):
             section=sec, key="publications", defaults={"header": "Verified publications", "source_kind": "metric", "source": "verified_publication_count", "order": 1})
         ReportColumn.objects.get_or_create(
             section=sec, key="grants", defaults={"header": "Verified grants", "source_kind": "metric", "source": "verified_grant_count", "order": 2})
+
+        # ORIC/departmental KPI template: every count is a configured metric over
+        # the verified datapool, so adding a regulator section is data rather than
+        # a new hand-coded exporter.
+        kpi_specs = [
+            ("verified_projects", "Verified projects", "oric.Project", "verified_project_count", "projects"),
+            ("verified_patents", "Verified patents", "oric.Patent", "verified_patent_count", "patents"),
+            ("verified_startups", "Verified startups", "oric.Startup", "verified_startup_count", "startups"),
+            ("verified_awards", "Verified awards", "oric.Award", "verified_award_count", "awards"),
+            ("verified_supervisions", "Verified supervisions", "oric.Supervision", "verified_supervision_count", "supervisions"),
+            ("verified_consultancies", "Verified consultancies", "oric.ConsultancyAgreement", "verified_consultancy_count", "consultancies"),
+        ]
+        Dataset.objects.update_or_create(
+            code="teaching_assignments",
+            defaults={"label": "Teaching assignments / timetable", "base_model": "oric.TeachingAssignment", "trust": "ALL"})
+        Dataset.objects.update_or_create(
+            code="program_enrollments",
+            defaults={"label": "Program enrollment aggregates", "base_model": "org.ProgramEnrollment", "trust": "ALL"})
+        metric_codes = ["verified_publication_count", "verified_grant_count"]
+        for ds_code, ds_label, base_model, metric_code, unit in kpi_specs:
+            ds, _ = Dataset.objects.update_or_create(
+                code=ds_code, defaults={"label": ds_label, "base_model": base_model, "trust": "VERIFIED_ONLY"})
+            Metric.objects.update_or_create(
+                code=metric_code, defaults={"label": ds_label, "dataset": ds, "aggregation": "COUNT", "unit": unit})
+            metric_codes.append(metric_code)
+        kpi, _ = ReportTemplate.objects.update_or_create(
+            code="ORIC_KPI", version=1,
+            defaults={"label": "ORIC annual KPI summary", "regulator": "HEC_ORIC", "output_kinds": ["json", "xlsx"]})
+        ksec, _ = ReportSection.objects.update_or_create(
+            template=kpi, key="summary", defaults={"heading": "Annual ORIC KPI summary", "order": 1})
+        for order, code in enumerate(metric_codes, 1):
+            ReportColumn.objects.update_or_create(
+                section=ksec, key=code,
+                defaults={"header": code.replace("_", " ").title(), "source_kind": "metric", "source": code, "order": order})
 
     def _quality_rules(self):
         from apps.datapool.models import Dataset, QualityRule

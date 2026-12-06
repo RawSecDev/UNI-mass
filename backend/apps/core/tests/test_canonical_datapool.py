@@ -120,3 +120,111 @@ class CanonicalDatapoolTest(TestCase):
         self.assertTrue(matches)
         self.assertGreaterEqual(r.data["blockers"], 1)
         self.assertLess(r.data["readiness"], 100)
+
+
+    def test_oric_activity_immutability_and_amendment_chain(self):
+        from django.contrib.auth import get_user_model
+        from django.core.exceptions import ValidationError
+        emp = Employee.objects.get(user__email="faculty1@north.test")
+        oric = get_user_model().objects.get(email="oric@north.test")
+        faculty = emp.user
+        with tenant_context(emp.tenant):
+            pub = Publication.objects.create(employee=emp, title="Original Verified Work", year=2026, status="CLAIMED")
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(oric).access_token}")
+        r = c.post(f"/api/v1/oric/publications/{pub.pk}/verify/")
+        self.assertEqual(r.status_code, 200, r.content)
+        pub.refresh_from_db()
+        self.assertTrue(pub.verified_payload_hash)
+        pub.title = "tampered"
+        with self.assertRaises(ValidationError):
+            pub.save()
+        pub.refresh_from_db()
+
+        fc = APIClient()
+        fc.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(faculty).access_token}")
+        r = fc.post(f"/api/v1/oric/publications/{pub.pk}/amend/")
+        self.assertEqual(r.status_code, 201, r.content)
+        draft_id = r.data["id"]
+        self.assertEqual(r.data["version"], 2)
+        r = fc.patch(f"/api/v1/oric/publications/{draft_id}/", {"title": "Corrected Verified Work"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        r = fc.post(f"/api/v1/oric/publications/{draft_id}/submit/")
+        self.assertEqual(r.status_code, 200, r.content)
+        r = c.post(f"/api/v1/oric/publications/{draft_id}/verify/")
+        self.assertEqual(r.status_code, 200, r.content)
+        pub.refresh_from_db()
+        self.assertEqual(pub.status, "SUPERSEDED")
+        self.assertEqual(str(pub.superseded_by_id), draft_id)
+
+    def test_semantic_metrics_count_distinct_shared_verified_works(self):
+        from django.contrib.auth import get_user_model
+        from apps.datapool.engine import metric_value
+        from apps.datapool.models import Metric
+        employees = [
+            Employee.objects.get(user__email="faculty1@north.test"),
+            Employee.objects.get(user__email="faculty2@north.test"),
+        ]
+        metric = Metric.all_objects.get(tenant=employees[0].tenant, code="verified_publication_count")
+        before = metric_value(metric, employees[0].tenant)
+        with tenant_context(employees[0].tenant):
+            for emp in employees:
+                Publication.objects.create(employee=emp, title="Shared DOI Metric Work", doi="10.5555/shared-metric", year=2026, status="VERIFIED")
+        after = metric_value(metric, employees[0].tenant)
+        self.assertEqual(after - before, 1)
+
+
+    def test_csv_import_batch_validates_and_commits_publications(self):
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.datapool.models import Dataset
+        emp = Employee.objects.get(user__email="faculty1@north.test")
+        user = get_user_model().objects.get(email="oric@north.test")
+        dataset = Dataset.all_objects.get(tenant=emp.tenant, code="verified_publications")
+        csv_file = SimpleUploadedFile(
+            "pubs.csv",
+            f"employee_p_no,title,year,doi\n{emp.p_no},Imported Publication,2026,10.5555/imported\n".encode(),
+            content_type="text/csv")
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+        r = c.post("/api/v1/datapool/imports/", {"dataset": str(dataset.pk), "file": csv_file})
+        self.assertEqual(r.status_code, 201, r.content)
+        batch_id = r.data["id"]
+        r = c.post(f"/api/v1/datapool/imports/{batch_id}/validate/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data["status"], "VALIDATED", r.data)
+        r = c.post(f"/api/v1/datapool/imports/{batch_id}/commit/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data["committed_count"], 1, r.data)
+        pub = Publication.all_objects.get(tenant=emp.tenant, title="Imported Publication")
+        self.assertEqual(pub.source, "IMPORT")
+        self.assertEqual(pub.source_ref, batch_id)
+
+
+    def test_openalex_harvest_imports_draft_with_provenance(self):
+        import json
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        emp = Employee.objects.get(user__email="faculty1@north.test")
+        user = get_user_model().objects.get(email="faculty1@north.test")
+        payload = {"results": [{
+            "id": "https://openalex.org/W123", "title": "OpenAlex Harvested Work",
+            "publication_year": 2026, "doi": "https://doi.org/10.5555/openalex",
+            "primary_location": {"source": {"display_name": "Journal of Testing", "issn": ["1234-5678"]}},
+            "biblio": {"volume": "9", "issue": "2", "first_page": "10", "last_page": "20"},
+        }]}
+        class FakeResponse:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return json.dumps(payload).encode()
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+        with patch("urllib.request.urlopen", return_value=FakeResponse()):
+            r = c.post("/api/v1/oric/publications/harvest_openalex/", {"orcid": "0000-0002-1825-0097"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data["created"], 1)
+        pub = Publication.all_objects.get(tenant=emp.tenant, title="OpenAlex Harvested Work")
+        self.assertEqual(pub.status, "DRAFT")
+        self.assertEqual(pub.source, "OPENALEX")
+        self.assertEqual(pub.source_ref, "https://openalex.org/W123")
+        self.assertEqual(pub.doi, "10.5555/openalex")

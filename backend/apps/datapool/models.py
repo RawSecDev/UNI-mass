@@ -168,3 +168,24 @@ class QualityIssue(TenantModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["tenant", "fingerprint"], name="uniq_quality_issue_fingerprint")]
+
+
+class ImportBatch(TenantModel):
+    """Auditable CSV capture batch. Rows are validated before commit and created
+    ids are retained so a bad batch can be reversed operationally."""
+    class Status(models.TextChoices):
+        UPLOADED = "UPLOADED", "Uploaded"
+        VALIDATED = "VALIDATED", "Validated"
+        COMMITTED = "COMMITTED", "Committed"
+        FAILED = "FAILED", "Failed"
+
+    dataset = models.ForeignKey(Dataset, on_delete=models.PROTECT, related_name="import_batches")
+    file = models.FileField(upload_to="import-batches/")
+    uploaded_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.UPLOADED)
+    rows_total = models.PositiveIntegerField(default=0)
+    rows_valid = models.PositiveIntegerField(default=0)
+    errors = models.JSONField(default=list, blank=True)
+    committed_count = models.PositiveIntegerField(default=0)
+    created_ids = models.JSONField(default=list, blank=True)
+    committed_at = models.DateTimeField(null=True, blank=True)

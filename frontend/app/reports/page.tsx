@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Hero, Kpi, Panel } from "@/components/bits";
-import { api, downloadApi } from "@/lib/api";
+import { api, downloadApi, uploadApi } from "@/lib/api";
 
 export default function ReportsPage() {
   const [d, setD] = useState<any>(null);
@@ -11,6 +11,10 @@ export default function ReportsPage() {
   const [me, setMe] = useState<any>(null);
   const [downloading, setDownloading] = useState("");
   const [templates, setTemplates] = useState<any[]>([]);
+  const [datasets, setDatasets] = useState<any[]>([]);
+  const [importDataset, setImportDataset] = useState("");
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importMsg, setImportMsg] = useState("");
   const [runs, setRuns] = useState<any[]>([]);
   const [quality, setQuality] = useState<any>(null);
   const [running, setRunning] = useState(false);
@@ -19,6 +23,10 @@ export default function ReportsPage() {
     api<any>("/v1/workspace/efficiency/").then(setD).catch((e) => setErr(e.message));
     api<any>("/v1/accounts/me").then(setMe).catch(() => {});
     api<any>("/v1/datapool/templates/").then((r) => setTemplates(r.results ?? [])).catch(() => {});
+    api<any>("/v1/datapool/datasets/").then((r) => {
+      const rows = r.results ?? []; setDatasets(rows);
+      if (rows[0]) setImportDataset(rows[0].id);
+    }).catch(() => {});
     api<any>("/v1/datapool/quality/").then(setQuality).catch(() => {});
     loadRuns();
   }, []);
@@ -50,6 +58,21 @@ export default function ReportsPage() {
   async function downloadRun(id: string, code: string) {
     try { await downloadApi(`/v1/datapool/runs/${id}/download/`, `${code}.xlsx`); }
     catch (e: any) { setErr(e.message); }
+  }
+
+  async function uploadImport() {
+    if (!importDataset || !importFile) { setErr("Choose a dataset and CSV file first."); return; }
+    setImportMsg(""); setErr("");
+    try {
+      const created = await uploadApi("/v1/datapool/imports/", importFile, { dataset: importDataset });
+      const valid = await api<any>(`/v1/datapool/imports/${created.id}/validate/`, { method: "POST", body: "{}" });
+      if (valid.status !== "VALIDATED") {
+        setImportMsg(`Validation failed: ${(valid.errors ?? []).map((x: any) => x.error).join("; ") || "invalid CSV"}`);
+        return;
+      }
+      const committed = await api<any>(`/v1/datapool/imports/${created.id}/commit/`, { method: "POST", body: "{}" });
+      setImportMsg(`Imported ${committed.committed_count} rows as draft/source=IMPORT records.`);
+    } catch (e: any) { setErr(e.message); }
   }
 
   async function downloadReport(report: string) {
@@ -97,6 +120,19 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             </div>
+          </Panel>
+        )}
+        {canExport && datasets.length > 0 && (
+          <Panel title="Bulk CSV capture" badge={<span className="um-status">validated</span>} padded>
+            <p className="um-sub">Import publications, teaching assignments, or enrollment aggregates. Rows validate first and enter as reversible source=IMPORT drafts.</p>
+            <div className="um-actions" style={{ alignItems: "center" }}>
+              <select className="um-input" value={importDataset} onChange={(e) => setImportDataset(e.target.value)} style={{ maxWidth: 320 }}>
+                {datasets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+              <input className="um-input" type="file" accept=".csv" onChange={(e) => setImportFile(e.target.files?.[0] ?? null)} style={{ maxWidth: 320 }} />
+              <button className="um-button um-button-primary" onClick={uploadImport}>Validate & import</button>
+            </div>
+            {importMsg && <p className="um-sub" style={{ marginTop: 8 }}>{importMsg}</p>}
           </Panel>
         )}
         {canExport && templates.length > 0 && (

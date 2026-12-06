@@ -78,3 +78,69 @@ class QualityReadinessView(views.APIView):
             "record_model": x["record_model"], "record_id": x["record_id"], "details": x["details"],
         } for x in result["rows"][:100]]
         return response.Response(result)
+
+
+class DatasetListView(views.APIView):
+    def get(self, request):
+        if not _can_run(request.user):
+            return response.Response({"detail": "You do not have datapool access."}, status=403)
+        from .imports import IMPORTERS
+        from .models import Dataset
+        rows = Dataset.objects.filter(active=True, base_model__in=IMPORTERS.keys()).order_by("code")
+        return response.Response({"results": [
+            {"id": str(x.pk), "code": x.code, "label": x.label, "base_model": x.base_model} for x in rows
+        ]})
+
+
+class ImportBatchView(views.APIView):
+    """Upload, validate and commit reversible CSV import batches."""
+
+    def get(self, request):
+        if not _can_run(request.user):
+            return response.Response({"detail": "You do not have import access."}, status=403)
+        from .models import ImportBatch
+        rows = ImportBatch.objects.select_related("dataset", "uploaded_by").order_by("-created_at")[:100]
+        return response.Response({"results": [{
+            "id": str(x.pk), "dataset": x.dataset.code, "status": x.status,
+            "rows_total": x.rows_total, "rows_valid": x.rows_valid,
+            "committed_count": x.committed_count, "errors": x.errors,
+            "created_at": x.created_at,
+        } for x in rows]})
+
+    def post(self, request):
+        if not _can_run(request.user):
+            return response.Response({"detail": "You do not have import access."}, status=403)
+        from .models import Dataset, ImportBatch
+        dataset = Dataset.objects.filter(pk=request.data.get("dataset"), active=True).first()
+        upload = request.FILES.get("file")
+        if not dataset or not upload:
+            return response.Response({"detail": "dataset and CSV file are required."}, status=400)
+        if not upload.name.lower().endswith(".csv"):
+            return response.Response({"detail": "Only CSV import files are currently supported."}, status=400)
+        batch = ImportBatch.objects.create(dataset=dataset, file=upload, uploaded_by=request.user)
+        return response.Response({"id": str(batch.pk), "status": batch.status}, status=201)
+
+
+class ImportBatchActionView(views.APIView):
+    def post(self, request, pk, action):
+        if not _can_run(request.user):
+            return response.Response({"detail": "You do not have import access."}, status=403)
+        from .imports import commit_import_batch, validate_import_batch
+        from .models import ImportBatch
+        batch = ImportBatch.objects.filter(pk=pk).first()
+        if not batch:
+            raise Http404
+        try:
+            if action == "validate":
+                validate_import_batch(batch)
+            elif action == "commit":
+                commit_import_batch(batch)
+            else:
+                raise Http404
+        except ValueError as exc:
+            return response.Response({"detail": str(exc)}, status=400)
+        return response.Response({
+            "id": str(batch.pk), "status": batch.status, "rows_total": batch.rows_total,
+            "rows_valid": batch.rows_valid, "errors": batch.errors,
+            "committed_count": batch.committed_count,
+        })

@@ -19,10 +19,16 @@ def queryset_for(dataset, tenant=None, period=None):
     for key, value in (dataset.default_filters or {}).items():
         qs = qs.filter(**{key: value})
     if period is not None:
-        if hasattr(model, "reporting_period"):
+        if hasattr(model, "period_start") and hasattr(model, "period_end"):
+            from django.db.models import Q
+            overlap = Q(period_start__lte=period.end_date, period_end__gte=period.start_date)
+            if hasattr(model, "year"):
+                overlap |= Q(period_start__isnull=True, year__gte=period.start_date.year, year__lte=period.end_date.year)
+            qs = qs.filter(overlap)
+        elif hasattr(model, "reporting_period"):
             qs = qs.filter(reporting_period=period)
         elif hasattr(model, "year"):
-            qs = qs.filter(year=period.start_date.year)
+            qs = qs.filter(year__gte=period.start_date.year, year__lte=period.end_date.year)
     return qs
 
 
