@@ -92,6 +92,79 @@ class QuoteRequest(TimeStampedModel):
         return f"{self.university_name} ({self.status})"
 
 
+class ReportingPeriod(TenantModel):
+    """Canonical academic/fiscal/calendar reporting window. Reports reference
+    this instead of inferring meaning from an integer year."""
+    class Kind(models.TextChoices):
+        ACADEMIC_YEAR = "ACADEMIC_YEAR", "Academic year"
+        FISCAL_YEAR = "FISCAL_YEAR", "Fiscal year"
+        CALENDAR_YEAR = "CALENDAR_YEAR", "Calendar year"
+        SEMESTER = "SEMESTER", "Semester"
+
+    code = models.SlugField(max_length=40)
+    label = models.CharField(max_length=100)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_current = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "kind", "code"], name="uniq_period_per_tenant_kind")
+        ]
+        ordering = ("-start_date",)
+
+    def contains(self, day):
+        return self.start_date <= day <= self.end_date
+
+    def overlaps(self, start, end):
+        return self.start_date <= end and start <= self.end_date
+
+    def __str__(self):
+        return self.label
+
+
+class Vocabulary(TenantModel):
+    """Controlled vocabulary namespace. Null tenant rows can act as platform-wide
+    seeds; tenant rows permit local extensions without free-text drift."""
+    code = models.SlugField(max_length=60)
+    label = models.CharField(max_length=120)
+    description = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["tenant", "code"], name="uniq_vocab_per_tenant")]
+
+    def __str__(self):
+        return self.code
+
+
+class Term(TenantModel):
+    vocabulary = models.ForeignKey(Vocabulary, on_delete=models.CASCADE, related_name="terms")
+    code = models.SlugField(max_length=80)
+    label = models.CharField(max_length=160)
+    sort_order = models.PositiveIntegerField(default=0)
+    active = models.BooleanField(default=True)
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["vocabulary", "code"], name="uniq_term_per_vocab")]
+        ordering = ("sort_order", "code")
+
+    def __str__(self):
+        return self.label
+
+
+class TermMapping(TenantModel):
+    """Crosswalk from a canonical term to a regulator/report-specific code."""
+    term = models.ForeignKey(Term, on_delete=models.CASCADE, related_name="mappings")
+    target_system = models.SlugField(max_length=60)  # HEC_HES / QEC / PEC / SAR2026
+    target_code = models.CharField(max_length=100)
+    target_label = models.CharField(max_length=160, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["term", "target_system"], name="uniq_term_mapping")]
+
+
 class ReportSchedule(TimeStampedModel):
     """Owner-scheduled SAR publication run. `publish_due_reports` (cron/celery beat)
     materializes due rows through the same generation path as manual publish."""

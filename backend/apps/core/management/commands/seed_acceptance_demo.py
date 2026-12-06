@@ -222,6 +222,8 @@ class Command(BaseCommand):
                       InventionDisclosure, TeachingAssignment, CourseFile, CourseCLO):
             VerificationOfficeMap.objects.get_or_create(category=model._meta.model_name, defaults={"office": "ORIC"})
 
+        call_command("seed_canonical_datapool")
+
         # Per-tenant SAR template/workflow/cycle.
         call_command("seed_sar2026")
         tpl = FormTemplate.objects.get(doc_type="SAR", version=1)

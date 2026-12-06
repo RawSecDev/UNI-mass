@@ -100,7 +100,78 @@ class Employee(TenantModel):
         return f"{self.p_no} · {self.full_name}"
 
 
-class Qualification(TenantModel):
+class ProfileVerificationStatus(models.TextChoices):
+    DRAFT = "DRAFT", "Draft"
+    CLAIMED = "CLAIMED", "Claimed"
+    QUERIED = "QUERIED", "Queried"
+    VERIFIED = "VERIFIED", "Verified"
+    REJECTED = "REJECTED", "Rejected"
+    SUPERSEDED = "SUPERSEDED", "Superseded"
+
+
+class VerifiedProfileModel(TenantModel):
+    """Verification/version envelope for profile-domain records. Verified rows are
+    immutable at the application layer: corrections create a superseding draft."""
+    status = models.CharField(max_length=12, choices=ProfileVerificationStatus.choices,
+                              default=ProfileVerificationStatus.DRAFT)
+    verification_note = models.TextField(blank=True)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                    on_delete=models.SET_NULL, related_name="+")
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verified_payload_hash = models.CharField(max_length=64, blank=True)
+    supersedes = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="superseding_versions")
+    superseded_by = models.OneToOneField("self", null=True, blank=True, on_delete=models.SET_NULL,
+                                         related_name="superseded_version")
+
+    class Meta:
+        abstract = True
+
+    _envelope_fields = {
+        "id", "tenant", "created_at", "updated_at", "status", "verification_note",
+        "verified_by", "verified_at", "verified_payload_hash", "supersedes", "superseded_by",
+    }
+
+    def payload_dict(self):
+        return {
+            (f.attname if f.is_relation else f.name): getattr(self, f.attname if f.is_relation else f.name)
+            for f in self._meta.fields if f.name not in self._envelope_fields
+        }
+
+    def compute_payload_hash(self):
+        import hashlib, json
+        return hashlib.sha256(json.dumps(self.payload_dict(), sort_keys=True, default=str).encode()).hexdigest()
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if self.pk:
+            old = type(self).all_objects.filter(pk=self.pk).first()
+            if (old and old.status == ProfileVerificationStatus.VERIFIED and
+                    self.status == ProfileVerificationStatus.VERIFIED and
+                    old.verified_payload_hash and self.compute_payload_hash() != old.verified_payload_hash):
+                raise ValidationError("Verified profile records are immutable. Create a superseding amendment.")
+        super().save(*args, **kwargs)
+
+    def verify(self, user, note=""):
+        from django.utils import timezone
+        self.status = ProfileVerificationStatus.VERIFIED
+        self.verification_note = note
+        self.verified_by = user
+        self.verified_at = timezone.now()
+        self.verified_payload_hash = self.compute_payload_hash()
+        self.save()
+
+    def amendment(self):
+        """Return an unsaved editable draft superseding this verified row."""
+        clone = type(self)()
+        for key, value in self.payload_dict().items():
+            setattr(clone, key, value)  # keys are FK attnames such as employee_id
+        clone.status = ProfileVerificationStatus.DRAFT
+        clone.supersedes = self
+        return clone
+
+
+class Qualification(VerifiedProfileModel):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="qualifications")
     degree = models.CharField(max_length=150)
     field = models.CharField(max_length=150, blank=True)
@@ -119,7 +190,7 @@ class Qualification(TenantModel):
     postdoc_months = models.PositiveSmallIntegerField(null=True, blank=True)  # TTS Assoc-Prof requirement
 
 
-class Experience(TenantModel):
+class Experience(VerifiedProfileModel):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="experiences")
     organization = models.CharField(max_length=200)
     post = models.CharField(max_length=150)
@@ -131,7 +202,7 @@ class Experience(TenantModel):
     scale = models.CharField(max_length=20, blank=True)
 
 
-class DesignationHistory(TenantModel):
+class DesignationHistory(VerifiedProfileModel):
     """Drives 'year on TTS/BPS in current designation' + proportionate-year SAR rules."""
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="designation_history")
     designation = models.CharField(max_length=20, choices=Designation.choices)
@@ -140,7 +211,7 @@ class DesignationHistory(TenantModel):
     to_date = models.DateField(null=True, blank=True)
 
 
-class Training(TenantModel):
+class Training(VerifiedProfileModel):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="trainings")
     title = models.CharField(max_length=200)
     organizer = models.CharField(max_length=200, blank=True)

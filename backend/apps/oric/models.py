@@ -31,6 +31,58 @@ class VerifiedActivity(TenantModel):
         abstract = True
 
 
+def canonical_identity(*parts):
+    import hashlib
+    return hashlib.sha256("|".join((str(p or "").strip().lower()) for p in parts).encode()).hexdigest()
+
+
+class CanonicalWork(TenantModel):
+    """Canonical identity for a research output/award independent of how many
+    faculty members claim it. Per-employee rows become claims against this object."""
+    class Kind(models.TextChoices):
+        PUBLICATION = "PUBLICATION", "Publication"
+        GRANT = "GRANT", "Grant"
+
+    kind = models.CharField(max_length=15, choices=Kind.choices)
+    title = models.CharField(max_length=500)
+    year = models.PositiveIntegerField(null=True, blank=True)
+    doi = models.CharField(max_length=200, blank=True, db_index=True)
+    grant_number = models.CharField(max_length=80, blank=True, db_index=True)
+    identity_hash = models.CharField(max_length=64, db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "kind", "identity_hash"], name="uniq_canonical_work_identity")
+        ]
+
+    @staticmethod
+    def publication_hash(title, doi, year):
+        return canonical_identity("doi", doi) if doi else canonical_identity("title", title, year)
+
+    @staticmethod
+    def grant_hash(title, grant_number, year):
+        return canonical_identity("grant", grant_number) if grant_number else canonical_identity("title", title, year)
+
+    def __str__(self):
+        return self.title[:100]
+
+
+class WorkClaim(TenantModel):
+    """A faculty member's claim/authorship/participation in a CanonicalWork."""
+    work = models.ForeignKey(CanonicalWork, on_delete=models.CASCADE, related_name="claims")
+    employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="work_claims")
+    publication = models.ForeignKey("oric.Publication", null=True, blank=True, on_delete=models.SET_NULL, related_name="canonical_claims")
+    grant = models.ForeignKey("oric.ResearchGrant", null=True, blank=True, on_delete=models.SET_NULL, related_name="canonical_claims")
+    role = models.CharField(max_length=30, blank=True)
+    position = models.PositiveIntegerField(null=True, blank=True)
+    is_corresponding = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["work", "employee"], name="uniq_work_claim_per_employee")
+        ]
+
+
 class Publication(VerifiedActivity):
     employee = models.ForeignKey("people.Employee", on_delete=models.CASCADE, related_name="publications")
     title = models.CharField(max_length=400)
@@ -55,6 +107,19 @@ class Publication(VerifiedActivity):
     quartile = models.CharField(max_length=3, blank=True)  # Q1..Q4
     indexing = models.CharField(max_length=80, blank=True)  # WoS / Scopus / ...
     foreign_publisher = models.BooleanField(default=False)  # proforma foreign/local mandate
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        ih = CanonicalWork.publication_hash(self.title, self.doi, self.year)
+        work, _ = CanonicalWork.objects.get_or_create(
+            tenant=self.tenant, kind=CanonicalWork.Kind.PUBLICATION, identity_hash=ih,
+            defaults={"title": self.title, "year": self.year, "doi": self.doi})
+        claim, _ = WorkClaim.objects.get_or_create(
+            tenant=self.tenant, work=work, employee=self.employee,
+            defaults={"publication": self, "role": self.author_position or ""})
+        if claim.publication_id is None:
+            claim.publication = self
+            claim.save(update_fields=["publication"])
 
     def __str__(self):
         return self.title[:80]
@@ -98,6 +163,20 @@ class ResearchGrant(VerifiedActivity):
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     co_investigators = models.CharField(max_length=400, blank=True)
+
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        ih = CanonicalWork.grant_hash(self.title, self.grant_number, self.year)
+        work, _ = CanonicalWork.objects.get_or_create(
+            tenant=self.tenant, kind=CanonicalWork.Kind.GRANT, identity_hash=ih,
+            defaults={"title": self.title, "year": self.year, "grant_number": self.grant_number})
+        claim, _ = WorkClaim.objects.get_or_create(
+            tenant=self.tenant, work=work, employee=self.employee,
+            defaults={"grant": self, "role": self.role or ""})
+        if claim.grant_id is None:
+            claim.grant = self
+            claim.save(update_fields=["grant"])
 
 
 class Project(VerifiedActivity):
