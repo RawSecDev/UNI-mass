@@ -15,16 +15,19 @@ class Command(BaseCommand):
             with tenant_context(tenant):
                 self._periods()
                 self._vocabularies()
+                self._semantic_layer()
+                self._quality_rules()
             self.stdout.write(f"{tenant.code}: canonical datapool seeded")
 
     def _periods(self):
         rows = [
             ("ay-2025-26", "Academic Year 2025-26", "ACADEMIC_YEAR", date(2025, 9, 1), date(2026, 8, 31), True),
             ("fy-2025-26", "Fiscal Year 2025-26", "FISCAL_YEAR", date(2025, 7, 1), date(2026, 6, 30), True),
-            ("cy-2026", "Calendar Year 2026", "CALENDAR_YEAR", date(2026, 1, 1), date(2026, 12, 31), True),
             ("fall-2025", "Fall 2025", "SEMESTER", date(2025, 9, 1), date(2026, 1, 31), False),
             ("spring-2026", "Spring 2026", "SEMESTER", date(2026, 2, 1), date(2026, 6, 30), True),
         ]
+        for year in range(2023, 2027):
+            rows.append((f"cy-{year}", f"Calendar Year {year}", "CALENDAR_YEAR", date(year, 1, 1), date(year, 12, 31), year == 2026))
         for code, label, kind, start, end, current in rows:
             ReportingPeriod.objects.update_or_create(
                 kind=kind, code=code,
@@ -50,3 +53,44 @@ class Command(BaseCommand):
                 defaults={"label": label, "sort_order": i})
             TermMapping.objects.get_or_create(term=term, target_system="SAR2026",
                 defaults={"target_code": code, "target_label": label})
+
+    def _semantic_layer(self):
+        from apps.datapool.models import Dataset, Metric, ReportColumn, ReportSection, ReportTemplate
+        pubs, _ = Dataset.objects.get_or_create(
+            code="verified_publications",
+            defaults={"label": "Verified publications", "base_model": "oric.Publication", "trust": "VERIFIED_ONLY"})
+        Metric.objects.get_or_create(
+            code="verified_publication_count",
+            defaults={"label": "Verified publication count", "dataset": pubs, "aggregation": "COUNT", "unit": "publications"})
+        grants, _ = Dataset.objects.get_or_create(
+            code="verified_grants",
+            defaults={"label": "Verified grants", "base_model": "oric.ResearchGrant", "trust": "VERIFIED_ONLY"})
+        Metric.objects.get_or_create(
+            code="verified_grant_count",
+            defaults={"label": "Verified grant count", "dataset": grants, "aggregation": "COUNT", "unit": "grants"})
+        tpl, _ = ReportTemplate.objects.get_or_create(
+            code="ORIC_RESEARCH_SUMMARY", version=1,
+            defaults={"label": "ORIC research summary", "regulator": "ORIC", "output_kinds": ["json", "xlsx"]})
+        sec, _ = ReportSection.objects.get_or_create(
+            template=tpl, key="summary", defaults={"heading": "Research summary", "dataset": pubs, "order": 1})
+        ReportColumn.objects.get_or_create(
+            section=sec, key="publications", defaults={"header": "Verified publications", "source_kind": "metric", "source": "verified_publication_count", "order": 1})
+        ReportColumn.objects.get_or_create(
+            section=sec, key="grants", defaults={"header": "Verified grants", "source_kind": "metric", "source": "verified_grant_count", "order": 2})
+
+    def _quality_rules(self):
+        from apps.datapool.models import Dataset, QualityRule
+        pubs = Dataset.objects.get(code="verified_publications")
+        grants = Dataset.objects.get(code="verified_grants")
+        rows = [
+            ("publication_title_required", pubs, "BLOCKER", {"type": "required", "field": "title"}, "Publication title is required."),
+            ("publication_evidence_required", pubs, "BLOCKER", {"type": "evidence_required", "statuses": ["VERIFIED"]}, "Verified publication requires row-level evidence."),
+            ("publication_year_range", pubs, "WARN", {"type": "range", "field": "year", "min": 1950, "max": 2100}, "Publication year is outside the valid range."),
+            ("grant_amount_nonnegative", grants, "WARN", {"type": "range", "field": "amount_million", "min": 0}, "Grant amount must not be negative."),
+            ("grant_evidence_required", grants, "BLOCKER", {"type": "evidence_required", "statuses": ["VERIFIED"]}, "Verified grant requires row-level evidence."),
+        ]
+        for code, dataset, severity, check, message in rows:
+            QualityRule.objects.update_or_create(
+                code=code,
+                defaults={"label": message, "dataset": dataset, "severity": severity,
+                          "check_spec": check, "message": message, "templates": ["ORIC_RESEARCH_SUMMARY"]})

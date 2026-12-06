@@ -185,12 +185,12 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         data["completeness"] = {"percent": pct, "missing": missing}
         data["qualifications"] = [
             {"id": q.pk, "degree": q.degree, "field": q.field, "institute": q.institute,
-             "country": q.country, "year": q.year, "grade": q.grade}
+             "country": q.country, "year": q.year, "grade": q.grade, "status": q.status}
             for q in employee.qualifications.all()
         ]
         data["experiences"] = [
             {"id": x.pk, "organization": x.organization, "post": x.post,
-             "from_date": x.from_date, "to_date": x.to_date}
+             "from_date": x.from_date, "to_date": x.to_date, "status": x.status}
             for x in employee.experiences.all()
         ]
         return response.Response(data)
@@ -228,9 +228,18 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return err
         from .models import Qualification
         if request.method == "DELETE":
-            Qualification.objects.filter(
-                pk=request.data.get("id"), employee=employee).delete()
+            row = Qualification.objects.filter(pk=request.data.get("id"), employee=employee).first()
+            if not row:
+                return response.Response({"detail": "Not found."}, status=404)
+            if row.status not in ("DRAFT", "REJECTED", "QUERIED"):
+                return response.Response({"detail": "Verified/claimed profile rows are locked. Use the amendment workflow."}, status=403)
+            row.delete()
             return response.Response({"detail": "Removed."})
+        degree_type = str(request.data.get("degree_type", ""))[:10]
+        if degree_type:
+            from apps.core.models import Term
+            if not Term.objects.filter(vocabulary__code="degree_type", code=degree_type, active=True).exists():
+                return response.Response({"degree_type": ["Unknown degree_type vocabulary term."]}, status=400)
         Qualification.objects.create(
             employee=employee,
             degree=str(request.data.get("degree", ""))[:150],
@@ -238,6 +247,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             institute=str(request.data.get("institute", ""))[:200],
             country=str(request.data.get("country", ""))[:80],
             year=request.data.get("year") or None,
+            degree_type=degree_type,
             grade=str(request.data.get("grade", ""))[:40],
         )
         return response.Response({"detail": "Added."}, status=status.HTTP_201_CREATED)
@@ -249,8 +259,12 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return err
         from .models import Experience
         if request.method == "DELETE":
-            Experience.objects.filter(
-                pk=request.data.get("id"), employee=employee).delete()
+            row = Experience.objects.filter(pk=request.data.get("id"), employee=employee).first()
+            if not row:
+                return response.Response({"detail": "Not found."}, status=404)
+            if row.status not in ("DRAFT", "REJECTED", "QUERIED"):
+                return response.Response({"detail": "Verified/claimed profile rows are locked. Use the amendment workflow."}, status=403)
+            row.delete()
             return response.Response({"detail": "Removed."})
         Experience.objects.create(
             employee=employee,
@@ -349,12 +363,16 @@ class ProfileRecordLifecycleView(views.APIView):
         model = self._model(kind)
         if model is None:
             return response.Response({"detail": "Unknown profile record type."}, status=404)
-        if not _is_staff_or_registrar(request.user):
-            return response.Response({"detail": "Only HR/registrar can verify profile records."}, status=403)
         obj = model.objects.filter(pk=pk).select_related("employee__user").first()
         if not obj:
             return response.Response({"detail": "Not found."}, status=404)
         action = request.data.get("action")
+        staff = _is_staff_or_registrar(request.user)
+        owner = obj.employee.user_id == request.user.id
+        if not staff and not (owner and action == "claim"):
+            return response.Response({"detail": "Only HR/registrar can verify profile records."}, status=403)
+        if owner and not staff and obj.status not in ("DRAFT", "REJECTED", "QUERIED"):
+            return response.Response({"detail": "Only draft, rejected or queried records can be submitted."}, status=400)
         note = request.data.get("note", "")
         from django.utils import timezone
         from .models import ProfileVerificationStatus

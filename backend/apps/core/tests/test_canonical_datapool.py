@@ -42,6 +42,7 @@ class CanonicalDatapoolTest(TestCase):
             work = CanonicalWork.objects.get(kind="PUBLICATION", doi="10.test/shared")
             self.assertEqual(CanonicalWork.objects.filter(kind="PUBLICATION", doi="10.test/shared").count(), 1)
             self.assertEqual(WorkClaim.objects.filter(work=work).count(), 2)
+            self.assertTrue(all(p.reporting_period is not None for p in Publication.objects.filter(doi="10.test/shared")))
 
     def test_duplicate_grant_numbers_become_one_canonical_work_with_two_claims(self):
         emp1 = Employee.objects.get(user__email="faculty1@north.test")
@@ -71,3 +72,51 @@ class CanonicalDatapoolTest(TestCase):
         q.refresh_from_db()
         self.assertEqual(q.status, ProfileVerificationStatus.SUPERSEDED)
         self.assertEqual(str(q.superseded_by_id), r.data["id"])
+
+
+    def test_semantic_metric_engine_counts_verified_publications(self):
+        from apps.datapool.engine import metric_value, run_template
+        from apps.datapool.models import Metric, ReportTemplate
+        emp = Employee.objects.get(user__email="faculty1@north.test")
+        metric = Metric.all_objects.get(tenant=emp.tenant, code="verified_publication_count")
+        expected = Publication.all_objects.filter(tenant=emp.tenant, status="VERIFIED").count()
+        self.assertEqual(metric_value(metric, emp.tenant), expected)
+        tpl = ReportTemplate.all_objects.get(tenant=emp.tenant, code="ORIC_RESEARCH_SUMMARY")
+        result = run_template(tpl, emp.tenant)
+        self.assertEqual(result["sections"][0]["metrics"]["publications"], expected)
+        self.assertIn("grants", result["sections"][0]["metrics"])
+
+
+    def test_report_run_executes_and_downloads_private_artifact(self):
+        from django.contrib.auth import get_user_model
+        from apps.datapool.models import ReportRun, ReportTemplate
+        emp = Employee.objects.get(user__email="faculty1@north.test")
+        user = get_user_model().objects.get(email="oric@north.test")
+        tpl = ReportTemplate.all_objects.get(tenant=emp.tenant, code="ORIC_RESEARCH_SUMMARY")
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+        r = c.post("/api/v1/datapool/runs/", {"template": str(tpl.pk)}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        run = ReportRun.all_objects.get(pk=r.data["id"])
+        self.assertEqual(run.status, "DONE", run.error)
+        self.assertTrue(run.artifact)
+        self.assertEqual(len(run.artifact_sha256), 64)
+        r = c.get(f"/api/v1/datapool/runs/{run.pk}/download/")
+        self.assertEqual(r.status_code, 200)
+
+
+    def test_quality_readiness_detects_missing_verified_evidence(self):
+        from django.contrib.auth import get_user_model
+        emp = Employee.objects.get(user__email="faculty1@north.test")
+        with tenant_context(emp.tenant):
+            Publication.objects.create(employee=emp, title="No Evidence Quality Test", year=2026,
+                                       status="VERIFIED", evidence_url="")
+        user = get_user_model().objects.get(email="oric@north.test")
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+        r = c.get("/api/v1/datapool/quality/")
+        self.assertEqual(r.status_code, 200, r.content)
+        matches = [x for x in r.data["rows"] if x["rule"] == "publication_evidence_required"]
+        self.assertTrue(matches)
+        self.assertGreaterEqual(r.data["blockers"], 1)
+        self.assertLess(r.data["readiness"], 100)

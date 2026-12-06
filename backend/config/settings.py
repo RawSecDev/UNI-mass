@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "apps.forms",
     "apps.sar",
     "apps.oric",
+    "apps.datapool",
     "apps.notifications",
     "apps.workspace",
 ]

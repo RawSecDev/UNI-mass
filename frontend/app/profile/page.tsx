@@ -31,7 +31,7 @@ export default function Profile() {
   const [requests, setRequests] = useState<any[]>([]);
   const [edit, setEdit] = useState<Record<string, string>>({ personal_email: "", cell: "" });
   const [cr, setCr] = useState({ field: "full_name", new_value: "", reason: "" });
-  const [q, setQ] = useState({ degree: "", field: "", institute: "", year: "" });
+  const [q, setQ] = useState({ degree: "", degree_type: "", field: "", institute: "", year: "" });
   const [x, setX] = useState({ organization: "", post: "", from_date: "", to_date: "" });
   const [msg, setMsg] = useState("");
 
@@ -93,9 +93,25 @@ export default function Profile() {
   };
 
   const delRow = async (kind: "qualifications" | "experiences", id: number) => {
-    await api(`/v1/people/employees/me/${kind}`, { method: "DELETE", body: JSON.stringify({ id }) });
-    load();
+    setMsg("");
+    try {
+      await api(`/v1/people/employees/me/${kind}`, { method: "DELETE", body: JSON.stringify({ id }) });
+      load();
+    } catch (e: any) { setMsg(e.message || "Delete failed."); }
   };
+
+  const claimRow = async (kind: "qualifications" | "experiences", id: number) => {
+    setMsg("");
+    try {
+      await api(`/v1/people/profile-records/${kind}/${id}/`, { method: "POST", body: JSON.stringify({ action: "claim" }) });
+      setMsg("Submitted for HR verification.");
+      load();
+    } catch (e: any) { setMsg(e.message || "Submit failed."); }
+  };
+
+  const rowStatus = (r: any) => (
+    <span className="um-status" style={{ fontSize: 11 }}>{r.status ?? "DRAFT"}</span>
+  );
 
   return (
     <>
@@ -157,17 +173,26 @@ export default function Profile() {
                 {(emp.qualifications ?? []).map((r: any) => (
                   <div key={r.id} className="um-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
                     <span style={{ flex: 1 }}>{r.degree}{r.institute ? ` — ${r.institute}` : ""}{r.year ? ` (${r.year})` : ""}</span>
-                    <button className="um-button um-button-secondary" onClick={() => delRow("qualifications", r.id)}>×</button>
+                    {rowStatus(r)}
+                    {["DRAFT", "REJECTED", "QUERIED", undefined].includes(r.status) && (
+                      <button className="um-button um-button-accent um-btn--compact" onClick={() => claimRow("qualifications", r.id)}>Submit</button>
+                    )}
+                    {["DRAFT", "REJECTED", "QUERIED", undefined].includes(r.status) && (
+                      <button className="um-button um-button-secondary" onClick={() => delRow("qualifications", r.id)}>×</button>
+                    )}
                   </div>
                 ))}
                 <div className="um-grid um-grid-2">
                   <input className="um-input" placeholder="Degree" value={q.degree} onChange={(e) => setQ({ ...q, degree: e.target.value })} />
+                  <select className="um-input" value={q.degree_type} onChange={(e) => setQ({ ...q, degree_type: e.target.value })}>
+                    <option value="">Degree type</option><option value="BS">BS</option><option value="MS">MS</option><option value="MPHIL">MPhil</option><option value="PHD">PhD</option><option value="POSTDOC">Postdoc</option>
+                  </select>
                   <input className="um-input" placeholder="Field" value={q.field} onChange={(e) => setQ({ ...q, field: e.target.value })} />
                   <input className="um-input" placeholder="Institute" value={q.institute} onChange={(e) => setQ({ ...q, institute: e.target.value })} />
                   <input className="um-input" placeholder="Year" value={q.year} onChange={(e) => setQ({ ...q, year: e.target.value })} />
                 </div>
                 <button className="um-button um-button-primary" style={{ marginTop: 10 }}
-                  onClick={() => addRow("qualifications", q, () => setQ({ degree: "", field: "", institute: "", year: "" }))}>
+                  onClick={() => addRow("qualifications", q, () => setQ({ degree: "", degree_type: "", field: "", institute: "", year: "" }))}>
                   Add qualification
                 </button>
               </>
@@ -177,7 +202,13 @@ export default function Profile() {
                 {(emp.experiences ?? []).map((r: any) => (
                   <div key={r.id} className="um-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
                     <span style={{ flex: 1 }}>{r.post} — {r.organization}{r.from_date ? ` (${r.from_date} → ${r.to_date ?? "present"})` : ""}</span>
-                    <button className="um-button um-button-secondary" onClick={() => delRow("experiences", r.id)}>×</button>
+                    {rowStatus(r)}
+                    {["DRAFT", "REJECTED", "QUERIED", undefined].includes(r.status) && (
+                      <button className="um-button um-button-accent um-btn--compact" onClick={() => claimRow("experiences", r.id)}>Submit</button>
+                    )}
+                    {["DRAFT", "REJECTED", "QUERIED", undefined].includes(r.status) && (
+                      <button className="um-button um-button-secondary" onClick={() => delRow("experiences", r.id)}>×</button>
+                    )}
                   </div>
                 ))}
                 <div className="um-grid um-grid-2">

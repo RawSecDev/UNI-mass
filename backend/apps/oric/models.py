@@ -26,9 +26,30 @@ class VerifiedActivity(TenantModel):
     verified_at = models.DateTimeField(null=True, blank=True)
     verifying_office = models.CharField(max_length=40, blank=True)  # ORIC / HOD / DEAN — routing
     verification_note = models.TextField(blank=True)
+    reporting_period = models.ForeignKey(
+        "core.ReportingPeriod", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="%(class)s_rows",
+        help_text="Canonical reporting window; integer year remains as legacy/backfill input.",
+    )
 
     class Meta:
         abstract = True
+
+    def _assign_default_reporting_period(self):
+        tenant_id = self.tenant_id
+        if tenant_id is None:
+            from apps.core.tenancy import get_current_tenant
+            current = get_current_tenant()
+            tenant_id = current.id if current is not None else None
+        if self.reporting_period_id or not getattr(self, "year", None) or not tenant_id:
+            return
+        from apps.core.models import ReportingPeriod
+        self.reporting_period = ReportingPeriod.all_objects.filter(
+            tenant_id=tenant_id, kind="CALENDAR_YEAR", start_date__year=self.year).first()
+
+    def save(self, *args, **kwargs):
+        self._assign_default_reporting_period()
+        super().save(*args, **kwargs)
 
 
 def canonical_identity(*parts):
