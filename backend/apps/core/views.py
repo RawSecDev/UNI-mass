@@ -100,7 +100,11 @@ class TenantWorkbookView(views.APIView):
         }.get(report)
         if not fn:
             return response.Response({"detail": "Unknown report."}, status=404)
-        return fn(tenant)
+        resp = fn(tenant)
+        from apps.audit.services import audit_file_output
+        audit_file_output(request, "TENANT_REPORT_EXPORT", "core.Report", report,
+                          resp.content, tenant=tenant, extra={"report": report, "tenant": tenant.code})
+        return resp
 
 
 class DashboardView(views.APIView):

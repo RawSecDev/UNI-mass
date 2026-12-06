@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import decorators, permissions, response, status, viewsets
@@ -74,7 +75,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         user = self.request.user
-        if self.action in ("list", "retrieve") and not _is_staff_or_registrar(user):
+        if self.action == "list" or (self.action == "retrieve" and not _is_staff_or_registrar(user)):
             return EmployeePublicSerializer
         return EmployeeSerializer
 
@@ -112,6 +113,10 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         """Development-friendly one-step provisioning: create/link a login and
         employee with minimal data. This is intentionally permissive for the
         current testing phase; tighten mandatory profile fields before production."""
+        if not settings.ALLOW_TEST_PROVISIONING:
+            return response.Response(
+                {"detail": "Flexible test provisioning is disabled. Use the strict invitation/HR provisioning flow."},
+                status=403)
         deny = self._deny_unless_staff()
         if deny:
             return deny
@@ -209,7 +214,12 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         if output not in ("html", "pdf", "docx"):
             return response.Response({"detail": "output must be html, pdf or docx."}, status=400)
         from apps.core.reporting import faculty_cv_output_response
-        return faculty_cv_output_response(employee, cv_format, output)
+        resp = faculty_cv_output_response(employee, cv_format, output)
+        from apps.audit.services import audit_file_output
+        audit_file_output(request, "CV_GENERATE", "people.Employee", employee.pk,
+                          resp.content, tenant=employee.tenant,
+                          extra={"cv_format": cv_format, "output": output, "subject": "self"})
+        return resp
 
     @decorators.action(detail=False, methods=["post", "delete"], url_path="me/qualifications")
     def my_qualifications(self, request):

@@ -156,8 +156,11 @@ export default function Events() {
                       )}
                     </td>
                     <td>
-                      {["DRAFT", "REJECTED"].includes(r.status) && (
-                        <button className="um-button um-button-accent um-btn--compact" onClick={() => call(r.id, "submit")}>Submit</button>
+                      {["DRAFT", "REJECTED", "QUERIED"].includes(r.status) && (
+                        <button className="um-button um-button-accent um-btn--compact" onClick={() => call(r.id, "submit")}>{r.status === "QUERIED" ? "Resubmit" : "Submit"}</button>
+                      )}
+                      {["CLAIMED", "VERIFIED"].includes(r.status) && (
+                        <span className="um-muted" style={{ fontSize: 11 }}>Locked — office must query/reject first</span>
                       )}
                     </td>
                   </tr>

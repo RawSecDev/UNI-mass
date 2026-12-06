@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from apps.accounts.views import ThrottledTokenObtainPairView, ThrottledTokenRefreshView
+from apps.accounts.views import LogoutView, ThrottledTokenObtainPairView, ThrottledTokenRefreshView
 
 
 def health(request):
@@ -12,14 +12,14 @@ def health(request):
 urlpatterns = [
     path("", health),
     path("health/", health, name="health"),
-    # sysadmin first so reverse() generates /sysadmin/* URLs — those stay on
-    # the app domain via the frontend proxy (site /admin is the app's own page).
+    # Django admin lives only under /sysadmin so it never collides with the
+    # application's own /admin frontend route or duplicate admin namespaces.
     path("sysadmin/", admin.site.urls),
-    path("admin/", admin.site.urls),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
     path("api/v1/auth/token/", ThrottledTokenObtainPairView.as_view(), name="token_obtain"),
     path("api/v1/auth/token/refresh/", ThrottledTokenRefreshView.as_view(), name="token_refresh"),
+    path("api/v1/auth/logout/", LogoutView.as_view(), name="logout"),
     path("api/v1/accounts/", include("apps.accounts.urls")),
     path("api/v1/org/", include("apps.org.urls")),
     path("api/v1/people/", include("apps.people.urls")),

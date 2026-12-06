@@ -16,24 +16,73 @@ ALLOWED_MIME = {
 }
 
 
+def sniff_upload_type(blob):
+    """Small magic-byte classifier for the allow-listed formats. Client-supplied
+    Content-Type is metadata, not proof."""
+    pos = blob.tell() if hasattr(blob, "tell") else None
+    head = blob.read(520)
+    if pos is not None and hasattr(blob, "seek"):
+        blob.seek(pos)
+    if head.startswith(b"%PDF-"):
+        return "application/pdf"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+        return "image/webp"
+    if head.startswith(b"PK\x03\x04"):
+        return "application/zip-or-ooxml"
+    if head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        return "application/ole"
+    if b"\x00" not in head:
+        try:
+            head.decode("utf-8")
+            return "text/plain"
+        except UnicodeDecodeError:
+            pass
+    return "application/octet-stream"
+
+
 def validate_upload(blob):
     """Shared size/type gate for every file-intake endpoint. Returns an
     error string or None."""
     if blob.size > MAX_UPLOAD_BYTES:
         return (f"File too large ({blob.size} bytes — "
                 f"max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
-    if blob.content_type and blob.content_type not in ALLOWED_MIME:
-        return f"File type '{blob.content_type}' is not allowed."
+    declared = blob.content_type or ""
+    if declared and declared not in ALLOWED_MIME:
+        return f"File type '{declared}' is not allowed."
+    sniffed = sniff_upload_type(blob)
+    compatible = (
+        sniffed == declared
+        or (sniffed == "application/zip-or-ooxml" and declared in {
+            "application/zip",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
+        or (sniffed == "application/ole" and declared in {"application/msword", "application/vnd.ms-excel"})
+        or (sniffed == "text/plain" and declared in {"text/plain", "text/csv"})
+    )
+    if declared and not compatible:
+        return f"File content does not match declared type '{declared}'."
+    if not declared and sniffed == "application/octet-stream":
+        return "Could not determine a safe file type."
     return None
 
 
+def _tenant_admin(user):
+    """Business tenant administration — deliberately separate from Django is_staff."""
+    return user.roles.filter(role__in=("ADMIN", "REGISTRAR")).exists()
+
+
 def _can_view(user, ev_file):
-    """Private file ACL: owner, staff, ORIC office (linked institutional
-    evidence only), or an authority holding a task on the linked SAR."""
-    if user.is_staff or ev_file.owner_id == user.id:
+    """Private file ACL: owner, tenant admin/registrar, ORIC office (ORIC-linked
+    institutional evidence only), or an authority holding a task on the linked SAR."""
+    if _tenant_admin(user) or ev_file.owner_id == user.id:
         return True
     if user.roles.filter(role="ORIC").exists():
-        return ev_file.links.exists()
+        # ORIC verifies institutional activity records, not SAR-only personal evidence.
+        return ev_file.links.select_related("content_type").filter(content_type__app_label="oric").exists()
     from apps.workflow.models import TaskStatus, WorkflowTask
     for link in ev_file.links.select_related("content_type"):
         try:
@@ -56,7 +105,7 @@ class EvidenceFileViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = EvidenceFile.objects.prefetch_related("versions", "links")
-        if self.request.user.is_staff:
+        if _tenant_admin(self.request.user):
             return qs
         return qs.filter(owner=self.request.user)
 
@@ -106,7 +155,7 @@ class EvidenceFileViewSet(viewsets.ReadOnlyModelViewSet):
             record = ct.get_object_for_this_type(pk=object_id)
         except Exception:
             return response.Response({"detail": "Link target not found."}, status=400)
-        if not request.user.is_staff:
+        if not _tenant_admin(request.user):
             # caller may only link files to records they own
             sar = getattr(record, "sar", None)
             emp = getattr(sar if sar is not None else record, "employee", None)

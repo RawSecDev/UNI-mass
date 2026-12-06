@@ -10,6 +10,7 @@ from django.core.management.base import BaseCommand
 from django.db import connection
 
 from apps.core.models import TenantModel
+from apps.core.tenancy import TenantManager
 
 
 class Command(BaseCommand):
@@ -24,7 +25,8 @@ class Command(BaseCommand):
             return
         tables = []
         for model in apps.get_models():
-            if issubclass(model, TenantModel) and not model._meta.abstract:
+            tenant_managed = isinstance(getattr(model, "objects", None), TenantManager)
+            if (issubclass(model, TenantModel) or tenant_managed) and not model._meta.abstract:
                 tables.append((model._meta.db_table, model._meta.label))
         with connection.cursor() as cur:
             for table, label in sorted(set(tables)):

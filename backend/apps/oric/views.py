@@ -9,7 +9,7 @@ from .serializers import build_serializer
 
 
 def _is_oric(user):
-    return user.is_staff or user.roles.filter(role="ORIC").exists()
+    return user.roles.filter(role__in=("ORIC", "ADMIN")).exists()
 
 
 def _verifier_office(model):
@@ -24,7 +24,15 @@ def _verifier_office(model):
 
 def _can_verify(user, model):
     office = _verifier_office(model)
-    return user.is_staff or user.roles.filter(role=office).exists()
+    return user.roles.filter(role__in=(office, "ADMIN")).exists()
+
+
+def _csv_safe(value):
+    """Prevent spreadsheet formula injection when CSV is opened in Excel/Calc."""
+    if value is None:
+        return ""
+    text = str(value)
+    return "'" + text if text.startswith(("=", "+", "-", "@")) else text
 
 
 def _audit(request, action, obj, after):
@@ -71,6 +79,22 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if employee is None:
             raise ValidationError({"detail": "No employee record is linked to your account — ORIC records are filed under a faculty/staff profile."})
         serializer.save(employee=employee)
+
+    EDITABLE = (VerificationStatus.DRAFT, VerificationStatus.REJECTED, VerificationStatus.QUERIED)
+
+    def _locked(self, obj):
+        if obj.status not in self.EDITABLE:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied(
+                f"{obj.get_status_display()} records are locked — the verifying office must query or reject them first.")
+
+    def perform_update(self, serializer):
+        self._locked(serializer.instance)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._locked(instance)
+        instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
@@ -229,8 +253,11 @@ class ActivityViewSet(viewsets.ModelViewSet):
         for obj in rows:
             emp = getattr(obj, "employee", None)
             w.writerow(
-                [getattr(emp, "p_no", ""), getattr(emp, "full_name", "")]
-                + [getattr(obj, f, "") for f in fields])
+                [_csv_safe(getattr(emp, "p_no", "")), _csv_safe(getattr(emp, "full_name", ""))]
+                + [_csv_safe(getattr(obj, f, "")) for f in fields])
+        from apps.audit.services import audit_file_output
+        audit_file_output(request, "ORIC_CSV_EXPORT", self.model._meta.label, "",
+                          resp.content, extra={"rows": len(rows), "register": self.model._meta.model_name})
         return resp
 
     @decorators.action(detail=True, methods=["post"])
@@ -243,6 +270,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if not reason:
             return response.Response({"detail": "Rejection requires a reason."}, status=400)
         obj = self.get_object()
+        if obj.status != VerificationStatus.CLAIMED:
+            return response.Response({"detail": "Only claimed records can be rejected."}, status=400)
         obj.status = VerificationStatus.REJECTED
         obj.rejection_reason = reason
         obj.save(update_fields=["status", "rejection_reason"])

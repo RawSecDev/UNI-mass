@@ -137,7 +137,7 @@ export default function Oric() {
                     </td>
                     <td>
                       <span style={{ display: "inline-flex", gap: 6 }}>
-                        {!officer && ["DRAFT", "REJECTED"].includes(r.status) && (
+                        {!officer && ["DRAFT", "REJECTED", "QUERIED"].includes(r.status) && (
                           <button className="um-button um-button-accent um-btn--compact" onClick={() => call(r.id, "submit")}>Submit</button>
                         )}
                         {officer && r.status === "CLAIMED" && (

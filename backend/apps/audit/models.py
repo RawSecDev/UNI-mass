@@ -47,8 +47,15 @@ class AuditEntry(TenantModel):
         return hashlib.sha256(payload.encode()).hexdigest()
 
     def save(self, *args, **kwargs):
-        if not self.entry_hash:
-            last = AuditEntry.objects.order_by("-created_at").last()
-            self.prev_hash = last.entry_hash if last else ""
-            self.entry_hash = self.compute_hash()
-        super().save(*args, **kwargs)
+        from django.db import connection, transaction
+        # Concurrent writers must not read the same chain tip. PostgreSQL uses a
+        # transaction-scoped advisory lock; SQLite tests are effectively serial.
+        with transaction.atomic():
+            if not self.entry_hash:
+                if connection.vendor == "postgresql":
+                    with connection.cursor() as cur:
+                        cur.execute("SELECT pg_advisory_xact_lock(hashtext('unimass_audit_chain'))")
+                last = AuditEntry.all_objects.order_by("-created_at", "-pk").first()
+                self.prev_hash = last.entry_hash if last else ""
+                self.entry_hash = self.compute_hash()
+            super().save(*args, **kwargs)

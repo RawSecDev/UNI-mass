@@ -6,6 +6,8 @@ from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.serializers import TokenBlacklistSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.audit.services import log
@@ -63,12 +65,68 @@ class AttendanceListView(APIView):
         return Response(AttendanceSerializer(recs, many=True).data)
 
 
+def _set_token_cookies(resp, data):
+    """Store JWTs in HttpOnly cookies. JavaScript keeps only the access token in
+    memory for Bearer writes; the refresh token is never exposed to frontend code."""
+    secure = settings.AUTH_COOKIE_SECURE
+    access_age = int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds())
+    refresh_age = int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds())
+    if data.get("access"):
+        resp.set_cookie("unimass_access", data["access"], max_age=access_age,
+                        httponly=True, secure=secure, samesite="Strict", path="/")
+    if data.get("refresh"):
+        resp.set_cookie("unimass_refresh", data["refresh"], max_age=refresh_age,
+                        httponly=True, secure=secure, samesite="Strict", path="/")
+
+
 class ThrottledTokenObtainPairView(TokenObtainPairView):
     throttle_scope = "auth"
+
+    def post(self, request, *args, **kwargs):
+        resp = super().post(request, *args, **kwargs)
+        if resp.status_code == 200:
+            _set_token_cookies(resp, resp.data)
+            resp.data = {k: v for k, v in resp.data.items() if k != "refresh"}
+        return resp
 
 
 class ThrottledTokenRefreshView(TokenRefreshView):
     throttle_scope = "auth"
+
+    def post(self, request, *args, **kwargs):
+        data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
+        if not data.get("refresh"):
+            data["refresh"] = request.COOKIES.get("unimass_refresh", "")
+        if not data.get("refresh"):
+            return Response({"detail": "Refresh token required."}, status=status.HTTP_401_UNAUTHORIZED)
+        serializer = self.get_serializer(data=data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            raise InvalidToken(e.args[0]) from e
+        resp = Response({k: v for k, v in serializer.validated_data.items() if k != "refresh"},
+                        status=status.HTTP_200_OK)
+        _set_token_cookies(resp, serializer.validated_data)
+        return resp
+
+
+class LogoutView(APIView):
+    """Blacklist the current refresh token and clear HttpOnly auth cookies."""
+    permission_classes = []
+    authentication_classes = []
+
+    def post(self, request):
+        raw = request.COOKIES.get("unimass_refresh") or request.data.get("refresh")
+        if raw:
+            serializer = TokenBlacklistSerializer(data={"refresh": raw})
+            try:
+                serializer.is_valid(raise_exception=True)
+            except Exception:
+                pass  # already-expired/invalid refresh cookies are still cleared
+        resp = Response({"detail": "Logged out."})
+        resp.delete_cookie("unimass_access", path="/")
+        resp.delete_cookie("unimass_refresh", path="/")
+        return resp
 
 
 class ClaimStartView(APIView):

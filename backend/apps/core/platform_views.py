@@ -261,6 +261,10 @@ class TenantImpersonateView(views.APIView):
         token = AccessToken.for_user(target)
         token.set_exp(lifetime=timedelta(hours=2))
         token["impersonated_by"] = request.user.username
+        from apps.audit.services import log
+        log(request.user, "TENANT_IMPERSONATE", "accounts.User", target.pk,
+            after={"tenant": tenant.code, "as_user": target.email, "hours": 2},
+            ip=request.META.get("REMOTE_ADDR"))
         return Response({
             "access": str(token),
             "as_user": target.username, "as_email": target.email,
@@ -444,7 +448,11 @@ class PlatformHesExportView(views.APIView):
         if not tenant:
             return Response({"detail": "Valid tenant_id required."}, status=400)
         from .reporting import hes_xlsx_response
-        return hes_xlsx_response(tenant)
+        resp = hes_xlsx_response(tenant)
+        from apps.audit.services import audit_file_output
+        audit_file_output(request, "PLATFORM_REPORT_EXPORT", "core.Tenant", tenant.pk,
+                          resp.content, tenant=tenant, extra={"report": "hes", "tenant": tenant.code})
+        return resp
 
 
 class PlatformEmployeeCvView(views.APIView):
@@ -465,7 +473,12 @@ class PlatformEmployeeCvView(views.APIView):
         if output not in ("html", "pdf", "docx"):
             return Response({"detail": "output must be html, pdf or docx."}, status=400)
         from .reporting import faculty_cv_output_response
-        return faculty_cv_output_response(emp, cv_format, output)
+        resp = faculty_cv_output_response(emp, cv_format, output)
+        from apps.audit.services import audit_file_output
+        audit_file_output(request, "PLATFORM_CV_GENERATE", "people.Employee", emp.pk,
+                          resp.content, tenant=emp.tenant,
+                          extra={"cv_format": cv_format, "output": output, "subject": emp.p_no})
+        return resp
 
 
 class PlatformTenantWorkbookView(views.APIView):
@@ -488,7 +501,11 @@ class PlatformTenantWorkbookView(views.APIView):
         }.get(report)
         if not fn:
             return Response({"detail": "Unknown report."}, status=404)
-        return fn(tenant)
+        resp = fn(tenant)
+        from apps.audit.services import audit_file_output
+        audit_file_output(request, "PLATFORM_REPORT_EXPORT", "core.Tenant", tenant.pk,
+                          resp.content, tenant=tenant, extra={"report": report, "tenant": tenant.code})
+        return resp
 
 
 class PlatformTtsDossierView(views.APIView):
@@ -502,7 +519,11 @@ class PlatformTtsDossierView(views.APIView):
         if not emp:
             return Response({"detail": "Not found."}, status=404)
         from .reporting import tts_dossier_response
-        return tts_dossier_response(emp)
+        resp = tts_dossier_response(emp)
+        from apps.audit.services import audit_file_output
+        audit_file_output(request, "PLATFORM_TTS_GENERATE", "people.Employee", emp.pk,
+                          resp.content, tenant=emp.tenant, extra={"subject": emp.p_no})
+        return resp
 
 
 class PlatformReportSchedulesView(views.APIView):

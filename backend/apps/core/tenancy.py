@@ -125,21 +125,33 @@ class TenantMiddleware:
         # Session auth populates request.user here; JWT does not — DRF authenticates
         # inside the view, after middleware. Resolve the bearer token ourselves so
         # the tenant context exists for the whole request lifecycle.
-        if (user is None or not user.is_authenticated) and "HTTP_AUTHORIZATION" in request.META:
+        # Must mirror DRF's CookieJWTAuthentication exactly: a cookie-only GET that
+        # authenticates in the view but not here would run with no tenant filter.
+        if (user is None or not user.is_authenticated) and (
+                "HTTP_AUTHORIZATION" in request.META or "unimass_access" in request.COOKIES):
             try:
-                from rest_framework_simplejwt.authentication import JWTAuthentication
-                result = JWTAuthentication().authenticate(request)
+                from apps.core.auth import CookieJWTAuthentication
+                result = CookieJWTAuthentication().authenticate(request)
                 if result:
                     user = result[0]
             except Exception:
                 user = None
         if user is not None and getattr(user, "is_authenticated", False):
             tenant = getattr(user, "tenant", None)
-        if tenant is not None and not tenant.is_active:
+        if tenant is not None:
             from django.http import JsonResponse
-            return JsonResponse(
-                {"detail": "This university subscription is suspended — contact the platform owner."},
-                status=403)
+            from django.utils import timezone
+            inactive = not tenant.is_active or tenant.status == "SUSPENDED"
+            expired = tenant.status == "EXPIRED" or (
+                tenant.subscription_expires is not None and tenant.subscription_expires < timezone.now().date())
+            if inactive:
+                return JsonResponse(
+                    {"detail": "This university subscription is suspended — contact the platform owner."},
+                    status=403)
+            if expired and request.method not in ("GET", "HEAD", "OPTIONS"):
+                return JsonResponse(
+                    {"detail": "This university subscription has expired — read-only access only."},
+                    status=403)
         token = set_current_tenant(tenant)
         rls_active = False
         try:

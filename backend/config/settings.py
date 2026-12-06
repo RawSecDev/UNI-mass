@@ -24,6 +24,9 @@ def env_bool(key, default=False):
 
 SECRET_KEY = env("SECRET_KEY", "dev-insecure-secret-key-change-me")
 DEBUG = env("DEBUG", "1") == "1"
+# Development/testing convenience only. Defaults off automatically when DEBUG=0.
+ALLOW_TEST_PROVISIONING = env_bool("ALLOW_TEST_PROVISIONING", DEBUG)
+AUTH_COOKIE_SECURE = env_bool("AUTH_COOKIE_SECURE", not DEBUG)
 ALLOWED_HOSTS = env("ALLOWED_HOSTS", "*").split(",")
 
 
@@ -52,6 +55,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "django_filters",
     "apps.core",
@@ -173,7 +177,7 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": False,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 

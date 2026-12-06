@@ -1,6 +1,6 @@
 from django.db import models
 
-from apps.core.models import TimeStampedModel, TenantModel
+from apps.core.models import TimeStampedModel, TenantModel, TenantManager
 
 
 class VerificationStatus(models.TextChoices):
@@ -61,10 +61,25 @@ class Publication(VerifiedActivity):
 
 
 class PublicationAuthor(models.Model):
+    tenant = models.ForeignKey("core.Tenant", null=True, blank=True, on_delete=models.CASCADE, related_name="publicationauthors")
+    objects = TenantManager()
+    all_objects = models.Manager()
+
     publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="authors")
     name = models.CharField(max_length=200)
     position = models.PositiveIntegerField()
     is_corresponding = models.BooleanField(default=False)
+
+    def save(self, *args, **kwargs):
+        if self.tenant_id is None:
+            if self.publication_id and self.publication.tenant_id:
+                self.tenant = self.publication.tenant
+            else:
+                from apps.core.tenancy import get_current_tenant
+                current = get_current_tenant()
+                if current is not None:
+                    self.tenant = current
+        super().save(*args, **kwargs)
 
 
 class ResearchGrant(VerifiedActivity):
