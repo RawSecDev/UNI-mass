@@ -25,3 +25,6 @@ SalarySlip_*.pdf
 *.docx
 .vercel
 .env*
+
+# database dumps may contain tenant/personal data
+backups/
