@@ -99,6 +99,9 @@ export function Sidenav() {
       </nav>
       <div className="um-sidenav-bottom" aria-label="Account utilities">
         <div className="um-sidenav-quick">
+          <Link className={`um-userchip um-sidenav-settings${pathname.startsWith("/settings") ? " um-active" : ""}`} href="/settings" title="Settings" aria-label="Settings">
+            <span aria-hidden="true">⚙</span>
+          </Link>
           <ThemeSwitch dropUp />
           <NotificationBell dropUp />
         </div>

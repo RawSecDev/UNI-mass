@@ -129,6 +129,72 @@ class LogoutView(APIView):
         return resp
 
 
+class SessionsView(APIView):
+    """List outstanding refresh-token sessions for the signed-in user."""
+
+    def get(self, request):
+        from rest_framework_simplejwt.exceptions import TokenError
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+        from rest_framework_simplejwt.tokens import RefreshToken
+        current_jti = None
+        raw = request.COOKIES.get("unimass_refresh")
+        if raw:
+            try:
+                current_jti = RefreshToken(raw)["jti"]
+            except (TokenError, KeyError):
+                current_jti = None
+        rows = []
+        for token in OutstandingToken.objects.filter(user=request.user, blacklistedtoken__isnull=True, expires_at__gt=timezone.now()).order_by("-created_at")[:20]:
+            rows.append({
+                "id": token.id,
+                "created_at": token.created_at,
+                "expires_at": token.expires_at,
+                "current": token.jti == current_jti,
+            })
+        return Response({"results": rows, "count": len(rows)})
+
+
+class RevokeAllSessionsView(APIView):
+    """Sign out every browser/device by blacklisting all outstanding refresh tokens."""
+    throttle_scope = "auth"
+
+    def post(self, request):
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+        count = 0
+        for token in OutstandingToken.objects.filter(user=request.user):
+            _, created = BlacklistedToken.objects.get_or_create(token=token)
+            count += int(created)
+        log(request.user, "SESSIONS_REVOKED", "accounts.User", request.user.pk, after={"count": count})
+        resp = Response({"detail": "All sessions signed out.", "count": count})
+        resp.delete_cookie("unimass_access", path="/")
+        resp.delete_cookie("unimass_refresh", path="/")
+        return resp
+
+
+class ChangePasswordView(APIView):
+    """Change the current user's password and revoke existing refresh sessions."""
+    throttle_scope = "auth"
+
+    def post(self, request):
+        current = request.data.get("current_password") or ""
+        new = request.data.get("new_password") or ""
+        if not request.user.check_password(current):
+            return Response({"detail": "Current password is incorrect."}, status=400)
+        if len(new) < 8:
+            return Response({"detail": "New password must be at least 8 characters."}, status=400)
+        if new == current:
+            return Response({"detail": "New password must be different from the current password."}, status=400)
+        request.user.set_password(new)
+        request.user.save(update_fields=["password"])
+        # Password changes invalidate every outstanding refresh token, including
+        # the current browser session. The user signs in again with the new secret.
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+        for token in OutstandingToken.objects.filter(user=request.user):
+            BlacklistedToken.objects.get_or_create(token=token)
+        log(request.user, "PASSWORD_CHANGE", "accounts.User", request.user.pk, after={"sessions_revoked": True})
+        return Response({"detail": "Password changed. Please sign in again."})
+
+
 class ClaimStartView(APIView):
     """Step 1: match master employee record, send OTP."""
     permission_classes = [permissions.AllowAny]

@@ -158,3 +158,137 @@ class DashboardView(views.APIView):
             "duplicate_warnings": _duplicate_warnings(user, employee),
             "has_employee": employee is not None,
         })
+
+
+DEFAULT_TENANT_SETTINGS = {
+    "branding": {
+        "portal_title": "UNI-MASS",
+        "primary_color": "#ffae00",
+        "footer_note": "University Management, Appraisal & Services Suite",
+    },
+    "security": {
+        "require_evidence_for_verification": True,
+        "strict_profile_verification": True,
+        "allow_test_provisioning": False,
+    },
+    "reports": {
+        "default_period_kind": "ACADEMIC_YEAR",
+        "show_quality_warnings": True,
+    },
+}
+
+
+def _tenant_settings_key(tenant):
+    return f"tenant-settings:{tenant.code}"
+
+
+def _settings_for(tenant):
+    from .models import TenantSetting
+    row, _ = TenantSetting.objects.get_or_create(key=_tenant_settings_key(tenant), defaults={"value": {}})
+    merged = {k: dict(v) for k, v in DEFAULT_TENANT_SETTINGS.items()}
+    for group, values in (row.value or {}).items():
+        if group in merged and isinstance(values, dict):
+            merged[group].update({k: v for k, v in values.items() if k in merged[group]})
+    return row, merged
+
+
+def _tenant_admin(user):
+    return user.roles.filter(role__in=("ADMIN", "REGISTRAR")).exists()
+
+
+class TenantAdminSettingsView(views.APIView):
+    """Tenant-owned operational configuration exposed in the settings UI."""
+
+    def _tenant(self, request):
+        from apps.core.tenancy import get_current_tenant
+        tenant = get_current_tenant() or getattr(request.user, "tenant", None)
+        if tenant is None or not _tenant_admin(request.user):
+            return None
+        return tenant
+
+    def get(self, request):
+        tenant = self._tenant(request)
+        if tenant is None:
+            return response.Response({"detail": "Tenant ADMIN/REGISTRAR access required."}, status=403)
+        _, settings_data = _settings_for(tenant)
+        from apps.notifications.models import EmailTemplate
+        templates = EmailTemplate.objects.order_by("key")
+        return response.Response({
+            "tenant": {"name": tenant.name, "code": tenant.code, "contact_email": tenant.contact_email},
+            "settings": settings_data,
+            "email_templates": [
+                {"id": str(t.pk), "key": t.key, "subject": t.subject, "body": t.body}
+                for t in templates
+            ],
+        })
+
+    def patch(self, request):
+        tenant = self._tenant(request)
+        if tenant is None:
+            return response.Response({"detail": "Tenant ADMIN/REGISTRAR access required."}, status=403)
+        data = request.data or {}
+        changed = []
+        if "name" in data:
+            name = str(data.get("name") or "").strip()
+            if not name:
+                return response.Response({"detail": "Tenant name cannot be empty."}, status=400)
+            tenant.name = name
+            changed.append("name")
+        if "contact_email" in data:
+            tenant.contact_email = str(data.get("contact_email") or "").strip()
+            changed.append("contact_email")
+        if changed:
+            tenant.save(update_fields=changed)
+        if "settings" in data:
+            row, current = _settings_for(tenant)
+            incoming = data.get("settings") or {}
+            for group in DEFAULT_TENANT_SETTINGS:
+                values = incoming.get(group)
+                if not isinstance(values, dict):
+                    continue
+                for key, value in values.items():
+                    if key in DEFAULT_TENANT_SETTINGS[group]:
+                        current[group][key] = value
+            row.value = current
+            row.save(update_fields=["value"])
+        from apps.audit.services import log
+        log(request.user, "TENANT_SETTINGS_UPDATE", "core.Tenant", tenant.pk,
+            after={"tenant": tenant.code, "settings": bool(data.get("settings")), "tenant_fields": changed})
+        return self.get(request)
+
+
+class EmailTemplateSettingsView(views.APIView):
+    """Create/update tenant email templates used by notification workflows."""
+
+    def _authorized(self, request):
+        tenant = getattr(request.user, "tenant", None)
+        return tenant if tenant and _tenant_admin(request.user) else None
+
+    def post(self, request):
+        tenant = self._authorized(request)
+        if tenant is None:
+            return response.Response({"detail": "Tenant ADMIN/REGISTRAR access required."}, status=403)
+        key = str(request.data.get("key") or "").strip()
+        subject = str(request.data.get("subject") or "").strip()
+        body = str(request.data.get("body") or "").strip()
+        if not key or not subject or not body:
+            return response.Response({"detail": "key, subject and body are required."}, status=400)
+        from apps.notifications.models import EmailTemplate
+        tpl, created = EmailTemplate.objects.update_or_create(
+            key=key, defaults={"subject": subject, "body": body, "tenant": tenant})
+        return response.Response({"id": str(tpl.pk), "key": tpl.key, "subject": tpl.subject, "body": tpl.body},
+                                 status=201 if created else 200)
+
+    def patch(self, request, pk=None):
+        tenant = self._authorized(request)
+        if tenant is None:
+            return response.Response({"detail": "Tenant ADMIN/REGISTRAR access required."}, status=403)
+        from apps.notifications.models import EmailTemplate
+        tpl = EmailTemplate.objects.filter(pk=pk).first()
+        if not tpl:
+            return response.Response({"detail": "Template not found."}, status=404)
+        for field in ("subject", "body"):
+            if field in request.data:
+                setattr(tpl, field, str(request.data.get(field) or ""))
+        tpl.save(update_fields=["subject", "body"])
+        return response.Response({"id": str(tpl.pk), "key": tpl.key, "subject": tpl.subject, "body": tpl.body})

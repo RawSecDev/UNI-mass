@@ -8,10 +8,13 @@ from .platform_views import (
     PlatformSarDetailView, PlatformStaffDetailView, PlatformStaffView,
     TenantDetailView, TenantImpersonateView, TenantInspectView, TenantListCreateView,
 )
-from .views import DashboardView, TenantWorkbookView
+from .views import DashboardView, EmailTemplateSettingsView, TenantAdminSettingsView, TenantWorkbookView
 
 urlpatterns = [
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("settings/tenant/", TenantAdminSettingsView.as_view(), name="tenant-admin-settings"),
+    path("settings/email-templates/", EmailTemplateSettingsView.as_view(), name="email-template-settings"),
+    path("settings/email-templates/<uuid:pk>/", EmailTemplateSettingsView.as_view(), name="email-template-detail"),
     path("reports/tenant/<str:report>/", TenantWorkbookView.as_view(), name="tenant-report-workbook"),
     path("platform/tenants/", TenantListCreateView.as_view(), name="tenant-list"),
     path("platform/tenants/<uuid:pk>/", TenantDetailView.as_view(), name="tenant-detail"),
