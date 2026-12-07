@@ -1131,7 +1131,15 @@ html[data-um-theme="dark"] .um-auth-page {
 	min-height: 100vh;
 	background:
 		linear-gradient(180deg, rgba(16, 20, 26, 0.42), rgba(16, 20, 26, 0.68)),
-		url("/abstract-dark-wave.webp") center / cover no-repeat;
+		url("/abstract-blue-wave.webp") center / cover no-repeat;
+}
+html[data-um-theme="dark"] .um-landing #quote {
+	max-width: none;
+	padding: 76px 24px;
+	background:
+		linear-gradient(180deg, var(--um-background-100) 0%, rgba(16, 20, 26, 0.52) 18%, rgba(16, 20, 26, 0.62) 78%, var(--um-background-100) 100%),
+		url("/abstract-mono-wave.webp") center / cover no-repeat;
+	border-block: 1px solid var(--um-border);
 }
 .um-portal-context {
 	display: contents;
