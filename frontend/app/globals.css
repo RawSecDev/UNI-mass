@@ -1133,6 +1133,19 @@ html[data-um-theme="dark"] .um-auth-page {
 		linear-gradient(180deg, rgba(16, 20, 26, 0.42), rgba(16, 20, 26, 0.68)),
 		url("/abstract-dark-wave.webp") center / cover no-repeat;
 }
+.um-portal-context {
+	display: contents;
+}
+html[data-um-theme="dark"] .um-portal-context .um-shell {
+	background-color: var(--um-background-100);
+	background-image:
+		linear-gradient(180deg, rgba(16, 20, 26, 0.64), rgba(16, 20, 26, 0.78)),
+		url("/abstract-dark-wave.webp");
+	background-position: center, center;
+	background-size: cover, cover;
+	background-repeat: no-repeat, no-repeat;
+	background-attachment: fixed, fixed;
+}
 .um-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
 .um-tab { padding: 7px 16px; border-radius: 8px; border: 1px solid var(--um-border); background: none; color: var(--um-text-dim); cursor: pointer; font-size: 14px; }
 .um-tab.um-active { background: var(--um-accent); color: #fff; border-color: var(--um-accent); }

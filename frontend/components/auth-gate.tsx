@@ -48,5 +48,5 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return <div className="um-portal-context">{children}</div>;
 }
