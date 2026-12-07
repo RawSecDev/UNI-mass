@@ -1310,3 +1310,29 @@ a {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(250%); }
 }
+
+.um-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 5px;
+  vertical-align: middle;
+}
+
+.um-lock-badge svg {
+  display: block;
+}
+
+.um-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

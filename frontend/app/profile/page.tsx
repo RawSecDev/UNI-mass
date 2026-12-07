@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
 import { CvActions } from "@/components/cv-actions";
+import { LockBadge } from "@/components/lock-badge";
 import { api } from "@/lib/api";
 
 // Bank/payroll fields (bank_*, vpf_no, ecr_no) removed per client request —
@@ -62,7 +63,7 @@ export default function Profile() {
 
   const ro = (label: string, value: any, master = false) => (
     <div className="um-field" key={label}>
-      <label>{label}{master && <span className="um-status" style={{ marginLeft: 8 }}>master</span>}</label>
+      <label>{label}{master && <span style={{ marginLeft: 8 }}><LockBadge /></span>}</label>
       <input className="um-input" defaultValue={value ?? ""} readOnly />
     </div>
   );
@@ -302,7 +303,7 @@ export default function Profile() {
           </Panel>
 
           <div>
-            <Panel title="Employment" badge={<span className="um-status">master record</span>} padded>
+            <Panel title="Employment" badge={<LockBadge />} padded>
               {emp ? (
                 <>
                   {ro("Department / unit", emp.org_unit_name, true)}
