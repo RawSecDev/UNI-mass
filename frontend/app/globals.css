@@ -1248,3 +1248,65 @@ a {
 	color: var(--um-background-100);
 }
 .um-btn-primary:hover { background: var(--um-gray-900); border-color: transparent; color: var(--um-background-100); }
+
+/* Auth bootstrap: prevents protected portal HTML from flashing before session restore. */
+.um-authboot {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--um-accent) 16%, transparent), transparent 36%),
+    var(--um-bg, #0b1020);
+  color: var(--um-text, #f8fafc);
+}
+
+.um-authboot-card {
+  width: min(340px, calc(100vw - 48px));
+  padding: 30px 28px;
+  border: 1px solid color-mix(in srgb, var(--um-accent) 32%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--um-panel, #111827) 88%, transparent);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.28);
+  text-align: center;
+}
+
+.um-authboot-mark {
+  display: inline-block;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
+}
+
+.um-authboot-title {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-size: 15px;
+}
+
+.um-authboot-sub {
+  margin-top: 7px;
+  color: var(--um-muted, #94a3b8);
+  font-size: 13px;
+}
+
+.um-authboot-bar {
+  height: 4px;
+  margin-top: 20px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--um-muted, #94a3b8) 20%, transparent);
+}
+
+.um-authboot-bar span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--um-accent);
+  animation: um-authboot-slide 1s ease-in-out infinite;
+}
+
+@keyframes um-authboot-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(250%); }
+}

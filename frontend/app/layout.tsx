@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AuthGate } from "@/components/auth-gate";
 import { ThemeScript } from "@/components/theme";
 import { Sidenav } from "@/components/sidenav";
 import { Topbar } from "@/components/topbar";
@@ -15,13 +16,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-um-theme="dark" suppressHydrationWarning>
       <body>
         <ThemeScript />
-        <div className="um-shell">
-          <Sidenav />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Topbar />
-            {children}
+        <AuthGate>
+          <div className="um-shell">
+            <Sidenav />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Topbar />
+              {children}
+            </div>
           </div>
-        </div>
+        </AuthGate>
       </body>
     </html>
   );

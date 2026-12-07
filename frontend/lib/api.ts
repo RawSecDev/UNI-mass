@@ -58,6 +58,10 @@ async function ensureToken(): Promise<string | null> {
   return getToken() || await refresh();
 }
 
+export async function bootstrapAuth(): Promise<boolean> {
+  return Boolean(await ensureToken());
+}
+
 function redirectToLogin() {
   if (typeof window !== "undefined" &&
       !location.pathname.startsWith("/login") &&
