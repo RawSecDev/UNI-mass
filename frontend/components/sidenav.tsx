@@ -38,7 +38,7 @@ const PORTAL_ITEMS = [
   { href: "/sysadmin/", label: "API Admin", icon: "☁", raw: true },
 ];
 
-const HIDE_ON = ["/login", "/claim"];
+const HIDE_ON = ["/login", "/claim", "/landing"];
 
 export function Sidenav() {
   const pathname = usePathname();

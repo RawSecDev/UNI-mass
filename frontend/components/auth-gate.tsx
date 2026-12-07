@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { bootstrapAuth } from "@/lib/api";
 
-const PUBLIC_PREFIXES = ["/login", "/claim"];
+const PUBLIC_PREFIXES = ["/login", "/claim", "/landing"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));

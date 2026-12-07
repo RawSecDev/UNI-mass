@@ -23,7 +23,7 @@ export function Topbar() {
   const router = useRouter();
   const pathname = usePathname();
   // landing/login/claim render their own minimal chrome — no portal utilities
-  if (pathname.startsWith("/login") || pathname.startsWith("/claim")) return null;
+  if (pathname.startsWith("/login") || pathname.startsWith("/claim") || pathname.startsWith("/landing")) return null;
   const [user, setUser] = useState<any>(null);
   const [impersonating, setImpersonating] = useState(false);
   const [unread, setUnread] = useState(0);
