@@ -19,12 +19,18 @@ async function proxy(req: NextRequest) {
     if (!HOP.has(k.toLowerCase())) headers.set(k, v);
   });
 
+  // Buffer the body and set an explicit length. Streaming here makes undici use
+  // chunked transfer-encoding, which Django's WSGI dev server cannot parse; the
+  // POST then arrives empty and admin correctly reports "CSRF token missing".
+  const body = ["GET", "HEAD"].includes(req.method)
+    ? undefined
+    : Buffer.from(await req.arrayBuffer());
+  if (body) headers.set("content-length", String(body.byteLength));
+
   const res = await fetch(upstream, {
     method: req.method,
     headers,
-    body: ["GET", "HEAD"].includes(req.method) ? undefined : req.body,
-    // @ts-expect-error Node fetch requires duplex for streaming bodies
-    duplex: "half",
+    body,
     redirect: "manual",
     cache: "no-store",
   });
