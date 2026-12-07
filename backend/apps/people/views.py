@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework import decorators, permissions, response, status, views, viewsets
+from rest_framework import decorators, response, status, views, viewsets
 
 from apps.audit.services import log
 
@@ -155,13 +155,27 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return response.Response({"detail": "Existing login belongs to another tenant."}, status=409)
         user.p_no = p_no
         user.save(update_fields=["p_no"])
+        from apps.org.models import Faculty, OrgUnit
+        org_unit_id = request.data.get("org_unit") or None
+        faculty_id = request.data.get("faculty") or None
+        org_unit = None
+        if org_unit_id:
+            org_unit = OrgUnit.objects.filter(pk=org_unit_id).first()
+            if org_unit is None:
+                return response.Response({"detail": "Selected department/unit is invalid."}, status=400)
+            if org_unit.faculty_id:
+                if faculty_id and str(faculty_id) != str(org_unit.faculty_id):
+                    return response.Response({"detail": "Selected department/unit does not belong to the selected faculty."}, status=400)
+                faculty_id = org_unit.faculty_id
+        if faculty_id and not Faculty.objects.filter(pk=faculty_id).exists():
+            return response.Response({"detail": "Selected faculty is invalid."}, status=400)
         employee = Employee.objects.create(
             user=user, p_no=p_no, full_name=full_name,
             designation=request.data.get("designation") or "LECTURER",
             appointment_type=request.data.get("appointment_type") or "BPS_REGULAR",
             bps_grade=request.data.get("bps_grade") or None,
-            org_unit_id=request.data.get("org_unit") or None,
-            faculty_id=request.data.get("faculty") or None,
+            org_unit=org_unit,
+            faculty_id=faculty_id,
             official_email=email,
             cell=request.data.get("cell", ""),
         )

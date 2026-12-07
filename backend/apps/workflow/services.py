@@ -6,8 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.utils import timezone
 
-from apps.accounts.models import Role
-from apps.org.models import AuthorityAssignment, Delegation, PostKind
+from apps.org.models import AuthorityAssignment, Delegation
 
 from .models import (
     InstanceStatus, RoutingRule, StageAction, TaskStatus,
@@ -48,12 +47,17 @@ def resolve_assignees(stage, instance):
         qs = User.objects.filter(roles__role=stage.role).distinct()
         return list(qs) if stage.is_parallel else list(qs[:1])
     if stage.assignee_strategy == "AUTHORITY_OF_ORG":
-        holders = AuthorityAssignment.objects.filter(
-            post__kind=stage.post_kind, post__org_unit=employee.org_unit,
-            end_date__isnull=True,
-        ).select_related("user")
-        users = [a.user for a in holders]
-        return users if stage.is_parallel else users[:1]
+        unit = employee.org_unit
+        while unit is not None:
+            holders = AuthorityAssignment.objects.filter(
+                post__kind=stage.post_kind, post__org_unit=unit,
+                end_date__isnull=True,
+            ).select_related("user")
+            users = [a.user for a in holders]
+            if users:
+                return users if stage.is_parallel else users[:1]
+            unit = unit.parent
+        return []
     if stage.assignee_strategy == "AUTHORITY_OF_FACULTY":
         holders = AuthorityAssignment.objects.filter(
             post__kind=stage.post_kind, post__org_unit__faculty=employee.faculty,
@@ -206,7 +210,7 @@ def act(task, actor, action, comment="", payload=None, ip=None):
     if task.status != TaskStatus.PENDING:
         raise ValueError("Task already acted on.")
     # cycle deadline gate (SAR subjects only)
-    sar = instance_subject = task.instance.subject
+    sar = task.instance.subject
     if task.instance.definition.doc_type == "SAR" and sar is not None:
         dl = sar.cycle.deadlines.filter(stage_key=task.stage.key).first()
         if dl and timezone.now().date() > dl.due_date and not dl.allow_late:

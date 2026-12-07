@@ -18,7 +18,17 @@ type Employee = {
   is_active: boolean;
 };
 
-type OrgOption = { id: string; name: string; code?: string; faculty?: string | null };
+type OrgOption = {
+  id: string;
+  name: string;
+  code?: string;
+  faculty?: string | null;
+  faculty_name?: string | null;
+  parent?: string | null;
+  parent_name?: string | null;
+  kind?: string;
+  kind_display?: string;
+};
 
 const ROLES = [
   ["FACULTY", "Faculty / Staff"],
@@ -91,11 +101,12 @@ export default function Directory() {
 
   useEffect(() => {
     Promise.all([
-      api<any>("/v1/org/faculties/?page_size=100").catch(() => []),
-      api<any>("/v1/org/units/?page_size=100").catch(() => []),
+      api<any>("/v1/org/faculties/?page_size=200").catch(() => []),
+      api<any>("/v1/org/units/?page_size=200").catch(() => []),
     ]).then(([f, u]) => {
-      setFaculties(resultsOf<OrgOption>(f));
-      setUnits(resultsOf<OrgOption>(u));
+      const byName = (a: OrgOption, b: OrgOption) => a.name.localeCompare(b.name);
+      setFaculties(resultsOf<OrgOption>(f).sort(byName));
+      setUnits(resultsOf<OrgOption>(u).sort(byName));
     });
   }, []);
 
@@ -104,10 +115,29 @@ export default function Directory() {
     return units.filter((u) => !u.faculty || u.faculty === form.faculty);
   }, [units, form.faculty]);
 
+  const groupedUnits = useMemo(() => {
+    const groups = new Map<string, OrgOption[]>();
+    for (const unit of visibleUnits) {
+      const label = unit.faculty_name || "University-wide offices, centres & colleges";
+      groups.set(label, [...(groups.get(label) || []), unit]);
+    }
+    return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [visibleUnits]);
+
+  function unitLabel(unit: OrgOption) {
+    const kind = unit.kind_display ? ` (${unit.kind_display})` : "";
+    const name = unit.parent_name ? `${unit.parent_name} → ${unit.name}` : unit.name;
+    return `${name}${kind}`;
+  }
+
   function update(key: string, value: string) {
     setForm((current: any) => {
       const next = { ...current, [key]: value };
       if (key === "faculty") next.org_unit = "";
+      if (key === "org_unit") {
+        const selected = units.find((unit) => unit.id === value);
+        if (selected?.faculty) next.faculty = selected.faculty;
+      }
       return next;
     });
   }
@@ -242,7 +272,11 @@ export default function Directory() {
                   <label>Department / unit</label>
                   <select className="um-select" value={form.org_unit} onChange={(e) => update("org_unit", e.target.value)}>
                     <option value="">Unassigned</option>
-                    {visibleUnits.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                    {groupedUnits.map(([group, groupUnits]) => (
+                      <optgroup key={group} label={group}>
+                        {groupUnits.map((u) => <option key={u.id} value={u.id}>{unitLabel(u)}</option>)}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
                 <div className="um-field um-test-account-action">

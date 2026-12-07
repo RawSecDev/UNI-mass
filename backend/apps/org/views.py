@@ -36,14 +36,14 @@ class CampusViewSet(viewsets.ModelViewSet):
 
 class FacultyViewSet(viewsets.ModelViewSet):
     permission_classes = [OrgConfigPermission]
-    queryset = Faculty.objects.select_related("campus")
+    queryset = Faculty.objects.select_related("campus").order_by("name")
     serializer_class = FacultySerializer
     search_fields = ("name", "code")
 
 
 class OrgUnitViewSet(viewsets.ModelViewSet):
     permission_classes = [OrgConfigPermission]
-    queryset = OrgUnit.objects.select_related("faculty", "parent")
+    queryset = OrgUnit.objects.select_related("faculty", "parent").order_by("faculty__name", "parent__name", "name")
     serializer_class = OrgUnitSerializer
     search_fields = ("name", "code")
     filterset_fields = ("kind", "faculty", "is_constituent")

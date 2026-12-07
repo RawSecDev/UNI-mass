@@ -91,6 +91,27 @@ class SettingsApiTest(TestCase):
         role = UserRole.objects.get(user__email="quick.hod@north.test", role="HOD")
         self.assertEqual(role.scope, Scope.DEPARTMENT)
 
+    def test_test_account_infers_faculty_from_selected_hierarchy_unit(self):
+        from apps.org.models import OrgUnit
+        unit = OrgUnit.objects.get(code="NIFSAT-GRAIN")
+        c, _ = self.client_for("admin@north.test")
+        r = c.post("/api/v1/people/employees/create_with_account", {
+            "full_name": "Quick Grain Scientist",
+            "email": "quick.grain@north.test",
+            "role": "FACULTY",
+            "org_unit": str(unit.pk),
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(str(r.data["faculty"]), str(unit.faculty_id))
+        sciences_faculty_id = str(OrgUnit.objects.get(code="CS").faculty_id)
+        mismatch = c.post("/api/v1/people/employees/create_with_account", {
+            "full_name": "Mismatch Test",
+            "email": "quick.mismatch@north.test",
+            "org_unit": str(unit.pk),
+            "faculty": sciences_faculty_id,
+        }, format="json")
+        self.assertEqual(mismatch.status_code, 400)
+
     def test_faculty_cannot_access_tenant_admin_settings(self):
         c, _ = self.client_for("faculty1@north.test")
         r = c.get("/api/v1/settings/tenant/")

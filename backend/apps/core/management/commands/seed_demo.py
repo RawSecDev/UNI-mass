@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand
 from apps.accounts.models import Role, Scope, UserRole
 from apps.core.models import Tenant
 from apps.core.tenancy import tenant_context
+from apps.org.uaf_hierarchy import seed_uaf_hierarchy
 from apps.forms.models import FormTemplate
 from apps.org.models import (
     AuthorityAssignment, Campus, Faculty, OrgUnit, OrgUnitKind, Post, PostKind,
@@ -32,6 +33,7 @@ class Command(BaseCommand):
         )
         with tenant_context(tenant):
             self._seed(tenant)
+            seed_uaf_hierarchy()
 
     def _seed(self, tenant):
         if not User.objects.filter(username="admin").exists():
@@ -51,7 +53,7 @@ class Command(BaseCommand):
         dept = OrgUnit.objects.create(
             name="Dept. of Demo Sciences", code="DS", kind=OrgUnitKind.DEPARTMENT, faculty=fac
         )
-        oric = OrgUnit.objects.create(
+        OrgUnit.objects.create(
             name="ORIC", code="ORIC", kind=OrgUnitKind.OFFICE, faculty=None
         )
 
@@ -134,11 +136,10 @@ class Command(BaseCommand):
     def _repair(self):
         """Idempotent fixes for DBs seeded before routing/status-hint fixes."""
         from apps.workflow.models import TaskStatus, WorkflowStage, WorkflowTask
-        from apps.workflow.services import _open_task, resolve_assignee
+        from apps.workflow.services import resolve_assignee
         from django.utils import timezone
 
         fac = Faculty.objects.filter(code="SCI").first()
-        dept = OrgUnit.objects.filter(code="DS").first()
         # dean post must sit under the faculty (AUTHORITY_OF_FACULTY resolution)
         dean_post = Post.objects.filter(kind=PostKind.DEAN).first()
         if fac and (dean_post and not dean_post.org_unit_id):

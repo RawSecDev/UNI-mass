@@ -13,7 +13,7 @@ from apps.people.models import Employee
 from apps.sar.models import CycleDeadline, EvaluationCycle, SAR
 from apps.workflow.models import (
     AssigneeStrategy, RoutingRule, StageAction, TaskStatus, WorkflowDefinition,
-    WorkflowStage, WorkflowTask,
+    WorkflowStage,
 )
 from apps.workflow.services import act, escalate_overdue, start_workflow
 from apps.notifications.models import Notification
@@ -80,6 +80,27 @@ class FlowTest(TestCase):
         task = inst.tasks.get()
         self.assertEqual(task.assignee, self.hod)
         self.assertEqual(task.stage.key, "hod_review")
+
+    def test_section_routes_to_parent_institute_director_when_section_post_vacant(self):
+        director = User.objects.create_user("director", "director@t.edu", "x12345678")
+        institute = OrgUnit.objects.create(
+            name="Institute", code="INST", kind="INSTITUTE", faculty=self.fac)
+        section = OrgUnit.objects.create(
+            name="Section", code="SECT", kind="DEPARTMENT", faculty=self.fac, parent=institute)
+        post = Post.objects.create(title="Director", kind=PostKind.HOD, org_unit=institute)
+        AuthorityAssignment.objects.create(user=director, post=post, start_date=date(2020, 1, 1))
+        emp_kwargs = dict(
+            p_no="T-SECT-1", full_name="Section Faculty", designation="LECTURER",
+            appointment_type="BPS_REGULAR", org_unit=section, faculty=self.fac,
+            official_email="section@t.edu", is_active=True,
+            date_of_birth=date(1985, 1, 1), cnic="1", cell="0300", bank_account="PK1")
+        emp = Employee.objects.create(user=self.faculty, **emp_kwargs)
+        from apps.people.models import Experience, Qualification
+        Qualification.objects.create(employee=emp, degree="PhD")
+        Experience.objects.create(employee=emp, organization="U", post="L")
+        sar = SAR.objects.create(cycle=self.cycle, employee=emp)
+        inst = start_workflow(sar, self.faculty)
+        self.assertEqual(inst.tasks.get().assignee, director)
 
     def test_act_advances_and_completes(self):
         _, sar = self._emp_sar()

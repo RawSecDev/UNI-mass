@@ -23,6 +23,8 @@ class FacultySerializer(serializers.ModelSerializer):
 
 class OrgUnitSerializer(serializers.ModelSerializer):
     faculty_name = serializers.CharField(source="faculty.name", read_only=True)
+    parent_name = serializers.CharField(source="parent.name", read_only=True)
+    kind_display = serializers.CharField(source="get_kind_display", read_only=True)
 
     class Meta:
         model = OrgUnit

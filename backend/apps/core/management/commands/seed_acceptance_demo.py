@@ -17,11 +17,12 @@ from apps.core.models import Tenant
 from apps.core.tenancy import tenant_context
 from apps.forms.models import FormTemplate
 from apps.org.models import (
-    AcademicProgram, AssessmentCriterionResult, AuthorityAssignment, Campus,
-    CorrectiveAction, Course, Faculty, OrgUnit, OrgUnitKind, Post, PostKind,
+    AcademicProgram, AssessmentCriterionResult, AuthorityAssignment,
+    CorrectiveAction, Course, Faculty, OrgUnit, Post, PostKind,
     ProgramEnrollment, ProgramLearningOutcome, ProgramSelfAssessment,
     TtsEligibilityRule,
 )
+from apps.org.uaf_hierarchy import seed_uaf_hierarchy
 from apps.oric.models import (
     Award, ConsultancyAgreement, CourseCLO, CourseFile, FacultyDevelopment,
     IndustryLinkage, InventionDisclosure, OutreachActivity, Patent,
@@ -85,6 +86,7 @@ class Command(BaseCommand):
 
     def _seed_tenant(self, tenant, domain):
         prefix = tenant.code.split("-")[0]
+        seed_uaf_hierarchy()
         if Employee.objects.filter(p_no=f"{prefix.upper()}-0001").exists():
             # Idempotent repair pass: earlier seeds did not populate row-level
             # evidence URLs, which are required for end-to-end SAR submission.
@@ -102,10 +104,9 @@ class Command(BaseCommand):
             self.stdout.write(f"{tenant.code}: already seeded ({repaired} evidence refs repaired)")
             return
 
-        campus = Campus.objects.create(name="Main Campus", code="MAIN", is_main=True)
-        fac = Faculty.objects.create(name="Faculty of Computing", code="FC", campus=campus)
-        dept = OrgUnit.objects.create(name="Department of Computer Science", code="CS", kind=OrgUnitKind.DEPARTMENT, faculty=fac)
-        dean_office = OrgUnit.objects.create(name="Dean Office Computing", code="DEAN-FC", kind=OrgUnitKind.OFFICE, faculty=fac)
+        fac = Faculty.objects.get(code="SCI")
+        dept = OrgUnit.objects.get(code="CS")
+        dean_office = OrgUnit.objects.get(code="DEAN-SCI")
 
         users = {}
         for key, uname, email, name, role, scope, staff in [
@@ -120,9 +121,13 @@ class Command(BaseCommand):
             self.role(u, role, scope, dept if role == Role.HOD else None)
             users[key] = u
 
-        p_hod = Post.objects.create(title="Chairperson Computer Science", kind=PostKind.HOD, org_unit=dept)
-        p_dean = Post.objects.create(title="Dean Faculty of Computing", kind=PostKind.DEAN, org_unit=dean_office)
-        p_vc = Post.objects.create(title="Vice Chancellor", kind=PostKind.VC)
+        p_hod, _ = Post.objects.get_or_create(
+            kind=PostKind.HOD, org_unit=dept,
+            defaults={"title": "Chairperson — Department of Computer Science"})
+        p_dean, _ = Post.objects.get_or_create(
+            kind=PostKind.DEAN, org_unit=dean_office,
+            defaults={"title": "Dean — Faculty of Sciences"})
+        p_vc, _ = Post.objects.get_or_create(kind=PostKind.VC, org_unit=None, defaults={"title": "Vice Chancellor"})
         AuthorityAssignment.objects.create(user=users["hod"], post=p_hod, start_date=date(2022, 1, 1))
         AuthorityAssignment.objects.create(user=users["dean"], post=p_dean, start_date=date(2022, 1, 1))
         AuthorityAssignment.objects.create(user=users["vc"], post=p_vc, start_date=date(2022, 1, 1))
