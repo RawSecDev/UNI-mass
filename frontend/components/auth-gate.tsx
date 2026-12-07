@@ -25,7 +25,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     bootstrapAuth().then((ok) => {
       if (!active) return;
       if (!ok) {
-        window.location.replace("/login");
+        window.location.replace(pathname === "/" ? "/landing" : "/login");
         return;
       }
       setReady(true);
