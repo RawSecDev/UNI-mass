@@ -74,6 +74,23 @@ class SettingsApiTest(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.data["subject"], "Updated subject")
 
+
+    def test_temporary_test_account_provisioning(self):
+        c, _ = self.client_for("admin@north.test")
+        r = c.post("/api/v1/people/employees/create_with_account", {
+            "full_name": "Quick Test HoD",
+            "email": "quick.hod@north.test",
+            "password": "Quick@12345",
+            "role": "HOD",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.data["temporary_testing_account"])
+        self.assertEqual(r.data["login"]["email"], "quick.hod@north.test")
+        self.assertEqual(r.data["login"]["password"], "Quick@12345")
+        from apps.accounts.models import Scope, UserRole
+        role = UserRole.objects.get(user__email="quick.hod@north.test", role="HOD")
+        self.assertEqual(role.scope, Scope.DEPARTMENT)
+
     def test_faculty_cannot_access_tenant_admin_settings(self):
         c, _ = self.client_for("faculty1@north.test")
         r = c.get("/api/v1/settings/tenant/")

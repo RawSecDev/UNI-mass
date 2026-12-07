@@ -125,6 +125,9 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         from apps.core.tenancy import get_current_tenant
         User = get_user_model()
         tenant = get_current_tenant()
+        if tenant is None:
+            return response.Response(
+                {"detail": "Test account provisioning must run inside a university tenant."}, status=400)
         full_name = (request.data.get("full_name") or "").strip()
         if not full_name:
             return response.Response({"detail": "full_name is required."}, status=400)
@@ -163,10 +166,32 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             cell=request.data.get("cell", ""),
         )
         role = request.data.get("role") or Role.FACULTY
+        # Tenant testing shortcut deliberately excludes PLATFORM_ADMIN: platform-owner
+        # accounts cross tenant boundaries and must stay in the owner provisioning flow.
+        if role == Role.PLATFORM_ADMIN:
+            return response.Response({"detail": "Platform-owner accounts cannot be created from tenant test provisioning."}, status=400)
+        scope_by_role = {
+            Role.HOD: Scope.DEPARTMENT,
+            Role.PRINCIPAL: Scope.CAMPUS,
+            Role.DEAN: Scope.FACULTY,
+            Role.ORIC: Scope.UNIVERSITY,
+            Role.VC: Scope.UNIVERSITY,
+            Role.REGISTRAR: Scope.UNIVERSITY,
+            Role.ADMIN: Scope.UNIVERSITY,
+            Role.AUDITOR: Scope.UNIVERSITY,
+            Role.GRIEVANCE: Scope.UNIVERSITY,
+        }
         if role in dict(Role.choices):
-            UserRole.objects.get_or_create(user=user, role=role, scope=Scope.SELF)
+            UserRole.objects.get_or_create(
+                user=user, role=role, org_unit=employee.org_unit,
+                defaults={"scope": scope_by_role.get(role, Scope.SELF), "tenant": tenant},
+            )
+        log(request.user, "TEST_ACCOUNT_PROVISIONED", "EMPLOYEE", employee.pk,
+            after={"email": email, "p_no": p_no, "role": role, "temporary": True},
+            ip=request.META.get("REMOTE_ADDR"), tenant=tenant)
         data = EmployeeSerializer(employee).data
         data["login"] = {"email": email, "username": user.username, "password": password}
+        data["temporary_testing_account"] = True
         return response.Response(data, status=201)
 
     @decorators.action(detail=False, methods=["get", "patch"])

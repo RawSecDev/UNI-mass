@@ -1626,3 +1626,82 @@ a {
 .um-session-box .um-button {
 	margin-top: 12px;
 }
+
+/* Temporary test-account provisioning workflow */
+.um-test-account-panel {
+	margin: 0 16px 16px;
+	padding: 16px;
+	border: 1px solid color-mix(in srgb, var(--um-amber-900, #d97706) 42%, var(--um-border));
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--um-amber-100, #fffbeb) 54%, var(--um-background-100));
+}
+
+.um-test-account-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 14px;
+}
+
+.um-test-account-head p {
+	margin: 5px 0 0;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.um-test-account-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0 14px;
+}
+
+.um-test-account-grid .um-field {
+	margin-bottom: 10px;
+}
+
+.um-test-account-action {
+	justify-content: flex-end;
+	margin-top: 21px;
+}
+
+.um-created-login {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	margin-top: 8px;
+	padding: 13px 14px;
+	border: 1px solid color-mix(in srgb, var(--um-green-900) 36%, var(--um-border));
+	border-radius: 10px;
+	background: var(--um-green-100);
+}
+
+.um-created-login .um-mono {
+	margin-top: 4px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+@media (max-width: 900px) {
+	.um-test-account-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 620px) {
+	.um-test-account-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.um-test-account-head,
+	.um-created-login {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+
+	.um-test-account-action {
+		justify-content: stretch;
+		margin-top: 0;
+	}
+}
