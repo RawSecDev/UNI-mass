@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api } from "@/lib/api";
+import { api, clearTokens } from "@/lib/api";
+import { NotificationBell } from "./notification-bell";
+import { ThemeSwitch } from "./theme";
 import { canSeeNav } from "./topbar";
 
 // Datapool-first product (multi-reports.md §6.2): SAR is a generated output,
@@ -95,6 +97,28 @@ export function Sidenav() {
           );
         })}
       </nav>
+      <div className="um-sidenav-bottom" aria-label="Account utilities">
+        <div className="um-sidenav-quick">
+          <ThemeSwitch dropUp />
+          <NotificationBell dropUp />
+        </div>
+        {user ? (
+          <button
+            type="button"
+            className="um-userchip um-sidenav-user"
+            title="Sign out"
+            onClick={() => { clearTokens(); location.href = "/login"; }}
+          >
+            <span className="um-sidenav-ico" aria-hidden="true">◍</span>
+            <span className="um-sidenav-lbl um-sidenav-user-label">{user.first_name || user.email}</span>
+          </button>
+        ) : (
+          <Link className="um-userchip um-sidenav-user" href="/login">
+            <span className="um-sidenav-ico" aria-hidden="true">◍</span>
+            <span className="um-sidenav-lbl um-sidenav-user-label">Sign in</span>
+          </Link>
+        )}
+      </div>
       <button type="button" className="um-sidenav-fold"
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Collapse sidebar" : "Expand sidebar"}

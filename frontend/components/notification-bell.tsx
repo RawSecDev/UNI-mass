@@ -1,0 +1,90 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import { api } from "@/lib/api";
+
+export function NotificationBell({ dropUp = false }: { dropUp?: boolean }) {
+  const router = useRouter();
+  const [unread, setUnread] = useState(0);
+  const [notes, setNotes] = useState<any[]>([]);
+  const [open, setOpen] = useState(false);
+  const bellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    api<any>("/v1/notifications/unread").then((d) => setUnread(d.count ?? 0)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    function onClick(e: MouseEvent) {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, []);
+
+  async function toggleBell() {
+    if (!open) {
+      const d = await api<any>("/v1/notifications?page_size=15").catch(() => null);
+      if (d) setNotes(d.results ?? []);
+    }
+    setOpen(!open);
+  }
+
+  async function openNote(n: any) {
+    if (!n.read_at) {
+      await api(`/v1/notifications/${n.id}/read`, { method: "POST" }).catch(() => {});
+      setUnread((u) => Math.max(0, u - 1));
+    }
+    setOpen(false);
+    if (n.link) router.push(n.link);
+  }
+
+  return (
+    <div ref={bellRef} style={{ position: "relative" }}>
+      <button
+        type="button" className="um-userchip" onClick={toggleBell}
+        title="Notifications" aria-label="Notifications"
+      >
+        ◈{unread > 0 && <span className="um-badge" style={{ marginLeft: 5 }}>{unread}</span>}
+      </button>
+      {open && (
+        <div className="um-panel" style={{
+          position: "absolute",
+          ...(dropUp
+            ? { left: 0, bottom: "calc(100% + 8px)" }
+            : { right: 0, top: "calc(100% + 8px)" }),
+          width: 340, zIndex: 80, maxHeight: 420, overflowY: "auto",
+        }}>
+          <div className="um-panel-header">
+            <h3 className="um-panel-title">Notifications</h3>
+            <button className="um-button um-button-secondary um-btn--compact"
+              onClick={async () => { await api("/v1/notifications/read_all", { method: "POST" }); setUnread(0); setNotes(notes.map((n) => ({ ...n, read_at: "now" }))); }}>
+              Mark all read
+            </button>
+          </div>
+          <div className="um-panel-body" style={{ padding: 0 }}>
+            {notes.map((n) => (
+              <button key={n.id} type="button" onClick={() => openNote(n)}
+                style={{
+                  display: "block", width: "100%", textAlign: "left", border: 0, cursor: "pointer",
+                  padding: "10px 14px", background: n.read_at ? "transparent" : "var(--um-accent-050)",
+                  borderBottom: "1px solid var(--um-gray-200)",
+                }}>
+                <div style={{ fontWeight: n.read_at ? 450 : 650, fontSize: 13 }}>{n.title}</div>
+                {n.body && <div className="um-muted" style={{ fontSize: 12, marginTop: 2 }}>{n.body}</div>}
+                <div className="um-muted um-mono" style={{ fontSize: 11, marginTop: 4 }}>
+                  {n.kind} · {n.created_at?.slice(0, 10)}
+                </div>
+              </button>
+            ))}
+            {notes.length === 0 && (
+              <div className="um-muted" style={{ padding: 18 }}>No notifications.</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

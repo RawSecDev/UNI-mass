@@ -27,7 +27,7 @@ const OPTIONS = [
   { key: "system", label: "Auto", color: "#888888" },
 ];
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ dropUp = false }: { dropUp?: boolean }) {
   const [theme, setTheme] = useState("dark");
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -43,7 +43,11 @@ export function ThemeSwitch() {
       </button>
       {open && (
         <span className="um-panel" style={{
-          position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 70, display: "block",
+          position: "absolute",
+          ...(dropUp
+            ? { left: 0, bottom: "calc(100% + 8px)" }
+            : { right: 0, top: "calc(100% + 8px)" }),
+          zIndex: 80, display: "block",
           padding: 6, borderRadius: 10, background: "var(--um-background-200)", border: "1px solid var(--um-border)", minWidth: 150,
         }}>
           {OPTIONS.map((o) => (
