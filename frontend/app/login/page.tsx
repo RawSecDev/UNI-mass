@@ -43,7 +43,7 @@ export default function Login() {
   }
 
   return (
-    <>
+    <div className="um-auth-page">
       <nav className="um-topbar">
         <Link className="um-brand" href="/landing">
           <span className="um-brand-mark" />
@@ -93,6 +93,6 @@ export default function Login() {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

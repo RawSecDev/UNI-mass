@@ -1113,6 +1113,26 @@ a {
 .um-feature-card p { color: var(--um-text-dim); font-size: 14px; line-height: 1.55; margin: 6px 0 0; }
 .um-feature-ico { font-size: 22px; color: var(--um-accent); margin-bottom: 8px; }
 .um-landing-footer { display: flex; justify-content: space-between; align-items: center; padding: 22px 30px; border-top: 1px solid var(--um-border); color: var(--um-text-dim); font-size: 13px; flex-wrap: wrap; gap: 10px; }
+html[data-um-theme="dark"] .um-landing .um-hero {
+	background:
+		linear-gradient(180deg, rgba(16, 20, 26, 0.42) 0%, rgba(16, 20, 26, 0.30) 48%, var(--um-background-100) 100%),
+		url("/abstract-dark-wave.webp") center 44% / cover no-repeat;
+	border-bottom: 1px solid var(--um-border);
+}
+html[data-um-theme="dark"] .um-landing .um-hero-inner {
+	position: relative;
+	z-index: 1;
+}
+html[data-um-theme="dark"] .um-landing .um-hero-h1,
+html[data-um-theme="dark"] .um-landing .um-hero-sub {
+	text-shadow: 0 2px 22px rgba(0, 0, 0, 0.72);
+}
+html[data-um-theme="dark"] .um-auth-page {
+	min-height: 100vh;
+	background:
+		linear-gradient(180deg, rgba(16, 20, 26, 0.42), rgba(16, 20, 26, 0.68)),
+		url("/abstract-dark-wave.webp") center / cover no-repeat;
+}
 .um-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
 .um-tab { padding: 7px 16px; border-radius: 8px; border: 1px solid var(--um-border); background: none; color: var(--um-text-dim); cursor: pointer; font-size: 14px; }
 .um-tab.um-active { background: var(--um-accent); color: #fff; border-color: var(--um-accent); }
