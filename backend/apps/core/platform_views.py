@@ -396,7 +396,8 @@ def generate_sar_reports(tenant, cycle, employee_id=None):
     from apps.core.tenancy import tenant_context
 
     created = updated = errors = 0
-    emp_qs = Employee.all_objects.filter(tenant=tenant)
+    from apps.people.models import ACADEMIC_DESIGNATIONS
+    emp_qs = Employee.all_objects.filter(tenant=tenant, designation__in=ACADEMIC_DESIGNATIONS)
     if employee_id:
         emp_qs = emp_qs.filter(pk=employee_id)
     with tenant_context(tenant):

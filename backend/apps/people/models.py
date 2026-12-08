@@ -16,7 +16,37 @@ class Designation(models.TextChoices):
     ASST_PROF = "ASST_PROF", "Assistant Professor"
     ASSOC_PROF = "ASSOC_PROF", "Associate Professor"
     PROFESSOR = "PROFESSOR", "Professor"
+    DIRECTOR = "DIRECTOR", "Director"
+    DEPUTY_DIRECTOR = "DEPUTY_DIRECTOR", "Deputy Director"
+    ASSIST_DIRECTOR = "ASSIST_DIRECTOR", "Assistant Director"
+    MANAGER = "MANAGER", "Manager"
+    RESEARCH_OFFICER = "RESEARCH_OFFICER", "Research Officer"
+    RESEARCH_ASSOC = "RESEARCH_ASSOC", "Research Associate"
+    RESEARCH_ASST = "RESEARCH_ASST", "Research Assistant"
+    COMM_SPECIALIST = "COMM_SPECIALIST", "Publication / Communication Specialist"
+    REGISTRAR = "REGISTRAR", "Registrar"
+    DEPUTY_REGISTRAR = "DEPUTY_REGISTRAR", "Deputy Registrar"
+    ASSIST_REGISTRAR = "ASSIST_REGISTRAR", "Assistant Registrar"
+    TREASURER = "TREASURER", "Treasurer"
+    CONTROLLER_EXAM = "CONTROLLER_EXAM", "Controller of Examinations"
+    ADMIN_OFFICER = "ADMIN_OFFICER", "Administrative Officer"
+    ADMIN_ASSISTANT = "ADMIN_ASSISTANT", "Administrative Assistant"
+    ACCOUNTANT = "ACCOUNTANT", "Accountant"
+    OFFICE_ASSISTANT = "OFFICE_ASSISTANT", "Office Assistant"
+    SUPERINTENDENT = "SUPERINTENDENT", "Office Superintendent"
+    DATA_OPERATOR = "DATA_OPERATOR", "Data Entry Operator"
+    LAB_ENGINEER = "LAB_ENGINEER", "Lab Engineer"
+    TECHNICIAN = "TECHNICIAN", "Technician"
+    LAB_ASSISTANT = "LAB_ASSISTANT", "Lab Assistant"
     OTHER_STAFF = "OTHER_STAFF", "Other Staff"
+
+
+ACADEMIC_DESIGNATIONS = (
+    Designation.LECTURER,
+    Designation.ASST_PROF,
+    Designation.ASSOC_PROF,
+    Designation.PROFESSOR,
+)
 
 
 class FieldSource(models.TextChoices):

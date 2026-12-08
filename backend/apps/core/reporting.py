@@ -71,9 +71,10 @@ def _hes_row(tenant, emp):
 
 
 def hes_employee_queryset(tenant):
-    from apps.people.models import Employee
-    return Employee.all_objects.filter(tenant=tenant, is_active=True).select_related(
-        "org_unit", "faculty", "user").prefetch_related("qualifications").order_by("p_no")
+    from apps.people.models import ACADEMIC_DESIGNATIONS, Employee
+    return Employee.all_objects.filter(
+        tenant=tenant, is_active=True, designation__in=ACADEMIC_DESIGNATIONS,
+    ).select_related("org_unit", "faculty", "user").prefetch_related("qualifications").order_by("p_no")
 
 
 def hes_faculty_rows(tenant):
@@ -330,7 +331,8 @@ def ripe_portfolio_response(tenant):
     qualifications, taught enrollment and proxy ratios by department."""
     from apps.people.models import Employee
     rows, summary = [], {}
-    for emp in Employee.all_objects.filter(tenant=tenant, is_active=True).select_related("org_unit", "faculty").prefetch_related("qualifications", "teaching"):
+    from apps.people.models import ACADEMIC_DESIGNATIONS
+    for emp in Employee.all_objects.filter(tenant=tenant, is_active=True, designation__in=ACADEMIC_DESIGNATIONS).select_related("org_unit", "faculty").prefetch_related("qualifications", "teaching"):
         dept = getattr(emp.org_unit, "name", "Unassigned")
         hq = _highest_qualification(emp)
         taught_enrollment = sum(int(x.enrollment or 0) for x in emp.teaching.filter(status="VERIFIED"))

@@ -10,6 +10,7 @@ type Employee = {
   p_no: string;
   full_name: string;
   designation: string;
+  designation_display?: string;
   appointment_type: string;
   bps_grade: string | null;
   org_unit_name: string;
@@ -30,12 +31,20 @@ type OrgOption = {
   kind_display?: string;
 };
 
+type PostOption = {
+  id: string;
+  title: string;
+  kind: string;
+  org_unit?: string | null;
+  org_unit_name?: string | null;
+};
+
 const ROLES = [
   ["FACULTY", "Faculty / Staff"],
   ["HOD", "HoD / Chairman / Director"],
   ["PRINCIPAL", "Principal"],
   ["DEAN", "Dean"],
-  ["ORIC", "ORIC Officer"],
+  ["ORIC", "ORIC office access"],
   ["VC", "Vice Chancellor"],
   ["REGISTRAR", "Registrar / HR"],
   ["ADMIN", "System Administrator"],
@@ -44,12 +53,42 @@ const ROLES = [
   ["LAB_CLIENT", "Lab Client"],
 ];
 
-const DESIGNATIONS = [
-  ["LECTURER", "Lecturer"],
-  ["ASST_PROF", "Assistant Professor"],
-  ["ASSOC_PROF", "Associate Professor"],
-  ["PROFESSOR", "Professor"],
-  ["OTHER_STAFF", "Other Staff"],
+const DESIGNATION_GROUPS = [
+  ["Academic", [
+    ["LECTURER", "Lecturer"],
+    ["ASST_PROF", "Assistant Professor"],
+    ["ASSOC_PROF", "Associate Professor"],
+    ["PROFESSOR", "Professor"],
+  ]],
+  ["ORIC / research office", [
+    ["DIRECTOR", "Director"],
+    ["DEPUTY_DIRECTOR", "Deputy Director"],
+    ["ASSIST_DIRECTOR", "Assistant Director"],
+    ["MANAGER", "Manager"],
+    ["RESEARCH_OFFICER", "Research Officer"],
+    ["RESEARCH_ASSOC", "Research Associate"],
+    ["RESEARCH_ASST", "Research Assistant"],
+    ["COMM_SPECIALIST", "Publication / Communication Specialist"],
+  ]],
+  ["Administration / directorates", [
+    ["REGISTRAR", "Registrar"],
+    ["DEPUTY_REGISTRAR", "Deputy Registrar"],
+    ["ASSIST_REGISTRAR", "Assistant Registrar"],
+    ["TREASURER", "Treasurer"],
+    ["CONTROLLER_EXAM", "Controller of Examinations"],
+    ["ADMIN_OFFICER", "Administrative Officer"],
+    ["ADMIN_ASSISTANT", "Administrative Assistant"],
+    ["ACCOUNTANT", "Accountant"],
+    ["OFFICE_ASSISTANT", "Office Assistant"],
+    ["SUPERINTENDENT", "Office Superintendent"],
+    ["DATA_OPERATOR", "Data Entry Operator"],
+  ]],
+  ["Technical / other staff", [
+    ["LAB_ENGINEER", "Lab Engineer"],
+    ["TECHNICIAN", "Technician"],
+    ["LAB_ASSISTANT", "Lab Assistant"],
+    ["OTHER_STAFF", "Other Staff"],
+  ]],
 ];
 
 const APPOINTMENTS = [
@@ -69,6 +108,7 @@ const emptyForm = {
   bps_grade: "18",
   faculty: "",
   org_unit: "",
+  authority_post: "",
 };
 
 function resultsOf<T>(data: any): T[] {
@@ -79,6 +119,7 @@ export default function Directory() {
   const [items, setItems] = useState<Employee[]>([]);
   const [faculties, setFaculties] = useState<OrgOption[]>([]);
   const [units, setUnits] = useState<OrgOption[]>([]);
+  const [posts, setPosts] = useState<PostOption[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
@@ -103,10 +144,12 @@ export default function Directory() {
     Promise.all([
       api<any>("/v1/org/faculties/?page_size=200").catch(() => []),
       api<any>("/v1/org/units/?page_size=200").catch(() => []),
-    ]).then(([f, u]) => {
+      api<any>("/v1/org/posts/?page_size=300").catch(() => []),
+    ]).then(([f, u, p]) => {
       const byName = (a: OrgOption, b: OrgOption) => a.name.localeCompare(b.name);
       setFaculties(resultsOf<OrgOption>(f).sort(byName));
       setUnits(resultsOf<OrgOption>(u).sort(byName));
+      setPosts(resultsOf<PostOption>(p).sort((a, b) => a.title.localeCompare(b.title)));
     });
   }, []);
 
@@ -130,13 +173,44 @@ export default function Directory() {
     return `${name}${kind}`;
   }
 
+  const availablePosts = useMemo(() => {
+    const kindsByRole: Record<string, string[]> = {
+      HOD: ["HOD"],
+      PRINCIPAL: ["PRINCIPAL"],
+      DEAN: ["DEAN"],
+      ORIC: ["ORIC_HEAD"],
+      VC: ["VC"],
+    };
+    const kinds = kindsByRole[form.role] || [];
+    return posts.filter((post) => kinds.includes(post.kind));
+  }, [posts, form.role]);
+
   function update(key: string, value: string) {
     setForm((current: any) => {
       const next = { ...current, [key]: value };
-      if (key === "faculty") next.org_unit = "";
+      if (key === "faculty") {
+        next.org_unit = "";
+        next.authority_post = "";
+      }
+      if (key === "role") {
+        next.authority_post = "";
+        const unitCode = value === "ORIC" ? "ORIC" : value === "REGISTRAR" ? "REGISTRAR-OFFICE" : value === "ADMIN" ? "ITRCDB" : "";
+        const unit = unitCode ? units.find((x) => x.code === unitCode) : null;
+        if (unit && !current.org_unit) {
+          next.org_unit = unit.id;
+          next.faculty = "";
+        }
+      }
       if (key === "org_unit") {
+        next.authority_post = "";
         const selected = units.find((unit) => unit.id === value);
         if (selected?.faculty) next.faculty = selected.faculty;
+        if (selected?.code?.startsWith("ORIC") && current.role === "FACULTY") next.role = "ORIC";
+      }
+      if (key === "authority_post") {
+        const selected = posts.find((post) => post.id === value);
+        const roleByKind: Record<string, string> = { HOD: "HOD", PRINCIPAL: "PRINCIPAL", DEAN: "DEAN", ORIC_HEAD: "ORIC", VC: "VC" };
+        if (selected && roleByKind[selected.kind]) next.role = roleByKind[selected.kind];
       }
       return next;
     });
@@ -222,6 +296,11 @@ export default function Directory() {
                 <span className="um-status um-status-pending">temporary testing tool</span>
               </div>
 
+              <p className="um-muted" style={{ margin: "0 0 12px" }}>
+                For an ORIC member choose ORIC office access + the ORIC office or one of its wings, then
+                leave leadership as none. For a Professor holding Director ORIC as additional charge, keep the academic
+                department as the substantive unit, choose ORIC office access, then select the Director ORIC leadership post.
+              </p>
               <form className="um-test-account-grid" onSubmit={createAccount}>
                 <div className="um-field">
                   <label>Full name *</label>
@@ -239,15 +318,19 @@ export default function Directory() {
                     onChange={(e) => update("password", e.target.value)} />
                 </div>
                 <div className="um-field">
-                  <label>Role</label>
+                  <label>Access role</label>
                   <select className="um-select" value={form.role} onChange={(e) => update("role", e.target.value)}>
                     {ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </div>
                 <div className="um-field">
-                  <label>Designation</label>
+                  <label>Substantive designation</label>
                   <select className="um-select" value={form.designation} onChange={(e) => update("designation", e.target.value)}>
-                    {DESIGNATIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    {DESIGNATION_GROUPS.map(([group, options]: any) => (
+                      <optgroup key={group} label={group}>
+                        {options.map(([value, label]: string[]) => <option key={value} value={value}>{label}</option>)}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
                 <div className="um-field">
@@ -279,6 +362,17 @@ export default function Directory() {
                     ))}
                   </select>
                 </div>
+                <div className="um-field">
+                  <label>Leadership / additional charge</label>
+                  <select className="um-select" value={form.authority_post} onChange={(e) => update("authority_post", e.target.value)}>
+                    <option value="">None — no leadership / additional charge</option>
+                    {availablePosts.map((post) => (
+                      <option key={post.id} value={post.id}>
+                        {post.title}{post.org_unit_name ? ` — ${post.org_unit_name}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="um-field um-test-account-action">
                   <button className="um-button um-button-primary" type="submit" disabled={creating}>
                     {creating ? "Creating…" : "Create test account"}
@@ -291,6 +385,7 @@ export default function Directory() {
                   <div>
                     <strong>Account ready — sign in immediately</strong>
                     <div className="um-mono">{created.login.email} / {created.login.password}</div>
+                    {created.authority_post && <div className="um-muted">{created.authority_post.title}</div>}
                   </div>
                   <button type="button" className="um-button um-button-secondary um-btn--compact" onClick={copyLogin}>
                     {copied ? "Copied" : "Copy login"}
@@ -314,7 +409,7 @@ export default function Directory() {
                   <tr key={e.id}>
                     <td className="um-mono">{e.p_no}</td>
                     <td><strong>{e.full_name}</strong></td>
-                    <td>{e.designation}</td>
+                    <td>{e.designation_display || e.designation}</td>
                     <td>{e.bps_grade ?? "—"}</td>
                     <td>{e.org_unit_name || "—"}</td>
                     <td>{e.faculty_name || "—"}</td>

@@ -112,6 +112,70 @@ class SettingsApiTest(TestCase):
         }, format="json")
         self.assertEqual(mismatch.status_code, 400)
 
+    def test_oric_director_keeps_academic_home_and_oric_additional_charge(self):
+        from apps.accounts.models import Scope, UserRole
+        from apps.org.models import AuthorityAssignment, OrgUnit, Post, PostKind
+        oric_unit = OrgUnit.objects.get(code="ORIC")
+        home_unit = OrgUnit.objects.get(code="CS")
+        post = Post.objects.get(org_unit=oric_unit, kind=PostKind.ORIC_HEAD)
+        c, _ = self.client_for("admin@north.test")
+        r = c.post("/api/v1/people/employees/create_with_account", {
+            "full_name": "Quick ORIC Director",
+            "email": "quick.oric.director@north.test",
+            "role": "ORIC",
+            "designation": "PROFESSOR",
+            "org_unit": str(home_unit.pk),
+            "authority_post": str(post.pk),
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(str(r.data["org_unit"]), str(home_unit.pk))
+        self.assertEqual(str(r.data["faculty"]), str(home_unit.faculty_id))
+        self.assertEqual(r.data["designation"], "PROFESSOR")
+        self.assertEqual(r.data["authority_post"]["kind"], PostKind.ORIC_HEAD)
+        user = get_user_model().objects.get(email="quick.oric.director@north.test")
+        access = UserRole.objects.get(user=user, role="ORIC")
+        self.assertEqual(access.scope, Scope.UNIVERSITY)
+        self.assertEqual(access.org_unit_id, oric_unit.id)
+        self.assertTrue(AuthorityAssignment.objects.filter(user=user, post=post, end_date__isnull=True).exists())
+        duplicate = c.post("/api/v1/people/employees/create_with_account", {
+            "full_name": "Second ORIC Director",
+            "email": "quick.oric.duplicate@north.test",
+            "role": "ORIC",
+            "authority_post": str(post.pk),
+        }, format="json")
+        self.assertEqual(duplicate.status_code, 409)
+        wrong_role = c.post("/api/v1/people/employees/create_with_account", {
+            "full_name": "Mismatched ORIC Director",
+            "email": "quick.oric.mismatch@north.test",
+            "role": "HOD",
+            "authority_post": str(post.pk),
+        }, format="json")
+        self.assertEqual(wrong_role.status_code, 400)
+        User = get_user_model()
+        self.assertFalse(User.objects.filter(email="quick.oric.duplicate@north.test").exists())
+        self.assertFalse(User.objects.filter(email="quick.oric.mismatch@north.test").exists())
+
+    def test_oric_member_defaults_to_oric_unit_without_leadership_post(self):
+        from apps.org.models import OrgUnit
+        unit = OrgUnit.objects.get(code="ORIC")
+        c, _ = self.client_for("admin@north.test")
+        r = c.post("/api/v1/people/employees/create_with_account", {
+            "full_name": "Quick Research Officer",
+            "email": "quick.research.officer@north.test",
+            "role": "ORIC",
+            "designation": "RESEARCH_OFFICER",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(str(r.data["org_unit"]), str(unit.pk))
+        self.assertNotIn("authority_post", r.data)
+        from apps.core.models import Tenant
+        from apps.core.reporting import hes_employee_queryset
+        tenant = Tenant.objects.get(code="north-test")
+        self.assertNotIn(
+            "quick.research.officer@north.test",
+            list(hes_employee_queryset(tenant).values_list("official_email", flat=True)),
+        )
+
     def test_faculty_cannot_access_tenant_admin_settings(self):
         c, _ = self.client_for("faculty1@north.test")
         r = c.get("/api/v1/settings/tenant/")

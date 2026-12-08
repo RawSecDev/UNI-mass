@@ -209,9 +209,10 @@ def fyp_context(employee, year):
     if not active:
         return {"fyp_formula_active": False, "fyp_weight": D(1)}
 
+    from apps.people.models import ACADEMIC_DESIGNATIONS
     teachers = Employee.objects.filter(
         is_active=True,
-        designation__in=["LECTURER", "ASST_PROF", "ASSOC_PROF", "PROFESSOR"],
+        designation__in=ACADEMIC_DESIGNATIONS,
         org_unit_id=employee.org_unit_id,
     ).count() if employee.org_unit_id else 1
     enrollments = [

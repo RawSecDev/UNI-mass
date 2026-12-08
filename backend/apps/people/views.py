@@ -1,11 +1,12 @@
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import decorators, response, status, views, viewsets
 
 from apps.audit.services import log
 
-from .models import Employee, ProfileChangeRequest
+from .models import AppointmentType, Designation, Employee, ProfileChangeRequest
 from .serializers import (
     EmployeePublicSerializer, EmployeeSerializer, ProfileChangeRequestSerializer,
     SelfEditSerializer,
@@ -109,6 +110,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
 
     @decorators.action(detail=False, methods=["post"], url_path="create_with_account")
+    @transaction.atomic
     def create_with_account(self, request):
         """Development-friendly one-step provisioning: create/link a login and
         employee with minimal data. This is intentionally permissive for the
@@ -143,22 +145,22 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         user = User.objects.filter(email=email).first()
         if user and Employee.objects.filter(user=user).exists():
             return response.Response({"detail": "This email already has a linked employee account."}, status=409)
-        password = request.data.get("password") or "Test@12345"
-        if user is None:
-            base = email.split("@")[0] or p_no.lower()
-            username = base
-            n = 1
-            while User.objects.filter(username=username).exists():
-                n += 1; username = f"{base}{n}"
-            user = User.objects.create_user(username, email, password, tenant=tenant, first_name=full_name)
-        elif user.tenant_id != tenant.id:
+        if user and user.tenant_id != tenant.id:
             return response.Response({"detail": "Existing login belongs to another tenant."}, status=409)
-        user.p_no = p_no
-        user.save(update_fields=["p_no"])
-        from apps.org.models import Faculty, OrgUnit
+        from apps.org.models import AuthorityAssignment, Faculty, OrgUnit, Post, PostKind
+        role = request.data.get("role") or Role.FACULTY
+        # Tenant testing shortcut deliberately excludes PLATFORM_ADMIN: platform-owner
+        # accounts cross tenant boundaries and must stay in the owner provisioning flow.
+        if role == Role.PLATFORM_ADMIN:
+            return response.Response({"detail": "Platform-owner accounts cannot be created from tenant test provisioning."}, status=400)
+        if role not in Role.values:
+            return response.Response({"detail": "Selected access role is invalid."}, status=400)
         org_unit_id = request.data.get("org_unit") or None
         faculty_id = request.data.get("faculty") or None
         org_unit = None
+        if role == Role.ORIC and not org_unit_id:
+            org_unit = OrgUnit.objects.filter(code="ORIC").first()
+            org_unit_id = str(org_unit.pk) if org_unit else None
         if org_unit_id:
             org_unit = OrgUnit.objects.filter(pk=org_unit_id).first()
             if org_unit is None:
@@ -169,21 +171,49 @@ class EmployeeViewSet(viewsets.ModelViewSet):
                 faculty_id = org_unit.faculty_id
         if faculty_id and not Faculty.objects.filter(pk=faculty_id).exists():
             return response.Response({"detail": "Selected faculty is invalid."}, status=400)
+        designation = request.data.get("designation") or Designation.LECTURER
+        appointment_type = request.data.get("appointment_type") or AppointmentType.BPS_REGULAR
+        if designation not in Designation.values:
+            return response.Response({"detail": "Selected designation is invalid."}, status=400)
+        if appointment_type not in AppointmentType.values:
+            return response.Response({"detail": "Selected appointment type is invalid."}, status=400)
+        post_id = request.data.get("authority_post") or request.data.get("post") or None
+        authority_post = None
+        if post_id:
+            authority_post = Post.objects.filter(pk=post_id).first()
+            if authority_post is None:
+                return response.Response({"detail": "Selected leadership post is invalid."}, status=400)
+            required_role = {
+                PostKind.HOD: Role.HOD,
+                PostKind.PRINCIPAL: Role.PRINCIPAL,
+                PostKind.DEAN: Role.DEAN,
+                PostKind.ORIC_HEAD: Role.ORIC,
+                PostKind.VC: Role.VC,
+            }.get(authority_post.kind)
+            if required_role and role != required_role:
+                return response.Response({"detail": f"This leadership post requires the {required_role.label} access role."}, status=400)
+            if AuthorityAssignment.objects.filter(post=authority_post, end_date__isnull=True).exists():
+                return response.Response({"detail": "This leadership post already has an active holder."}, status=409)
+        password = request.data.get("password") or "Test@12345"
+        if user is None:
+            base = email.split("@")[0] or p_no.lower()
+            username = base
+            n = 1
+            while User.objects.filter(username=username).exists():
+                n += 1; username = f"{base}{n}"
+            user = User.objects.create_user(username, email, password, tenant=tenant, first_name=full_name)
+        user.p_no = p_no
+        user.save(update_fields=["p_no"])
         employee = Employee.objects.create(
             user=user, p_no=p_no, full_name=full_name,
-            designation=request.data.get("designation") or "LECTURER",
-            appointment_type=request.data.get("appointment_type") or "BPS_REGULAR",
+            designation=designation,
+            appointment_type=appointment_type,
             bps_grade=request.data.get("bps_grade") or None,
             org_unit=org_unit,
             faculty_id=faculty_id,
             official_email=email,
             cell=request.data.get("cell", ""),
         )
-        role = request.data.get("role") or Role.FACULTY
-        # Tenant testing shortcut deliberately excludes PLATFORM_ADMIN: platform-owner
-        # accounts cross tenant boundaries and must stay in the owner provisioning flow.
-        if role == Role.PLATFORM_ADMIN:
-            return response.Response({"detail": "Platform-owner accounts cannot be created from tenant test provisioning."}, status=400)
         scope_by_role = {
             Role.HOD: Scope.DEPARTMENT,
             Role.PRINCIPAL: Scope.CAMPUS,
@@ -195,16 +225,19 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             Role.AUDITOR: Scope.UNIVERSITY,
             Role.GRIEVANCE: Scope.UNIVERSITY,
         }
-        if role in dict(Role.choices):
-            UserRole.objects.get_or_create(
-                user=user, role=role, org_unit=employee.org_unit,
-                defaults={"scope": scope_by_role.get(role, Scope.SELF), "tenant": tenant},
-            )
+        UserRole.objects.get_or_create(
+            user=user, role=role, org_unit=authority_post.org_unit if authority_post else employee.org_unit,
+            defaults={"scope": scope_by_role.get(role, Scope.SELF), "tenant": tenant},
+        )
+        if authority_post:
+            AuthorityAssignment.objects.create(user=user, post=authority_post, start_date=timezone.localdate())
         log(request.user, "TEST_ACCOUNT_PROVISIONED", "EMPLOYEE", employee.pk,
             after={"email": email, "p_no": p_no, "role": role, "temporary": True},
             ip=request.META.get("REMOTE_ADDR"), tenant=tenant)
         data = EmployeeSerializer(employee).data
         data["login"] = {"email": email, "username": user.username, "password": password}
+        if authority_post:
+            data["authority_post"] = {"id": str(authority_post.pk), "title": authority_post.title, "kind": authority_post.kind}
         data["temporary_testing_account"] = True
         return response.Response(data, status=201)
 

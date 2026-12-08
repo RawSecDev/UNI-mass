@@ -162,6 +162,9 @@ UNIVERSITY_UNITS = [
     ("WMRC", "Water Management Research Centre", OrgUnitKind.CENTRE),
     ("BIC", "Business Incubation Centre", OrgUnitKind.CENTRE),
     ("ORIC", "Office of Research, Innovation & Commercialization", OrgUnitKind.OFFICE),
+    ("REGISTRAR-OFFICE", "Office of the Registrar", OrgUnitKind.OFFICE),
+    ("TREASURER-OFFICE", "Office of the Treasurer", OrgUnitKind.OFFICE),
+    ("CONTROLLER-EXAM", "Office of the Controller of Examinations", OrgUnitKind.OFFICE),
     ("QEC", "Directorate of Quality Enhancement", OrgUnitKind.OFFICE),
     ("DGS", "Directorate of Graduate Studies", OrgUnitKind.OFFICE),
     ("DATRC", "Directorate of Academics & Teaching Resource Center", OrgUnitKind.OFFICE),
@@ -179,6 +182,12 @@ UNIVERSITY_UNITS = [
     ("MONITORING-EVAL", "Directorate of Monitoring & Evaluation", OrgUnitKind.OFFICE),
     ("FARMS", "Directorate of Farms", OrgUnitKind.OFFICE),
     ("OUTREACH", "Directorate of Outreach", OrgUnitKind.OFFICE),
+]
+
+ORIC_WINGS = [
+    ("ORIC-RDO", "Research Development & Operations Wing"),
+    ("ORIC-INNOVATION", "Innovation Wing"),
+    ("ORIC-COMMERCIALIZATION", "Research Commercialization & Entrepreneurship Wing"),
 ]
 
 CONSTITUENT_COLLEGES = [
@@ -299,7 +308,21 @@ def seed_uaf_hierarchy():
             "name": name, "kind": kind, "faculty": None, "parent": None, "is_constituent": False,
         })
         unit_count += 1
-        _ensure_post(PostKind.HOD, unit, f"Director/In-charge — {name}")
+        if code == "ORIC":
+            oric_title = f"Director ORIC — {name}"[:150]
+            Post.objects.filter(kind=PostKind.HOD, org_unit=unit).update(kind=PostKind.ORIC_HEAD, title=oric_title)
+            _ensure_post(PostKind.ORIC_HEAD, unit, oric_title)
+        else:
+            _ensure_post(PostKind.HOD, unit, f"Director/In-charge — {name}")
+
+    oric = OrgUnit.objects.filter(code="ORIC").first()
+    if oric:
+        for code, name in ORIC_WINGS:
+            _upsert(OrgUnit, {"code": code}, {
+                "name": name, "kind": OrgUnitKind.OFFICE, "faculty": None,
+                "parent": oric, "is_constituent": False,
+            })
+            unit_count += 1
 
     for code, name in CONSTITUENT_COLLEGES:
         unit, _ = _upsert(OrgUnit, {"code": code}, {

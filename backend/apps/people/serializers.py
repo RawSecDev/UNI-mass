@@ -8,6 +8,7 @@ from .models import (
 
 class EmployeeSerializer(serializers.ModelSerializer):
     length_of_service = serializers.ReadOnlyField()
+    designation_display = serializers.CharField(source="get_designation_display", read_only=True)
     org_unit_name = serializers.CharField(source="org_unit.name", read_only=True)
     faculty_name = serializers.CharField(source="faculty.name", read_only=True)
 
@@ -20,7 +21,7 @@ class EmployeePublicSerializer(EmployeeSerializer):
     """Self/normal view — sensitive fields masked unless HR/self."""
     class Meta(EmployeeSerializer.Meta):
         fields = (
-            "id", "p_no", "full_name", "designation", "appointment_type",
+            "id", "p_no", "full_name", "designation", "designation_display", "appointment_type",
             "bps_grade", "org_unit", "org_unit_name", "faculty", "faculty_name",
             "date_of_joining", "retirement_or_contract_expiry", "official_email",
             "photo", "source", "is_active", "length_of_service",
