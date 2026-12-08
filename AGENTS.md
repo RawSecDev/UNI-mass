@@ -7,6 +7,7 @@ Custom build. **No Frappe.** Backend: Django 6 + DRF (`backend/`, port 8001 — 
 - Migrate: `.venv/bin/python manage.py migrate` (SQLite default; `DATABASE_URL` overrides to Postgres)
 - Demo data: `.venv/bin/python manage.py seed_demo` (fabricated only — **never** real personal data)
 - SAR template: `.venv/bin/python manage.py seed_sar2026` (idempotent rebuild of the 2026 proforma)
+- UAF demo tenant/users: `.venv/bin/python manage.py seed_uaf_demo` inside the API environment (idempotent; resets fabricated UAF test passwords)
 - UAF hierarchy: `.venv/bin/python manage.py seed_uaf_hierarchy --tenant north-test` (idempotent official faculties/institutes/departments seed)
 - Engine tests: `.venv/bin/python manage.py test apps.sar`
 - Run API: `.venv/bin/python manage.py runserver 8001`
