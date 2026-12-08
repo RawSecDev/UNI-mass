@@ -1738,3 +1738,96 @@ html[data-um-theme="dark"] .um-portal-context .um-shell {
 		margin-top: 0;
 	}
 }
+
+/* Restricted demo user guide */
+.um-guide-markdown {
+	color: var(--um-text);
+	font-size: 14px;
+	line-height: 1.62;
+	max-width: 1120px;
+}
+
+.um-guide-markdown h1,
+.um-guide-markdown h2,
+.um-guide-markdown h3 {
+	line-height: 1.25;
+	margin: 1.5em 0 0.55em;
+}
+
+.um-guide-markdown h1:first-child,
+.um-guide-markdown h2:first-child,
+.um-guide-markdown h3:first-child {
+	margin-top: 0;
+}
+
+.um-guide-markdown h2 {
+	border-bottom: 1px solid var(--um-border);
+	font-size: 21px;
+	padding-bottom: 7px;
+}
+
+.um-guide-markdown h3 {
+	font-size: 16px;
+}
+
+.um-guide-markdown p,
+.um-guide-markdown ul,
+.um-guide-markdown ol {
+	margin: 0.65em 0;
+}
+
+.um-guide-markdown ul,
+.um-guide-markdown ol {
+	padding-left: 1.45em;
+}
+
+.um-guide-markdown code {
+	background: color-mix(in srgb, var(--um-background-200) 82%, var(--um-border));
+	border: 1px solid color-mix(in srgb, var(--um-border) 72%, transparent);
+	border-radius: 5px;
+	font-size: 0.91em;
+	padding: 0.12em 0.34em;
+}
+
+.um-guide-markdown pre {
+	background: color-mix(in srgb, var(--um-background-200) 88%, var(--um-border));
+	border: 1px solid var(--um-border);
+	border-radius: 10px;
+	overflow-x: auto;
+	padding: 12px 14px;
+}
+
+.um-guide-markdown pre code {
+	background: transparent;
+	border: 0;
+	padding: 0;
+}
+
+.um-guide-table-wrap {
+	margin: 0.9em 0 1.2em;
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.um-guide-markdown table {
+	border-collapse: collapse;
+	min-width: 100%;
+}
+
+.um-guide-markdown th,
+.um-guide-markdown td {
+	border: 1px solid var(--um-border);
+	padding: 7px 9px;
+	text-align: left;
+	vertical-align: top;
+	white-space: nowrap;
+}
+
+.um-guide-markdown th {
+	background: var(--um-background-200);
+	font-weight: 700;
+}
+
+.um-guide-markdown a {
+	color: var(--um-accent);
+}

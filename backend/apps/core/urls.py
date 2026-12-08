@@ -1,17 +1,36 @@
 from django.urls import path
 
 from .platform_views import (
-    QuoteDetailView, QuoteListView, QuoteSubmitView,
-    PlatformEmployeeCvView, PlatformHesExportView, PlatformReportGenerateView,
-    PlatformReportSarsView, PlatformReportSchedulesView, PlatformReportTemplatesView,
-    PlatformTenantWorkbookView, PlatformTtsDossierView,
-    PlatformSarDetailView, PlatformStaffDetailView, PlatformStaffView,
-    TenantDetailView, TenantImpersonateView, TenantInspectView, TenantListCreateView,
+    PlatformEmployeeCvView,
+    PlatformHesExportView,
+    PlatformReportGenerateView,
+    PlatformReportSarsView,
+    PlatformReportSchedulesView,
+    PlatformReportTemplatesView,
+    PlatformSarDetailView,
+    PlatformStaffDetailView,
+    PlatformStaffView,
+    PlatformTenantWorkbookView,
+    PlatformTtsDossierView,
+    QuoteDetailView,
+    QuoteListView,
+    QuoteSubmitView,
+    TenantDetailView,
+    TenantImpersonateView,
+    TenantInspectView,
+    TenantListCreateView,
 )
-from .views import DashboardView, EmailTemplateSettingsView, TenantAdminSettingsView, TenantWorkbookView
+from .views import (
+    DashboardView,
+    EmailTemplateSettingsView,
+    TenantAdminSettingsView,
+    TenantWorkbookView,
+    UserGuideView,
+)
 
 urlpatterns = [
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("user-guide/", UserGuideView.as_view(), name="user-guide"),
     path("settings/tenant/", TenantAdminSettingsView.as_view(), name="tenant-admin-settings"),
     path("settings/email-templates/", EmailTemplateSettingsView.as_view(), name="email-template-settings"),
     path("settings/email-templates/<uuid:pk>/", EmailTemplateSettingsView.as_view(), name="email-template-detail"),

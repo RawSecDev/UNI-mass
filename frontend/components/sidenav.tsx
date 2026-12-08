@@ -27,10 +27,12 @@ const ITEMS = [
   { href: "/admin", label: "Admin", icon: "⚙", roles: ["ADMIN", "REGISTRAR"] },
   { href: "/admin/programs", label: "Academic", icon: "▧", roles: ["ADMIN", "REGISTRAR", "ORIC"] },
   { href: "/admin/workflows", label: "Chains", icon: "⛓", roles: ["ADMIN", "REGISTRAR"] },
+  { href: "/user-guide", label: "User Guide", icon: "◈", roles: ["ADMIN"] },
 ];
 
 const PORTAL_ITEMS = [
   { href: "/platform", label: "Overview", icon: "◆" },
+  { href: "/user-guide", label: "User Guide", icon: "◈" },
   { href: "/platform/universities", label: "Universities", icon: "▤" },
   { href: "/platform/quotes", label: "Quotes", icon: "▥" },
   { href: "/platform/datapool", label: "Data Pool", icon: "◉" },

@@ -47,3 +47,13 @@ def is_platform_operator(user):
         and getattr(user, "is_staff", False)
         and getattr(user, "is_superuser", False)
     )
+
+
+def is_university_admin(user):
+    """University system administrator inside their own tenant."""
+    return bool(
+        getattr(user, "is_authenticated", False)
+        and getattr(user, "is_active", False)
+        and getattr(user, "tenant_id", None) is not None
+        and has_any_role(user, ("ADMIN",))
+    )

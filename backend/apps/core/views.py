@@ -1,12 +1,16 @@
 """Role-aware dashboard aggregates — one round-trip for the landing page."""
+from django.conf import settings
 from django.db.models import Count, Q
 from rest_framework import response, views
 
-from apps.accounts.permissions import is_tenant_admin
-
-from apps.oric import models as oric_models
+from apps.accounts.permissions import (
+    is_platform_admin,
+    is_tenant_admin,
+    is_university_admin,
+)
 from apps.org.models import AuthorityAssignment
-from apps.sar.models import EvaluationCycle, SAR
+from apps.oric import models as oric_models
+from apps.sar.models import SAR, EvaluationCycle
 from apps.sar.serializers import SARSerializer
 from apps.workflow.models import TaskStatus, WorkflowTask
 from apps.workflow.serializers import TaskSerializer
@@ -75,6 +79,26 @@ def _duplicate_warnings(user, employee):
                 "message": f"{row['n']} records share {label} '{row[field]}'",
             })
     return warnings
+
+
+class UserGuideView(views.APIView):
+    """Protected local-demo tester guide. Never expose credentials in static assets."""
+
+    def get(self, request):
+        if not (is_platform_admin(request.user) or is_university_admin(request.user)):
+            return response.Response(
+                {"detail": "Demo user guide is available to the platform owner and university system administrators only."},
+                status=403,
+            )
+        guide_path = settings.BASE_DIR / "docs" / "user-guide.md"
+        if not guide_path.exists():
+            return response.Response({"detail": "User guide is not installed on this server."}, status=404)
+        result = response.Response({
+            "title": "UNI-MASS demo user guide",
+            "markdown": guide_path.read_text(encoding="utf-8"),
+        })
+        result["Cache-Control"] = "private, no-store"
+        return result
 
 
 class TenantWorkbookView(views.APIView):
