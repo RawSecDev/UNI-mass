@@ -1,5 +1,7 @@
 from rest_framework import permissions, viewsets
 
+from apps.accounts.permissions import is_tenant_admin
+
 from .models import (
     AcademicProgram, AssessmentCriterionResult, AuthorityAssignment, Campus,
     CorrectiveAction, Course, Faculty, OrgUnit, Post, ProgramEnrollment,
@@ -23,8 +25,7 @@ class OrgConfigPermission(permissions.IsAuthenticated):
             return False
         if request.method in permissions.SAFE_METHODS:
             return True
-        return request.user.is_staff or request.user.roles.filter(
-            role__in=("ADMIN", "REGISTRAR")).exists()
+        return is_tenant_admin(request.user)
 
 
 class CampusViewSet(viewsets.ModelViewSet):

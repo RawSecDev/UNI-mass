@@ -6,6 +6,9 @@ from django.test import TestCase
 from django.utils import timezone
 
 from django.core.management import call_command
+from apps.accounts.models import UserRole
+from apps.core.models import Tenant
+from apps.forms.models import FormTemplate
 from apps.org.models import (
     AuthorityAssignment, Campus, Delegation, Faculty, OrgUnit, Post, PostKind,
 )
@@ -194,3 +197,42 @@ class FlowTest(TestCase):
         self.assertEqual(inst.tasks.filter(status=TaskStatus.PENDING).count(), 1)
         act(inst.tasks.get(status=TaskStatus.PENDING), other, "VERIFY")
         self.assertEqual(inst.tasks.count(), 3)  # next stage opened after all acted
+
+
+class TenantRoutingFallbackTest(TestCase):
+    def test_routing_gap_does_not_cross_to_another_tenants_admin(self):
+        own = Tenant.objects.create(name="Own University", code="own-uni")
+        other = Tenant.objects.create(name="Other University", code="other-uni")
+        foreign_admin = User.objects.create_user(
+            "foreign.admin", "admin@other.test", "x12345678", tenant=other)
+        own_admin = User.objects.create_user(
+            "own.admin", "admin@own.test", "x12345678", tenant=own)
+        UserRole.objects.create(user=foreign_admin, role="ADMIN", tenant=other)
+        UserRole.objects.create(user=own_admin, role="ADMIN", tenant=own)
+        faculty_user = User.objects.create_user(
+            "own.faculty", "faculty@own.test", "x12345678", tenant=own)
+
+        campus = Campus.objects.create(name="Own Campus", code="OWN", tenant=own)
+        faculty = Faculty.objects.create(name="Own Faculty", code="OWN-F", campus=campus, tenant=own)
+        dept = OrgUnit.objects.create(
+            name="Own Department", code="OWN-D", kind="DEPARTMENT", faculty=faculty, tenant=own)
+        template = FormTemplate.objects.create(
+            doc_type="SAR", name="Tenant SAR", version=1, tenant=own)
+        cycle = EvaluationCycle.objects.create(
+            name="Own Cycle", template=template,
+            period_from="2026-01-01", period_to="2026-12-31", tenant=own)
+        employee = Employee.objects.create(
+            user=faculty_user, p_no="OWN-0001", full_name="Own Faculty",
+            designation="LECTURER", appointment_type="BPS_REGULAR",
+            org_unit=dept, faculty=faculty, tenant=own)
+        sar = SAR.objects.create(cycle=cycle, employee=employee, tenant=own)
+        definition = WorkflowDefinition.objects.create(
+            name="Own workflow", doc_type="SAR", version=1, tenant=own)
+        WorkflowStage.objects.create(
+            definition=definition, key="missing_role", label="Missing role", order=1,
+            assignee_strategy=AssigneeStrategy.ROLE, role="NO_SUCH_ROLE",
+            allowed_actions=[StageAction.VERIFY], tenant=own)
+
+        instance = start_workflow(sar, faculty_user)
+
+        self.assertEqual(instance.tasks.get().assignee, own_admin)

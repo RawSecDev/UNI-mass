@@ -1,10 +1,10 @@
 # UNI-MASS user inventory
 
-Generated: 2026-12-08 12:25 UTC-04:00
+Generated: 2026-12-08 14:22 UTC-04:00
 Environment: local Docker development environment
 Source: live PostgreSQL database behind `api`
 
-This is the clean user inventory after the old `north-test` login users were removed and the new **University of Agriculture, Faisalabad (`uaf`)** tenant user set was created.
+This is the clean user inventory after the retired `north-test` tenant was fully erased and the new **University of Agriculture, Faisalabad (`uaf`)** tenant user set was created.
 
 > All fabricated UAF tenant users currently use the development password `Test@12345`. These are synthetic `.test` accounts for local/demo use only, never real university users. Password hashes are not included.
 
@@ -17,11 +17,15 @@ This is the clean user inventory after the old `north-test` login users were rem
 | UAF tenant users | 19 |
 | Old `north-test` tenant users | 0 |
 | Active users | 20 |
-| Django staff users | 2 |
+| Django staff users | 1 |
+| Django superusers | 1 |
+| Tenant users with Django staff/superuser flags | 0 |
 | Users linked to employee records | 19 |
 | Login-only users without employee records | 1 |
 | Active authority/post holders | 5 |
+| Old `north-test` tenant rows | 0 |
 | Orphaned validation/smoke artifacts | 0 |
+| Orphaned media files | 0 |
 
 Current active authority holders:
 
@@ -33,9 +37,9 @@ Current active authority holders:
 
 ## Platform-level user
 
-| DB ID | Username | Login email / user ID | Display name | Active | Staff | Roles / access | Employee record | Authority / post |
-|---:|---|---|---|---|---|---|---|---|
-| 1 | `owner` | `owner@test.dev` | — | yes | yes | `PLATFORM_ADMIN` / university | — | — |
+| DB ID | Username | Login email / user ID | Display name | Active | Django staff | Django superuser | Roles / access | Employee record | Authority / post |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | `owner` | `owner@test.dev` | — | yes | yes | yes | `PLATFORM_ADMIN` / university | — | — |
 
 ## University of Agriculture, Faisalabad users
 
@@ -43,9 +47,9 @@ Tenant code: `uaf`
 Tenant name: **University of Agriculture, Faisalabad**
 Tenant status/plan: `ACTIVE` / `enterprise`
 
-| DB ID | Username | Login email / user ID | Display name | Staff | Roles / access | Employee record | Authority / post |
+| DB ID | Username | Login email / user ID | Display name | Django staff | Roles / access | Employee record | Authority / post |
 |---:|---|---|---|---|---|---|---|
-| 19 | `uaf.admin` | `admin@uaf.test` | UAF System Administrator | yes | `ADMIN` / university, `ITRCDB` | `UAF-0001` — Administrative Officer — IT Resource Center & Data Bank | — |
+| 19 | `uaf.admin` | `admin@uaf.test` | UAF System Administrator | no | `ADMIN` / university, `ITRCDB` | `UAF-0001` — Administrative Officer — IT Resource Center & Data Bank | — |
 | 20 | `uaf.registrar` | `registrar@uaf.test` | UAF Registrar | no | `REGISTRAR` / university, `REGISTRAR-OFFICE` | `UAF-0002` — Registrar — Office of the Registrar | — |
 | 21 | `uaf.hr` | `hr.director@uaf.test` | UAF Director Human Resource | no | `REGISTRAR` / university, `HR-DIR` | `UAF-0003` — Director — Directorate of Human Resource | — |
 | 22 | `uaf.treasurer` | `treasurer@uaf.test` | UAF Treasurer | no | `FACULTY` / self, `TREASURER-OFFICE` | `UAF-0004` — Treasurer — Office of the Treasurer | — |
@@ -71,8 +75,10 @@ Tenant status/plan: `ACTIVE` / `enterprise`
 - `ORIC` is an access permission. The person who is actually Director ORIC is determined by the active `ORIC_HEAD` authority assignment, currently `oric.director@uaf.test`.
 - The ORIC Director is substantively a Professor in Computer Science, which correctly models a senior professor holding Director ORIC as an additional charge.
 - ORIC wing users are non-teaching office staff and therefore do not enter HEC faculty-reporting populations.
-- `admin@uaf.test` is both a Django staff account and a linked employee record for directory/testing completeness.
-- The old `north-test` tenant still exists as configuration/data, but it now has zero login users. Its old employee rows were not deleted; only the old login users and their directly dependent login/role/authority rows were removed.
+- `admin@uaf.test` is a university-level `ADMIN` application account and linked employee record. It is deliberately **not** Django staff and has no `/sysadmin` access.
+- `/sysadmin` is restricted to active tenant-less Django superusers who also hold `PLATFORM_ADMIN`; currently that is only `owner@test.dev`.
+- The retired `north-test` tenant was fully erased: tenant row, operational data, tenant audit entries, the related platform impersonation audit entry, and all orphaned media artifacts. No `north-test` rows remain.
+- Test media isolation is enabled so future backend test runs do not recreate stray files in `media/`.
 
 ## Reprovisioning
 

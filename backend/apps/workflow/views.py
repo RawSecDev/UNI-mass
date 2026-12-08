@@ -4,6 +4,8 @@ from django.core.cache import cache
 from django.db.models import Q
 from rest_framework import decorators, response, status, viewsets
 
+from apps.accounts.permissions import is_tenant_admin
+
 from .models import TaskStatus, WorkflowTask, WorkflowDefinition, WorkflowStage
 from .serializers import ActSerializer, TaskSerializer
 from .services import act, delegating_to
@@ -26,7 +28,7 @@ class InboxViewSet(viewsets.ReadOnlyModelViewSet):
         qs = WorkflowTask.objects.select_related(
             "stage", "instance__definition", "assignee", "on_behalf_of"
         ).order_by("due_at", "-created_at")
-        if self.request.query_params.get("all") == "1" and self.request.user.is_staff:
+        if self.request.query_params.get("all") == "1" and is_tenant_admin(self.request.user):
             return qs
         user = self.request.user
         return qs.filter(
@@ -61,7 +63,7 @@ class WorkflowDefinitionViewSet(viewsets.ModelViewSet):
 
     def check_permissions(self, request):
         super().check_permissions(request)
-        ok = request.user.roles.filter(role__in=("ADMIN", "REGISTRAR")).exists() or request.user.is_staff
+        ok = is_tenant_admin(request.user)
         if not ok:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("University admins only.")

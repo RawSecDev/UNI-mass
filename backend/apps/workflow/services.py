@@ -3,9 +3,9 @@ import hashlib
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.db import models
 from django.utils import timezone
 
+from apps.core.tenancy import get_current_tenant
 from apps.org.models import AuthorityAssignment, Delegation
 
 from .models import (
@@ -169,14 +169,22 @@ def _open_task(instance, stage):
         # vacant post (or the only resolvable holder is the subject) — park on
         # the admin desk and alert, never silently stall the file
         from apps.notifications.services import notify
-        fallback = User.objects.filter(
-            is_staff=True, is_active=True).order_by("pk").first()
+        tenant = (
+            get_current_tenant()
+            or getattr(instance, "tenant", None)
+            or getattr(instance.definition, "tenant", None)
+            or getattr(instance.subject, "tenant", None)
+        )
+        admin_desk = User.objects.filter(
+            roles__role__in=("ADMIN", "REGISTRAR"), is_active=True)
+        if tenant is not None:
+            admin_desk = admin_desk.filter(tenant=tenant, roles__tenant=tenant)
+        else:
+            admin_desk = admin_desk.filter(tenant__isnull=True, roles__tenant__isnull=True)
+        fallback = admin_desk.order_by("pk").first()
         if fallback:
             assignees = [fallback]
-            for admin in User.objects.filter(
-                models.Q(is_staff=True) | models.Q(roles__role="REGISTRAR"),
-                is_active=True,
-            ).distinct():
+            for admin in admin_desk.distinct():
                 notify(
                     admin, "ROUTING_GAP",
                     f"Routing gap — {stage.label}",

@@ -3,14 +3,17 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from apps.accounts.models import UserRole
 from apps.people.models import Employee, ProfileChangeRequest
 
 User = get_user_model()
 
 
 def _user(email, staff=False):
-    return User.objects.create_user(
-        email.split("@")[0], email, "x12345678", is_staff=staff)
+    user = User.objects.create_user(email.split("@")[0], email, "x12345678")
+    if staff:
+        UserRole.objects.create(user=user, role="ADMIN")
+    return user
 
 
 def _employee(user, p_no):

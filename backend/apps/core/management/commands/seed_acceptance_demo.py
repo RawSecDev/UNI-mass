@@ -64,10 +64,10 @@ class Command(BaseCommand):
             f"Acceptance tenants seeded. Password for all test users: {PASSWORD}"
         ))
 
-    def user(self, username, email, tenant, first_name="", staff=False):
+    def user(self, username, email, tenant, first_name=""):
         u, created = User.objects.get_or_create(
             username=username,
-            defaults={"email": email, "tenant": tenant, "first_name": first_name, "is_staff": staff},
+            defaults={"email": email, "tenant": tenant, "first_name": first_name},
         )
         if created:
             u.set_password(PASSWORD)
@@ -75,8 +75,10 @@ class Command(BaseCommand):
         changed = []
         if u.tenant_id != tenant.id:
             u.tenant = tenant; changed.append("tenant")
-        if staff and not u.is_staff:
-            u.is_staff = True; changed.append("is_staff")
+        if u.is_staff:
+            u.is_staff = False; changed.append("is_staff")
+        if u.is_superuser:
+            u.is_superuser = False; changed.append("is_superuser")
         if changed:
             u.save(update_fields=changed)
         return u
@@ -87,6 +89,7 @@ class Command(BaseCommand):
     def _seed_tenant(self, tenant, domain):
         prefix = tenant.code.split("-")[0]
         seed_uaf_hierarchy()
+        User.objects.filter(tenant=tenant).update(is_staff=False, is_superuser=False)
         if Employee.objects.filter(p_no=f"{prefix.upper()}-0001").exists():
             # Idempotent repair pass: earlier seeds did not populate row-level
             # evidence URLs, which are required for end-to-end SAR submission.
@@ -109,15 +112,15 @@ class Command(BaseCommand):
         dean_office = OrgUnit.objects.get(code="DEAN-SCI")
 
         users = {}
-        for key, uname, email, name, role, scope, staff in [
-            ("admin", f"{prefix}.admin", f"admin@{domain}", "University Admin", Role.ADMIN, Scope.UNIVERSITY, True),
-            ("registrar", f"{prefix}.registrar", f"registrar@{domain}", "Registrar Test User", Role.REGISTRAR, Scope.UNIVERSITY, False),
-            ("oric", f"{prefix}.oric", f"oric@{domain}", "ORIC Test Officer", Role.ORIC, Scope.UNIVERSITY, False),
-            ("hod", f"{prefix}.hod", f"hod@{domain}", "CS HoD Test User", Role.HOD, Scope.DEPARTMENT, False),
-            ("dean", f"{prefix}.dean", f"dean@{domain}", "Dean Test User", Role.DEAN, Scope.FACULTY, False),
-            ("vc", f"{prefix}.vc", f"vc@{domain}", "VC Test User", Role.VC, Scope.UNIVERSITY, False),
+        for key, uname, email, name, role, scope in [
+            ("admin", f"{prefix}.admin", f"admin@{domain}", "University Admin", Role.ADMIN, Scope.UNIVERSITY),
+            ("registrar", f"{prefix}.registrar", f"registrar@{domain}", "Registrar Test User", Role.REGISTRAR, Scope.UNIVERSITY),
+            ("oric", f"{prefix}.oric", f"oric@{domain}", "ORIC Test Officer", Role.ORIC, Scope.UNIVERSITY),
+            ("hod", f"{prefix}.hod", f"hod@{domain}", "CS HoD Test User", Role.HOD, Scope.DEPARTMENT),
+            ("dean", f"{prefix}.dean", f"dean@{domain}", "Dean Test User", Role.DEAN, Scope.FACULTY),
+            ("vc", f"{prefix}.vc", f"vc@{domain}", "VC Test User", Role.VC, Scope.UNIVERSITY),
         ]:
-            u = self.user(uname, email, tenant, name, staff)
+            u = self.user(uname, email, tenant, name)
             self.role(u, role, scope, dept if role == Role.HOD else None)
             users[key] = u
 

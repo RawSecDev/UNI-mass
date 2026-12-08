@@ -27,8 +27,7 @@ User = get_user_model()
 def _user(email, staff=False):
     u = User.objects.create_user(email.split("@")[0], email, "x12345678")
     if staff:
-        u.is_staff = True
-        u.save(update_fields=["is_staff"])
+        UserRole.objects.create(user=u, role="ADMIN")
     return u
 
 
@@ -165,7 +164,7 @@ class AuditFixTest(TestCase):
         inst = start_workflow(sar, u)
         task = inst.tasks.get()
         self.assertIsNotNone(task.assignee)          # never an invisible task
-        self.assertTrue(task.assignee.is_staff)
+        self.assertTrue(task.assignee.roles.filter(role="ADMIN").exists())
 
     # --- fix 4: subject can never hold their own verification task --------
 
@@ -182,7 +181,7 @@ class AuditFixTest(TestCase):
         inst = start_workflow(sar, u)
         task = inst.tasks.get()
         self.assertNotEqual(task.assignee, u)
-        self.assertTrue(task.assignee.is_staff)  # parked on admin desk
+        self.assertTrue(task.assignee.roles.filter(role="ADMIN").exists())  # parked on admin desk
 
     # --- fix 5: save_verified requires the pending desk task --------------
 

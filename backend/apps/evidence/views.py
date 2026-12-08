@@ -2,6 +2,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.http import FileResponse, Http404
 from rest_framework import decorators, parsers, response, status, viewsets
 
+from apps.accounts.permissions import is_tenant_admin
+
 from .models import EvidenceFile, EvidenceLink, EvidenceVersion
 from .serializers import EvidenceFileSerializer
 
@@ -70,15 +72,10 @@ def validate_upload(blob):
     return None
 
 
-def _tenant_admin(user):
-    """Business tenant administration — deliberately separate from Django is_staff."""
-    return user.roles.filter(role__in=("ADMIN", "REGISTRAR")).exists()
-
-
 def _can_view(user, ev_file):
     """Private file ACL: owner, tenant admin/registrar, ORIC office (ORIC-linked
     institutional evidence only), or an authority holding a task on the linked SAR."""
-    if _tenant_admin(user) or ev_file.owner_id == user.id:
+    if is_tenant_admin(user) or ev_file.owner_id == user.id:
         return True
     if user.roles.filter(role="ORIC").exists():
         # ORIC verifies institutional activity records, not SAR-only personal evidence.
@@ -105,7 +102,7 @@ class EvidenceFileViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = EvidenceFile.objects.prefetch_related("versions", "links")
-        if _tenant_admin(self.request.user):
+        if is_tenant_admin(self.request.user):
             return qs
         return qs.filter(owner=self.request.user)
 
@@ -155,7 +152,7 @@ class EvidenceFileViewSet(viewsets.ReadOnlyModelViewSet):
             record = ct.get_object_for_this_type(pk=object_id)
         except Exception:
             return response.Response({"detail": "Link target not found."}, status=400)
-        if not _tenant_admin(request.user):
+        if not is_tenant_admin(request.user):
             # caller may only link files to records they own
             sar = getattr(record, "sar", None)
             emp = getattr(sar if sar is not None else record, "employee", None)

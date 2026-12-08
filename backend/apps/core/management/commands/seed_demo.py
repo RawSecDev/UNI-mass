@@ -47,7 +47,7 @@ class Command(BaseCommand):
         ))
 
     def _seed_base(self):
-        admin = User.objects.create_superuser("admin", "admin@demo.edu", "admin123")
+        admin = User.objects.create_user("admin", "admin@demo.edu", "admin123")
         campus = Campus.objects.create(name="Main Campus", code="MAIN", is_main=True)
         fac = Faculty.objects.create(name="Faculty of Sciences", code="SCI", campus=campus)
         dept = OrgUnit.objects.create(

@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import decorators, response, status, views, viewsets
 
+from apps.accounts.permissions import is_tenant_admin
 from apps.audit.services import log
 
 from .models import AppointmentType, Designation, Employee, ProfileChangeRequest
@@ -30,8 +31,8 @@ def profile_completeness(employee):
     return round(done / total * 100), missing
 
 
-def _is_staff_or_registrar(user):
-    return user.is_staff or user.roles.filter(role__in=("REGISTRAR", "ADMIN")).exists()
+def _is_tenant_admin(user):
+    return is_tenant_admin(user)
 
 
 def _jurisdiction_employee_filter(user):
@@ -62,7 +63,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         user = self.request.user
-        if _is_staff_or_registrar(user):
+        if _is_tenant_admin(user):
             return qs
         # university-wide mandates see everyone
         if user.roles.filter(role__in=("VC", "ORIC")).exists():
@@ -76,12 +77,12 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         user = self.request.user
-        if self.action == "list" or (self.action == "retrieve" and not _is_staff_or_registrar(user)):
+        if self.action == "list" or (self.action == "retrieve" and not _is_tenant_admin(user)):
             return EmployeePublicSerializer
         return EmployeeSerializer
 
     def _deny_unless_staff(self):
-        if not _is_staff_or_registrar(self.request.user):
+        if not _is_tenant_admin(self.request.user):
             return response.Response(
                 {"detail": "Master employee records are HR-managed. "
                            "Request changes via /me/request_change."},
@@ -370,7 +371,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=False, methods=["get"])
     def change_requests(self, request):
-        if _is_staff_or_registrar(request.user):
+        if _is_tenant_admin(request.user):
             qs = ProfileChangeRequest.objects.select_related("employee", "decided_by")
         else:
             qs = ProfileChangeRequest.objects.filter(employee__user=request.user)
@@ -388,13 +389,13 @@ class ChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         qs = ProfileChangeRequest.objects.select_related(
             "employee", "decided_by").order_by("-created_at")
-        if _is_staff_or_registrar(self.request.user):
+        if _is_tenant_admin(self.request.user):
             return qs
         return qs.filter(employee__user=self.request.user)
 
     @decorators.action(detail=True, methods=["post"])
     def decide(self, request, pk=None):
-        if not _is_staff_or_registrar(request.user):
+        if not _is_tenant_admin(request.user):
             return response.Response({"detail": "HR/Registrar only."}, status=403)
         cr = ProfileChangeRequest.objects.filter(pk=pk, approved__isnull=True).first()
         if not cr:
@@ -439,7 +440,7 @@ class ProfileRecordLifecycleView(views.APIView):
         if not obj:
             return response.Response({"detail": "Not found."}, status=404)
         action = request.data.get("action")
-        staff = _is_staff_or_registrar(request.user)
+        staff = _is_tenant_admin(request.user)
         owner = obj.employee.user_id == request.user.id
         if not staff and not (owner and action == "claim"):
             return response.Response({"detail": "Only HR/registrar can verify profile records."}, status=403)

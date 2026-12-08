@@ -46,7 +46,7 @@ if not DEBUG:
     X_FRAME_OPTIONS = "DENY"
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "apps.core.admin_config.UniMassAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -149,6 +149,7 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = ROOT_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+TEST_RUNNER = "apps.core.testrunner.IsolatedMediaTestRunner"
 APPEND_SLASH = False  # ApiSlashMiddleware handles /api/ paths internally
 
 # DRF

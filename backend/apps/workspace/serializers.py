@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from apps.accounts.permissions import is_tenant_admin
+
 from .models import CalendarEvent, EventScope
 
 
@@ -28,7 +30,7 @@ class CalendarEventSerializer(serializers.ModelSerializer):
         scope = attrs.get("scope", getattr(self.instance, "scope", EventScope.PERSONAL))
         user = self.context["request"].user
         if scope == EventScope.UNIVERSITY:
-            authoritative = user.is_staff or user.roles.exclude(role="FACULTY").exists()
+            authoritative = is_tenant_admin(user) or user.roles.exclude(role="FACULTY").exists()
             if not authoritative:
                 raise serializers.ValidationError(
                     {"scope": "Only authorities can publish university-wide events."})

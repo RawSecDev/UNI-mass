@@ -1,6 +1,6 @@
 """Platform-owner API — Tier 1 of the SaaS structure (multi-reports.md §6.1).
 
-Only PLATFORM_ADMINs (or superusers) cross the tenant boundary here: every
+Only tenant-less PLATFORM_ADMINs cross the tenant boundary here: every
 query deliberately uses `all_objects` / tenant-explicit filtering.
 """
 import secrets
@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.models import Role, Scope, UserRole
+from apps.accounts.permissions import is_platform_admin
 from apps.core.models import Tenant
 
 User = get_user_model()
@@ -20,7 +21,7 @@ RECORD_MODELS = None  # lazy — populated per request to avoid app-loading cycl
 
 
 def _is_platform_admin(user):
-    return user.is_superuser or user.roles.filter(role=Role.PLATFORM_ADMIN).exists()
+    return is_platform_admin(user)
 
 
 def _tenant_stats(tenant):
@@ -251,7 +252,7 @@ class TenantImpersonateView(views.APIView):
             return Response({"detail": "Not found."}, status=404)
         target = (
             User.objects.filter(tenant=tenant, roles__role=Role.ADMIN).first()
-            or User.objects.filter(tenant=tenant, is_staff=True).first()
+            or User.objects.filter(tenant=tenant, roles__role=Role.REGISTRAR).first()
             or User.objects.filter(tenant=tenant).first()
         )
         if not target:

@@ -22,5 +22,7 @@ Custom build. **No Frappe.** Backend: Django 6 + DRF (`backend/`, port 8001 — 
 - Sensitive fields (CNIC, NTN, bank) — mask in list serializers; never log; encrypt at rest before production.
 - Evidence files are private only — authorization-checked endpoints, never public `/media/` links.
 - Audit: `apps.audit.AuditEntry` is append-only and hash-chained — never update/delete rows.
+- `/sysadmin` is platform-owner-only: active tenant-less superuser with `PLATFORM_ADMIN`. Never grant tenant users Django staff/superuser flags; university administration uses role-based `is_tenant_admin` permissions.
+- Backend tests use isolated media storage (`apps.core.testrunner.IsolatedMediaTestRunner`); test artifacts must not accumulate in `media/`.
 - Scoring rules for SAR belong in config tables (GradeBand, IncrementRule, FormParameter), not constants in code.
 - Secrets in `.env` only; `.env` is gitignored.

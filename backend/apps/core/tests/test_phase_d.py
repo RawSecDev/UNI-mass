@@ -126,8 +126,8 @@ class OrgConfigApiTest(TestCase):
         dept = OrgUnit.objects.create(tenant=tenant, name="D", code="D", kind="DEPARTMENT", faculty=fac)
         normal = make_user("normal")
         staff = make_user("staff")
-        staff.is_staff = True
-        staff.save(update_fields=["is_staff"])
+        from apps.accounts.models import UserRole
+        UserRole.objects.create(user=staff, role="ADMIN")
         c = APIClient()
         c.force_authenticate(normal)
         r = c.post("/api/v1/org/programs", {"org_unit": str(dept.id), "name": "BS X", "code": "BSX", "level": "BS"}, format="json")

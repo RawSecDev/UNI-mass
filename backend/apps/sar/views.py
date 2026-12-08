@@ -6,6 +6,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import decorators, response, viewsets
 
+from apps.accounts.permissions import is_tenant_admin
 from apps.people.models import Employee
 from apps.workflow.services import start_workflow
 
@@ -78,7 +79,7 @@ class SARViewSet(viewsets.ModelViewSet):
             "employee", "cycle", "cycle__template"
         ).prefetch_related("values").order_by("-created_at")
         user = self.request.user
-        if user.is_staff:
+        if is_tenant_admin(user):
             return qs
         if self.request.query_params.get("all") == "1":
             # jurisdiction-scoped "all" (MASTER_PLAN §6.5): uni-wide roles see
@@ -108,7 +109,7 @@ class SARViewSet(viewsets.ModelViewSet):
     def export(self, request):
         """CSV extract of SAR results — authorities only (Dean/VC/Registrar/ORIC/admin)."""
         user = request.user
-        allowed = user.is_staff or user.roles.filter(
+        allowed = is_tenant_admin(user) or user.roles.filter(
             role__in=("DEAN", "VC", "REGISTRAR", "ORIC", "ADMIN", "AUDITOR")).exists()
         if not allowed:
             return response.Response({"detail": "Authority only."}, status=403)
@@ -150,7 +151,7 @@ class SARViewSet(viewsets.ModelViewSet):
         sar = self.get_object()
         if sar.status not in (SARStatus.DRAFT, SARStatus.RETURNED, SARStatus.REOPENED):
             return response.Response({"detail": "SAR is not editable."}, status=400)
-        if sar.employee.user_id != request.user.id and not request.user.is_staff:
+        if sar.employee.user_id != request.user.id and not is_tenant_admin(request.user):
             return response.Response({"detail": "Only the subject can edit context fields."}, status=403)
         items = SARValueInputSerializer(data=request.data.get("values", []), many=True)
         items.is_valid(raise_exception=True)
@@ -283,7 +284,7 @@ class SARViewSet(viewsets.ModelViewSet):
             assignee=request.user, status=TaskStatus.PENDING,
             instance__subject_type__model="sar", instance__subject_id=str(sar.pk),
         ).exists()
-        if not holds_desk and not request.user.is_staff:
+        if not holds_desk and not is_tenant_admin(request.user):
             return response.Response(
                 {"detail": "Only the authority with this SAR on their desk "
                            "may write verified scores."}, status=403)
@@ -344,7 +345,7 @@ class SARViewSet(viewsets.ModelViewSet):
                     errors.append(f"{p.label}: use the confidential pen-picture input, not verified scores.")
                     continue
                 expected = (p.verifier_role or "").upper()
-                if expected and stage_role != expected and not request.user.is_staff:
+                if expected and stage_role != expected and not is_tenant_admin(request.user):
                     errors.append(
                         f"{p.label}: awarded by {expected}; this desk is {stage_role or 'not that authority'}.")
                     continue
@@ -515,7 +516,7 @@ class SARViewSet(viewsets.ModelViewSet):
             assignee=request.user, status=TaskStatus.PENDING,
             instance__subject_type__model="sar", instance__subject_id=str(sar.pk),
         ).select_related("stage").first()
-        if not task and not request.user.is_staff:
+        if not task and not is_tenant_admin(request.user):
             return response.Response(
                 {"detail": "Only the authority with this SAR on their desk "
                            "may write the pen picture."}, status=403)
@@ -537,9 +538,9 @@ class SARViewSet(viewsets.ModelViewSet):
             return response.Response(
                 {"detail": f"At {task.stage.label}, the proforma assigns {label} for this faculty member."},
                 status=400)
-        if not task and not request.user.is_staff:
+        if not task and not is_tenant_admin(request.user):
             return response.Response({"detail": "Not authorized."}, status=403)
-        if not task and request.user.is_staff:
+        if not task and is_tenant_admin(request.user):
             # staff support edits still cannot violate the delegation shape
             mode = pen_picture_mode(sar.employee)
             valid = {"VC_ALL": {"G"}, "DEAN_G1_G2": {"G1", "G2"}}.get(mode, {"G1", "G2", "G3"})
@@ -588,12 +589,12 @@ class SARViewSet(viewsets.ModelViewSet):
         sar = SAR.objects.filter(pk=pk).first()  # bypass scoped qs — role authorizes
         if not sar:
             return response.Response({"detail": "Not found."}, status=404)
-        allowed = request.user.is_staff or request.user.roles.filter(
+        allowed = is_tenant_admin(request.user) or request.user.roles.filter(
             role__in=["DEAN", "VC", "REGISTRAR", "GRIEVANCE"]
         ).exists()
         if not allowed:
             return response.Response({"detail": "Not authorized."}, status=403)
-        uni_wide = request.user.is_staff or request.user.roles.filter(
+        uni_wide = is_tenant_admin(request.user) or request.user.roles.filter(
             role__in=("VC", "REGISTRAR", "GRIEVANCE")).exists()
         if not uni_wide:  # a Dean decides only within their own faculty
             me = Employee.objects.filter(user=request.user).first()
@@ -637,7 +638,7 @@ class SARViewSet(viewsets.ModelViewSet):
         sar = SAR.objects.filter(pk=pk).first()  # bypass scoped qs — role authorizes
         if not sar:
             return response.Response({"detail": "Not found."}, status=404)
-        allowed = request.user.is_staff or request.user.roles.filter(
+        allowed = is_tenant_admin(request.user) or request.user.roles.filter(
             role__in=["GRIEVANCE", "VC", "REGISTRAR"]
         ).exists()
         if not allowed:

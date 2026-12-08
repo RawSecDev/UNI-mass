@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import AttendanceRecord
+from apps.accounts.permissions import is_tenant_admin
 from apps.oric.models import Project, Publication, ResearchGrant
 from apps.people.models import Employee
 from apps.sar.models import SAR, EvaluationCycle
@@ -28,7 +29,7 @@ def scoped_events(user):
             visible |= Q(scope=EventScope.DEPARTMENT, org_unit=emp.org_unit)
         if emp.faculty_id:
             visible |= Q(scope=EventScope.FACULTY, faculty=emp.faculty)
-    if user.is_staff:
+    if is_tenant_admin(user):
         return qs
     return qs.filter(visible).distinct()
 
@@ -48,7 +49,7 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_destroy(self, instance):
-        if instance.owner_id != self.request.user.id and not self.request.user.is_staff:
+        if instance.owner_id != self.request.user.id and not is_tenant_admin(self.request.user):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Only the owner can delete this event.")
         instance.delete()

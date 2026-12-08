@@ -104,16 +104,17 @@ class Command(BaseCommand):
                 defaults={"label": label, "due_date": today + timedelta(days=days), "allow_late": True},
             )
 
-    def _user(self, tenant, username, email, name, staff=False):
+    def _user(self, tenant, username, email, name):
         user = User.objects.filter(email=email).first()
         if user and user.tenant_id not in (None, tenant.id):
             raise RuntimeError(f"{email} already belongs to another tenant")
         if user is None:
-            user = User.objects.create_user(username, email, PASSWORD, tenant=tenant, first_name=name, is_staff=staff)
+            user = User.objects.create_user(username, email, PASSWORD, tenant=tenant, first_name=name)
         user.username = username
         user.first_name = name
         user.tenant = tenant
-        user.is_staff = staff
+        user.is_staff = False
+        user.is_superuser = False
         user.is_active = True
         user.set_password(PASSWORD)
         user.save()
@@ -172,34 +173,34 @@ class Command(BaseCommand):
             return OrgUnit.objects.get(code=code) if code else None
 
         specs = [
-            # username, email, name, role, scope, designation, org unit, BPS, staff, authority
-            ("uaf.admin", "admin@uaf.test", "UAF System Administrator", Role.ADMIN, Scope.UNIVERSITY, Designation.ADMIN_OFFICER, "ITRCDB", 17, True, None),
-            ("uaf.registrar", "registrar@uaf.test", "UAF Registrar", Role.REGISTRAR, Scope.UNIVERSITY, Designation.REGISTRAR, "REGISTRAR-OFFICE", 20, False, None),
-            ("uaf.hr", "hr.director@uaf.test", "UAF Director Human Resource", Role.REGISTRAR, Scope.UNIVERSITY, Designation.DIRECTOR, "HR-DIR", 20, False, None),
-            ("uaf.treasurer", "treasurer@uaf.test", "UAF Treasurer", Role.FACULTY, Scope.SELF, Designation.TREASURER, "TREASURER-OFFICE", 20, False, None),
-            ("uaf.controller", "controller@uaf.test", "UAF Controller of Examinations", Role.FACULTY, Scope.SELF, Designation.CONTROLLER_EXAM, "CONTROLLER-EXAM", 20, False, None),
-            ("uaf.qec", "qec.director@uaf.test", "UAF Director QEC", Role.FACULTY, Scope.SELF, Designation.DIRECTOR, "QEC", 20, False, None),
-            ("uaf.oric.director", "oric.director@uaf.test", "Professor UAF ORIC Director", Role.ORIC, Scope.UNIVERSITY, Designation.PROFESSOR, "CS", 21, False, (PostKind.ORIC_HEAD, "ORIC")),
-            ("uaf.oric.rdo", "oric.rdo@uaf.test", "UAF ORIC Research Operations Manager", Role.ORIC, Scope.UNIVERSITY, Designation.MANAGER, "ORIC-RDO", 18, False, None),
-            ("uaf.oric.innovation", "oric.innovation@uaf.test", "UAF ORIC Innovation Officer", Role.ORIC, Scope.UNIVERSITY, Designation.RESEARCH_OFFICER, "ORIC-INNOVATION", 17, False, None),
-            ("uaf.oric.commercial", "oric.commercial@uaf.test", "UAF ORIC Commercialization Manager", Role.ORIC, Scope.UNIVERSITY, Designation.MANAGER, "ORIC-COMMERCIALIZATION", 18, False, None),
-            ("uaf.dean.sci", "dean.sci@uaf.test", "UAF Dean Faculty of Sciences", Role.DEAN, Scope.FACULTY, Designation.PROFESSOR, "CS", 21, False, (PostKind.DEAN, "DEAN-SCI")),
-            ("uaf.hod.cs", "hod.cs@uaf.test", "UAF Chairman Computer Science", Role.HOD, Scope.DEPARTMENT, Designation.ASSOC_PROF, "CS", 20, False, (PostKind.HOD, "CS")),
-            ("uaf.principal.tts", "principal.tts@uaf.test", "UAF Principal TTS College", Role.PRINCIPAL, Scope.CAMPUS, Designation.PROFESSOR, "TTS-COLLEGE", 21, False, (PostKind.PRINCIPAL, "TTS-COLLEGE")),
-            ("uaf.vc", "vc@uaf.test", "UAF Vice Chancellor", Role.VC, Scope.UNIVERSITY, Designation.PROFESSOR, "CS", 22, False, (PostKind.VC, None)),
-            ("uaf.faculty1", "faculty1@uaf.test", "UAF Faculty One", Role.FACULTY, Scope.SELF, Designation.ASST_PROF, "CS", 19, False, None),
-            ("uaf.faculty2", "faculty2@uaf.test", "UAF Faculty Two", Role.FACULTY, Scope.SELF, Designation.LECTURER, "CS", 18, False, None),
-            ("uaf.faculty3", "faculty3@uaf.test", "UAF Faculty Three", Role.FACULTY, Scope.SELF, Designation.ASSOC_PROF, "BOTANY", 20, False, None),
-            ("uaf.auditor", "auditor@uaf.test", "UAF Auditor", Role.AUDITOR, Scope.UNIVERSITY, Designation.ADMIN_OFFICER, "MONITORING-EVAL", 18, False, None),
-            ("uaf.grievance", "grievance@uaf.test", "UAF Grievance Committee Member", Role.GRIEVANCE, Scope.UNIVERSITY, Designation.PROFESSOR, "CS", 21, False, None),
+            # username, email, name, role, scope, designation, org unit, BPS, authority
+            ("uaf.admin", "admin@uaf.test", "UAF System Administrator", Role.ADMIN, Scope.UNIVERSITY, Designation.ADMIN_OFFICER, "ITRCDB", 17, None),
+            ("uaf.registrar", "registrar@uaf.test", "UAF Registrar", Role.REGISTRAR, Scope.UNIVERSITY, Designation.REGISTRAR, "REGISTRAR-OFFICE", 20, None),
+            ("uaf.hr", "hr.director@uaf.test", "UAF Director Human Resource", Role.REGISTRAR, Scope.UNIVERSITY, Designation.DIRECTOR, "HR-DIR", 20, None),
+            ("uaf.treasurer", "treasurer@uaf.test", "UAF Treasurer", Role.FACULTY, Scope.SELF, Designation.TREASURER, "TREASURER-OFFICE", 20, None),
+            ("uaf.controller", "controller@uaf.test", "UAF Controller of Examinations", Role.FACULTY, Scope.SELF, Designation.CONTROLLER_EXAM, "CONTROLLER-EXAM", 20, None),
+            ("uaf.qec", "qec.director@uaf.test", "UAF Director QEC", Role.FACULTY, Scope.SELF, Designation.DIRECTOR, "QEC", 20, None),
+            ("uaf.oric.director", "oric.director@uaf.test", "Professor UAF ORIC Director", Role.ORIC, Scope.UNIVERSITY, Designation.PROFESSOR, "CS", 21, (PostKind.ORIC_HEAD, "ORIC")),
+            ("uaf.oric.rdo", "oric.rdo@uaf.test", "UAF ORIC Research Operations Manager", Role.ORIC, Scope.UNIVERSITY, Designation.MANAGER, "ORIC-RDO", 18, None),
+            ("uaf.oric.innovation", "oric.innovation@uaf.test", "UAF ORIC Innovation Officer", Role.ORIC, Scope.UNIVERSITY, Designation.RESEARCH_OFFICER, "ORIC-INNOVATION", 17, None),
+            ("uaf.oric.commercial", "oric.commercial@uaf.test", "UAF ORIC Commercialization Manager", Role.ORIC, Scope.UNIVERSITY, Designation.MANAGER, "ORIC-COMMERCIALIZATION", 18, None),
+            ("uaf.dean.sci", "dean.sci@uaf.test", "UAF Dean Faculty of Sciences", Role.DEAN, Scope.FACULTY, Designation.PROFESSOR, "CS", 21, (PostKind.DEAN, "DEAN-SCI")),
+            ("uaf.hod.cs", "hod.cs@uaf.test", "UAF Chairman Computer Science", Role.HOD, Scope.DEPARTMENT, Designation.ASSOC_PROF, "CS", 20, (PostKind.HOD, "CS")),
+            ("uaf.principal.tts", "principal.tts@uaf.test", "UAF Principal TTS College", Role.PRINCIPAL, Scope.CAMPUS, Designation.PROFESSOR, "TTS-COLLEGE", 21, (PostKind.PRINCIPAL, "TTS-COLLEGE")),
+            ("uaf.vc", "vc@uaf.test", "UAF Vice Chancellor", Role.VC, Scope.UNIVERSITY, Designation.PROFESSOR, "CS", 22, (PostKind.VC, None)),
+            ("uaf.faculty1", "faculty1@uaf.test", "UAF Faculty One", Role.FACULTY, Scope.SELF, Designation.ASST_PROF, "CS", 19, None),
+            ("uaf.faculty2", "faculty2@uaf.test", "UAF Faculty Two", Role.FACULTY, Scope.SELF, Designation.LECTURER, "CS", 18, None),
+            ("uaf.faculty3", "faculty3@uaf.test", "UAF Faculty Three", Role.FACULTY, Scope.SELF, Designation.ASSOC_PROF, "BOTANY", 20, None),
+            ("uaf.auditor", "auditor@uaf.test", "UAF Auditor", Role.AUDITOR, Scope.UNIVERSITY, Designation.ADMIN_OFFICER, "MONITORING-EVAL", 18, None),
+            ("uaf.grievance", "grievance@uaf.test", "UAF Grievance Committee Member", Role.GRIEVANCE, Scope.UNIVERSITY, Designation.PROFESSOR, "CS", 21, None),
         ]
 
         Post.objects.get_or_create(
             kind=PostKind.VC, org_unit=None,
             defaults={"title": "Vice Chancellor"},
         )
-        for index, (username, email, name, role, scope, designation, org_code, bps, staff, authority) in enumerate(specs, 1):
-            user = self._user(tenant, username, email, name, staff)
+        for index, (username, email, name, role, scope, designation, org_code, bps, authority) in enumerate(specs, 1):
+            user = self._user(tenant, username, email, name)
             org = unit(org_code)
             role_jurisdiction = org
             if authority:

@@ -22,6 +22,7 @@ class Command(BaseCommand):
         )
         user.set_password(opts["password"])
         user.is_staff = True
+        user.is_superuser = True
         user.tenant = None  # tenant-less: sees the platform, not a university
         user.save()
         UserRole.objects.get_or_create(

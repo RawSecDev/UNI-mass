@@ -2,6 +2,8 @@
 from django.db.models import Count, Q
 from rest_framework import response, views
 
+from apps.accounts.permissions import is_tenant_admin
+
 from apps.oric import models as oric_models
 from apps.org.models import AuthorityAssignment
 from apps.sar.models import EvaluationCycle, SAR
@@ -44,7 +46,7 @@ def _sar_scope_qs(user, my_sars):
 
 def _oric_counts(user, employee):
     """Per-register status tallies — own rows for faculty, all rows for ORIC/staff."""
-    officer = user.is_staff or user.roles.filter(role="ORIC").exists()
+    officer = is_tenant_admin(user) or user.roles.filter(role="ORIC").exists()
     out = {}
     for model in ACTIVITY_MODELS:
         qs = model.objects.all() if officer else model.objects.filter(employee=employee)
@@ -55,7 +57,7 @@ def _oric_counts(user, employee):
 
 def _duplicate_warnings(user, employee):
     """Actionable duplicate detection across the highest-risk identity fields."""
-    officer = user.is_staff or user.roles.filter(role="ORIC").exists()
+    officer = is_tenant_admin(user) or user.roles.filter(role="ORIC").exists()
     warnings = []
 
     def scoped(model):
@@ -86,7 +88,7 @@ class TenantWorkbookView(views.APIView):
 
     def get(self, request, report):
         roles = {r.role for r in request.user.roles.all()}
-        if not (request.user.is_staff or roles.intersection(self.allowed_roles)):
+        if not roles.intersection(self.allowed_roles):
             return response.Response({"detail": "University report access requires ADMIN, REGISTRAR, ORIC, VC or DEAN."}, status=403)
         tenant = getattr(request, "tenant", None) or getattr(request.user, "tenant", None)
         if tenant is None:
@@ -134,8 +136,8 @@ class DashboardView(views.APIView):
 
         cycle = EvaluationCycle.objects.filter(status="OPEN").first()
         sar_status_counts = None
-        if any(r in ("HOD", "DEAN", "VC", "ADMIN", "REGISTRAR") for r in roles) or user.is_staff:
-            scope = SAR.objects.all() if (user.is_staff or "VC" in roles or "ADMIN" in roles) else desk_sars
+        if any(r in ("HOD", "DEAN", "VC", "ADMIN", "REGISTRAR") for r in roles):
+            scope = SAR.objects.all() if ("VC" in roles or "ADMIN" in roles or "REGISTRAR" in roles) else desk_sars
             sar_status_counts = {
                 r["status"]: r["n"] for r in scope.values("status").annotate(n=Count("id"))
             }
@@ -192,17 +194,13 @@ def _settings_for(tenant):
     return row, merged
 
 
-def _tenant_admin(user):
-    return user.roles.filter(role__in=("ADMIN", "REGISTRAR")).exists()
-
-
 class TenantAdminSettingsView(views.APIView):
     """Tenant-owned operational configuration exposed in the settings UI."""
 
     def _tenant(self, request):
         from apps.core.tenancy import get_current_tenant
         tenant = get_current_tenant() or getattr(request.user, "tenant", None)
-        if tenant is None or not _tenant_admin(request.user):
+        if tenant is None or not is_tenant_admin(request.user):
             return None
         return tenant
 
@@ -262,7 +260,7 @@ class EmailTemplateSettingsView(views.APIView):
 
     def _authorized(self, request):
         tenant = getattr(request.user, "tenant", None)
-        return tenant if tenant and _tenant_admin(request.user) else None
+        return tenant if tenant and is_tenant_admin(request.user) else None
 
     def post(self, request):
         tenant = self._authorized(request)
