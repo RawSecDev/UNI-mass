@@ -39,7 +39,7 @@ Current active authority holders:
 2. Sign in with one account at a time. Use incognito/private windows when testing two users together.
 3. Follow the workflow scenarios in section 9 instead of randomly clicking; they show which accounts are connected.
 4. Use negative tests as well: a user should not receive another role's menu, desk, export, or platform access.
-5. If you create additional users through **Directory → + Quick test user**, those new users are not part of this static inventory until this file is regenerated.
+5. If you create additional users through **Directory → + Quick test user**, those new users are not part of this static inventory until this file is regenerated. After using **Directory → + Quick test user**, click **Complete full profile** or open `/admin/employees` as the university admin to fill CNIC, dates, bio, contact, and HR/master data.
 6. Do not use `owner@test.dev` for normal university workflow testing. The owner is outside the university tenant and has no UAF employee profile.
 7. The guide page itself is restricted to `owner@test.dev` and `admin@uaf.test`. Registrar/HR, ORIC, faculty, and other university users receive a restricted-access response because the page contains demo credentials.
 
@@ -56,6 +56,7 @@ Main frontend routes:
 | `/reports` | personal efficiency/report view |
 | `/sar` | SAR proforma when `NEXT_PUBLIC_ENABLE_SAR=1` |
 | `/settings` | account, security, preferences, tenant settings for authorized admins |
+| `/admin/employees` | HR/admin employee master-profile editor, verification, and change-request decisions |
 | `/user-guide` | restricted tester account/workflow guide — platform owner and university system administrator only |
 | `/platform` | platform-owner console only |
 | `/sysadmin` | raw Django database console — platform owner only |

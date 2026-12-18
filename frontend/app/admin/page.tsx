@@ -46,13 +46,16 @@ export default function Admin() {
           {GROUPS.map((g) => (
             <Panel key={g.name} title={g.name} padded>
               <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 8 }}>
-                {g.items.map((i) => (
-                  <li key={i}>
-                    <a href="/admin/" onClick={(e) => e.preventDefault()} className="um-muted" style={{ fontSize: 14 }}>
-                      {i}
-                    </a>
-                  </li>
-                ))}
+                {g.items.map((i) => {
+                  const href = i === "Employees" ? "/admin/employees" : i === "Change requests" ? "/admin/employees#change-requests" : null;
+                  return (
+                    <li key={i}>
+                      {href ? <Link href={href} style={{ fontSize: 14 }}>{i}</Link> : (
+                        <a href="/admin/" onClick={(e) => e.preventDefault()} className="um-muted" style={{ fontSize: 14 }}>{i}</a>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
               <div className="um-actions" style={{ marginTop: 18 }}>
                 <a className="um-button um-button-secondary um-btn--compact" href="/api/docs/" target="_blank">API docs</a>

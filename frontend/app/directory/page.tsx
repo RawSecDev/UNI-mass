@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Hero, Panel } from "@/components/bits";
@@ -387,9 +388,12 @@ export default function Directory() {
                     <div className="um-mono">{created.login.email} / {created.login.password}</div>
                     {created.authority_post && <div className="um-muted">{created.authority_post.title}</div>}
                   </div>
-                  <button type="button" className="um-button um-button-secondary um-btn--compact" onClick={copyLogin}>
-                    {copied ? "Copied" : "Copy login"}
-                  </button>
+                  <span style={{ display: "inline-flex", gap: 8 }}>
+                    <Link className="um-button um-button-primary um-btn--compact" href={`/admin/employees?employee=${created.id}`}>Complete full profile</Link>
+                    <button type="button" className="um-button um-button-secondary um-btn--compact" onClick={copyLogin}>
+                      {copied ? "Copied" : "Copy login"}
+                    </button>
+                  </span>
                 </div>
               )}
             </div>

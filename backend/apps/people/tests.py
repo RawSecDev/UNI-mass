@@ -4,7 +4,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import UserRole
-from apps.people.models import Employee, ProfileChangeRequest
+from apps.people.models import Employee
 
 User = get_user_model()
 
@@ -85,13 +85,63 @@ class PeopleApiTest(TestCase):
         r = self.c.post(f"/api/v1/people/change-requests/{cr_id}/decide/",
                         {"approve": True}, format="json")
         self.assertEqual(r.status_code, 403)
-        # staff approves → value applied
+        # staff sees it in the pending queue, approves → value applied, queue empties
         self._auth(self.staff)
+        r = self.c.get("/api/v1/people/change-requests/?pending=1")
+        self.assertEqual([row["id"] for row in r.data["results"]], [cr_id])
         r = self.c.post(f"/api/v1/people/change-requests/{cr_id}/decide/",
                         {"approve": True}, format="json")
         self.assertEqual(r.status_code, 200)
         self.emp.refresh_from_db()
         self.assertEqual(self.emp.full_name, "New Name")
+        r = self.c.get("/api/v1/people/change-requests/?pending=1")
+        self.assertEqual(r.data["results"], [])
+
+
+    def test_staff_detail_includes_profile_rows_and_can_patch_master_bio(self):
+        from apps.people.models import Qualification
+        Qualification.objects.create(employee=self.emp, degree="PhD", institute="UAF")
+        self._auth(self.staff)
+        r = self.c.get(f"/api/v1/people/employees/{self.emp.pk}/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["qualifications"][0]["degree"], "PhD")
+        r = self.c.patch(f"/api/v1/people/employees/{self.emp.pk}/", {
+            "date_of_birth": "1990-01-15",
+            "date_of_joining": "2020-02-01",
+            "cnic": "12345-1234567-1",
+            "cell": "03001234567",
+        }, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.emp.refresh_from_db()
+        self.assertEqual(str(self.emp.date_of_birth), "1990-01-15")
+        self.assertEqual(self.emp.cell, "03001234567")
+
+
+    def test_staff_detail_includes_profile_rows_and_can_patch_master_bio_sqlite_shape(self):
+        from apps.people.models import Qualification
+        q = Qualification.objects.create(employee=self.emp, degree="PhD", institute="UAF")
+        self._auth(self.staff)
+        r = self.c.get(f"/api/v1/people/employees/{self.emp.pk}/")
+        self.assertEqual(r.status_code, 200)
+        # Regression contract: nested verification rows must be primitive JSON-safe
+        # values, not model/UUID/date objects that make DRF response rendering hang.
+        row = r.data["qualifications"][0]
+        self.assertEqual(row["degree"], "PhD")
+        self.assertIsInstance(row["id"], str)
+        self.assertEqual(row["id"], str(q.pk))
+        self.assertIsInstance(row["tenant"], str)
+
+    def test_change_request_date_value_is_coerced_when_approved(self):
+        self._auth(self.owner)
+        r = self.c.post("/api/v1/people/employees/me/request_change/", {
+            "field": "date_of_birth", "new_value": "1991-05-20", "reason": "HR correction",
+        }, format="json")
+        self.assertEqual(r.status_code, 201)
+        self._auth(self.staff)
+        r = self.c.post(f"/api/v1/people/change-requests/{r.data['id']}/decide/", {"approve": True}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.emp.refresh_from_db()
+        self.assertEqual(str(self.emp.date_of_birth), "1991-05-20")
 
     def test_self_editable_field_rejected_as_change_request(self):
         self._auth(self.owner)
@@ -106,8 +156,7 @@ class DirectoryScopeTest(TestCase):
     def setUp(self):
         from django.core.cache import cache
         cache.clear()
-        from apps.org.models import (AuthorityAssignment, Campus, Faculty,
-                                     OrgUnit, Post)
+        from apps.org.models import AuthorityAssignment, Campus, Faculty, OrgUnit, Post
         self.c = APIClient()
         campus = Campus.objects.create(name="Main", code="MAIN")
         self.fac = Faculty.objects.create(name="F1", code="F1", campus=campus)

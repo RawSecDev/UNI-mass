@@ -1,7 +1,8 @@
 from django.conf import settings
-from django.db import transaction
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import decorators, response, status, views, viewsets
 
 from apps.accounts.permissions import is_tenant_admin
@@ -9,7 +10,9 @@ from apps.audit.services import log
 
 from .models import AppointmentType, Designation, Employee, ProfileChangeRequest
 from .serializers import (
-    EmployeePublicSerializer, EmployeeSerializer, ProfileChangeRequestSerializer,
+    EmployeePublicSerializer,
+    EmployeeSerializer,
+    ProfileChangeRequestSerializer,
     SelfEditSerializer,
 )
 
@@ -33,6 +36,47 @@ def profile_completeness(employee):
 
 def _is_tenant_admin(user):
     return is_tenant_admin(user)
+
+
+def _profile_rows(employee):
+    def row_value(value):
+        return value.isoformat() if hasattr(value, "isoformat") else value
+    return {
+        "qualifications": [
+            {key: row_value(value) for key, value in {
+                "id": str(q.pk), "tenant": str(q.tenant_id or ""), "degree": q.degree, "field": q.field, "institute": q.institute,
+                "country": q.country, "year": q.year, "grade": q.grade, "status": q.status,
+                "verification_note": q.verification_note,
+            }.items()}
+            for q in employee.qualifications.all()
+        ],
+        "experiences": [
+            {key: row_value(value) for key, value in {
+                "id": str(x.pk), "tenant": str(x.tenant_id or ""), "organization": x.organization, "post": x.post,
+                "from_date": x.from_date, "to_date": x.to_date, "status": x.status,
+                "verification_note": x.verification_note,
+            }.items()}
+            for x in employee.experiences.all()
+        ],
+    }
+
+
+def _coerce_master_value(employee, field_name, raw):
+    field = employee._meta.get_field(field_name)
+    value = raw
+    if value == "" and field.null:
+        return None
+    if isinstance(field, models.DateField):
+        value = parse_date(str(raw))
+        if value is None:
+            raise ValueError("expected YYYY-MM-DD")
+    elif isinstance(field, models.BooleanField):
+        value = str(raw).lower() in ("1", "true", "yes", "on")
+    elif isinstance(field, models.IntegerField) and not isinstance(field, models.BooleanField):
+        value = int(raw) if raw not in (None, "") else None
+    if value is None and not field.null:
+        raise ValueError("value cannot be empty")
+    return value
 
 
 def _jurisdiction_employee_filter(user):
@@ -107,7 +151,11 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         if obj.user_id != request.user.id:
             log(request.user, "EMPLOYEE_VIEWED", "EMPLOYEE", str(obj.pk),
                 ip=request.META.get("REMOTE_ADDR"))
-        return super().retrieve(request, *a, **kw)
+        serializer = self.get_serializer(obj)
+        data = serializer.data.copy()
+        if _is_tenant_admin(request.user):
+            data.update(_profile_rows(obj))
+        return response.Response(data)
 
 
     @decorators.action(detail=False, methods=["post"], url_path="create_with_account")
@@ -124,6 +172,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         if deny:
             return deny
         from django.contrib.auth import get_user_model
+
         from apps.accounts.models import Role, Scope, UserRole
         from apps.core.tenancy import get_current_tenant
         User = get_user_model()
@@ -148,7 +197,13 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return response.Response({"detail": "This email already has a linked employee account."}, status=409)
         if user and user.tenant_id != tenant.id:
             return response.Response({"detail": "Existing login belongs to another tenant."}, status=409)
-        from apps.org.models import AuthorityAssignment, Faculty, OrgUnit, Post, PostKind
+        from apps.org.models import (
+            AuthorityAssignment,
+            Faculty,
+            OrgUnit,
+            Post,
+            PostKind,
+        )
         role = request.data.get("role") or Role.FACULTY
         # Tenant testing shortcut deliberately excludes PLATFORM_ADMIN: platform-owner
         # accounts cross tenant boundaries and must stay in the owner provisioning flow.
@@ -256,16 +311,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         data = EmployeeSerializer(employee).data
         pct, missing = profile_completeness(employee)
         data["completeness"] = {"percent": pct, "missing": missing}
-        data["qualifications"] = [
-            {"id": q.pk, "degree": q.degree, "field": q.field, "institute": q.institute,
-             "country": q.country, "year": q.year, "grade": q.grade, "status": q.status}
-            for q in employee.qualifications.all()
-        ]
-        data["experiences"] = [
-            {"id": x.pk, "organization": x.organization, "post": x.post,
-             "from_date": x.from_date, "to_date": x.to_date, "status": x.status}
-            for x in employee.experiences.all()
-        ]
+        data.update(_profile_rows(employee))
         return response.Response(data)
 
     def _my_employee(self, request):
@@ -389,6 +435,8 @@ class ChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         qs = ProfileChangeRequest.objects.select_related(
             "employee", "decided_by").order_by("-created_at")
+        if self.request.query_params.get("pending") == "1":
+            qs = qs.filter(approved__isnull=True)
         if _is_tenant_admin(self.request.user):
             return qs
         return qs.filter(employee__user=self.request.user)
@@ -401,14 +449,19 @@ class ChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
         if not cr:
             return response.Response({"detail": "No pending change request."}, status=404)
         approve = bool(request.data.get("approve"))
+        if approve:
+            emp = cr.employee
+            try:
+                value = _coerce_master_value(emp, cr.field, cr.new_value)
+            except (TypeError, ValueError):
+                return response.Response(
+                    {"detail": f"Requested value for {cr.field} is invalid and cannot be approved."}, status=400)
+            setattr(emp, cr.field, value)
+            emp.save(update_fields=[cr.field])
         cr.approved = approve
         cr.decided_by = request.user
         cr.decided_at = timezone.now()
         cr.save(update_fields=["approved", "decided_by", "decided_at"])
-        if approve:
-            emp = cr.employee
-            setattr(emp, cr.field, cr.new_value)
-            emp.save(update_fields=[cr.field])
         log(request.user, f"CHANGE_{'APPROVED' if approve else 'REJECTED'}",
             "EMPLOYEE", str(cr.employee_id),
             after={"field": cr.field, "new_value": cr.new_value},
@@ -425,7 +478,6 @@ class ChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
 
 class ProfileRecordLifecycleView(views.APIView):
     """HR lifecycle for qualification/experience/designation/training rows."""
-    MODELS = {}
 
     def _model(self, kind):
         from .models import DesignationHistory, Experience, Qualification, Training
@@ -448,6 +500,7 @@ class ProfileRecordLifecycleView(views.APIView):
             return response.Response({"detail": "Only draft, rejected or queried records can be submitted."}, status=400)
         note = request.data.get("note", "")
         from django.utils import timezone
+
         from .models import ProfileVerificationStatus
         if action == "verify":
             obj.verify(request.user, note)
