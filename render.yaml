@@ -7,18 +7,24 @@ services:
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
     plan: free
-    healthCheckPath: /api/v1/sar/templates/
+    healthCheckPath: /health/
     envVars:
       - key: DATABASE_URL
-        sync: false          # paste Neon connection string in dashboard
+        sync: false          # supplied from the Neon project at deploy time
       - key: SECRET_KEY
         generateValue: true
       - key: DEBUG
         value: "0"
-      - key: ALLOWED_HOSTS
-        sync: false          # e.g. unimass-api.onrender.com
+      - key: ALLOW_TEST_PROVISIONING
+        value: "1"          # demo tenant admin quick-create flow
+      - key: SEED_DEMO
+        value: "1"          # idempotent owner + UAF demo tenant seed on boot
+      - key: OWNER_EMAIL
+        value: owner@test.dev
+      - key: OWNER_USERNAME
+        value: owner
       - key: AWS_S3_ENDPOINT_URL
-        sync: false          # Neon object storage endpoint
+        value: https://br-patient-cloud-bez853n9.storage.c-9.us-east-2.aws.neon.tech
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY

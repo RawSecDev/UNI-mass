@@ -27,7 +27,10 @@ DEBUG = env("DEBUG", "1") == "1"
 # Development/testing convenience only. Defaults off automatically when DEBUG=0.
 ALLOW_TEST_PROVISIONING = env_bool("ALLOW_TEST_PROVISIONING", DEBUG)
 AUTH_COOKIE_SECURE = env_bool("AUTH_COOKIE_SECURE", not DEBUG)
-ALLOWED_HOSTS = env("ALLOWED_HOSTS", "*").split(",")
+ALLOWED_HOSTS = [h for h in env("ALLOWED_HOSTS", "*").split(",") if h]
+RENDER_EXTERNAL_HOSTNAME = env("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 
 # Production safety: never let a mistaken environment silently run as an open dev instance.
@@ -201,6 +204,10 @@ CSRF_TRUSTED_ORIGINS = env(
     "CSRF_TRUSTED_ORIGINS",
     "http://localhost:3000,http://127.0.0.1:3000,https://uni-mass.vercel.app",
 ).split(",")
+if RENDER_EXTERNAL_HOSTNAME:
+    render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 # Celery
 CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")

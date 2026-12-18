@@ -16,5 +16,6 @@ RUN uv pip install --system -r requirements.txt
 COPY . .
 
 # Compose overrides this (runserver dev / celery worker). On Render the
-# Dockerfile CMD is used directly: migrate, then serve via gunicorn.
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 120"]
+# Dockerfile CMD is used directly: migrate, optionally seed demo data, then
+# serve via gunicorn.
+CMD ["sh", "-c", "python manage.py init_storage && python manage.py migrate --noinput && if [ \"${SEED_DEMO:-0}\" = \"1\" ]; then python manage.py create_platform_owner --email \"${OWNER_EMAIL:-owner@test.dev}\" --username \"${OWNER_USERNAME:-owner}\" --password \"${OWNER_PASSWORD:-Test@12345}\" && python manage.py seed_uaf_demo; fi && gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 120"]
