@@ -63,7 +63,7 @@ Main frontend routes:
 
 ## 3. Platform owner account
 
-| DB ID | Username | Login email | Password | Employee record | Django flags | Access role |
+| Ref | Username | Login email | Password | Employee record | Django flags | Access role |
 |---:|---|---|---|---|---|---|
 | 1 | `owner` | `owner@test.dev` | `Test@12345` | none | staff + superuser | `PLATFORM_ADMIN` / university scope / tenant-less |
 
@@ -97,27 +97,29 @@ These are expected results:
 
 All 19 UAF accounts currently use password `Test@12345`.
 
-| DB ID | Username | Login email | Password | Employee | Substantive designation | Home department/unit | Access role and scope | Active authority/post |
+Reference numbers below are documentation sequence numbers only; database IDs can differ between local and hosted environments. Use the login email, username, or employee number as the stable identifier.
+
+| Ref | Username | Login email | Password | Employee | Substantive designation | Home department/unit | Access role and scope | Active authority/post |
 |---:|---|---|---|---|---|---|---|---|
-| 19 | `uaf.admin` | `admin@uaf.test` | `Test@12345` | `UAF-0001` | Administrative Officer | IT Resource Center & Data Bank (`ITRCDB`) | `ADMIN` / university | — |
-| 20 | `uaf.registrar` | `registrar@uaf.test` | `Test@12345` | `UAF-0002` | Registrar | Office of the Registrar (`REGISTRAR-OFFICE`) | `REGISTRAR` / university | — |
-| 21 | `uaf.hr` | `hr.director@uaf.test` | `Test@12345` | `UAF-0003` | Director | Directorate of Human Resource (`HR-DIR`) | `REGISTRAR` / university | — |
-| 22 | `uaf.treasurer` | `treasurer@uaf.test` | `Test@12345` | `UAF-0004` | Treasurer | Office of the Treasurer (`TREASURER-OFFICE`) | `FACULTY` / self | — |
-| 23 | `uaf.controller` | `controller@uaf.test` | `Test@12345` | `UAF-0005` | Controller of Examinations | Office of the Controller of Examinations (`CONTROLLER-EXAM`) | `FACULTY` / self | — |
-| 24 | `uaf.qec` | `qec.director@uaf.test` | `Test@12345` | `UAF-0006` | Director | Directorate of Quality Enhancement (`QEC`) | `FACULTY` / self | — |
-| 25 | `uaf.oric.director` | `oric.director@uaf.test` | `Test@12345` | `UAF-0007` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `ORIC` / university | Director ORIC |
-| 26 | `uaf.oric.rdo` | `oric.rdo@uaf.test` | `Test@12345` | `UAF-0008` | Manager | Research Development & Operations Wing (`ORIC-RDO`) | `ORIC` / university | — |
-| 27 | `uaf.oric.innovation` | `oric.innovation@uaf.test` | `Test@12345` | `UAF-0009` | Research Officer | Innovation Wing (`ORIC-INNOVATION`) | `ORIC` / university | — |
-| 28 | `uaf.oric.commercial` | `oric.commercial@uaf.test` | `Test@12345` | `UAF-0010` | Manager | Research Commercialization & Entrepreneurship Wing (`ORIC-COMMERCIALIZATION`) | `ORIC` / university | — |
-| 29 | `uaf.dean.sci` | `dean.sci@uaf.test` | `Test@12345` | `UAF-0011` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `DEAN` / faculty | Dean — Faculty of Sciences |
-| 30 | `uaf.hod.cs` | `hod.cs@uaf.test` | `Test@12345` | `UAF-0012` | Associate Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `HOD` / department | Chairman/Director — Computer Science |
-| 31 | `uaf.principal.tts` | `principal.tts@uaf.test` | `Test@12345` | `UAF-0013` | Professor | Constituent College Toba Tek Singh / PARS (`TTS-COLLEGE`) | `PRINCIPAL` / campus | Principal — TTS College |
-| 32 | `uaf.vc` | `vc@uaf.test` | `Test@12345` | `UAF-0014` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `VC` / university | Vice Chancellor |
-| 33 | `uaf.faculty1` | `faculty1@uaf.test` | `Test@12345` | `UAF-0015` | Assistant Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `FACULTY` / self | — |
-| 34 | `uaf.faculty2` | `faculty2@uaf.test` | `Test@12345` | `UAF-0016` | Lecturer | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `FACULTY` / self | — |
-| 35 | `uaf.faculty3` | `faculty3@uaf.test` | `Test@12345` | `UAF-0017` | Associate Professor | Botany (`BOTANY`) / Faculty of Sciences (`SCI`) | `FACULTY` / self | — |
-| 36 | `uaf.auditor` | `auditor@uaf.test` | `Test@12345` | `UAF-0018` | Administrative Officer | Monitoring & Evaluation (`MONITORING-EVAL`) | `AUDITOR` / university | — |
-| 37 | `uaf.grievance` | `grievance@uaf.test` | `Test@12345` | `UAF-0019` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `GRIEVANCE` / university | — |
+| 1 | `uaf.admin` | `admin@uaf.test` | `Test@12345` | `UAF-0001` | Administrative Officer | IT Resource Center & Data Bank (`ITRCDB`) | `ADMIN` / university | — |
+| 2 | `uaf.registrar` | `registrar@uaf.test` | `Test@12345` | `UAF-0002` | Registrar | Office of the Registrar (`REGISTRAR-OFFICE`) | `REGISTRAR` / university | — |
+| 3 | `uaf.hr` | `hr.director@uaf.test` | `Test@12345` | `UAF-0003` | Director | Directorate of Human Resource (`HR-DIR`) | `REGISTRAR` / university | — |
+| 4 | `uaf.treasurer` | `treasurer@uaf.test` | `Test@12345` | `UAF-0004` | Treasurer | Office of the Treasurer (`TREASURER-OFFICE`) | `FACULTY` / self | — |
+| 5 | `uaf.controller` | `controller@uaf.test` | `Test@12345` | `UAF-0005` | Controller of Examinations | Office of the Controller of Examinations (`CONTROLLER-EXAM`) | `FACULTY` / self | — |
+| 6 | `uaf.qec` | `qec.director@uaf.test` | `Test@12345` | `UAF-0006` | Director | Directorate of Quality Enhancement (`QEC`) | `FACULTY` / self | — |
+| 7 | `uaf.oric.director` | `oric.director@uaf.test` | `Test@12345` | `UAF-0007` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `ORIC` / university | Director ORIC |
+| 8 | `uaf.oric.rdo` | `oric.rdo@uaf.test` | `Test@12345` | `UAF-0008` | Manager | Research Development & Operations Wing (`ORIC-RDO`) | `ORIC` / university | — |
+| 9 | `uaf.oric.innovation` | `oric.innovation@uaf.test` | `Test@12345` | `UAF-0009` | Research Officer | Innovation Wing (`ORIC-INNOVATION`) | `ORIC` / university | — |
+| 10 | `uaf.oric.commercial` | `oric.commercial@uaf.test` | `Test@12345` | `UAF-0010` | Manager | Research Commercialization & Entrepreneurship Wing (`ORIC-COMMERCIALIZATION`) | `ORIC` / university | — |
+| 11 | `uaf.dean.sci` | `dean.sci@uaf.test` | `Test@12345` | `UAF-0011` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `DEAN` / faculty | Dean — Faculty of Sciences |
+| 12 | `uaf.hod.cs` | `hod.cs@uaf.test` | `Test@12345` | `UAF-0012` | Associate Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `HOD` / department | Chairman/Director — Computer Science |
+| 13 | `uaf.principal.tts` | `principal.tts@uaf.test` | `Test@12345` | `UAF-0013` | Professor | Constituent College Toba Tek Singh / PARS (`TTS-COLLEGE`) | `PRINCIPAL` / campus | Principal — TTS College |
+| 14 | `uaf.vc` | `vc@uaf.test` | `Test@12345` | `UAF-0014` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `VC` / university | Vice Chancellor |
+| 15 | `uaf.faculty1` | `faculty1@uaf.test` | `Test@12345` | `UAF-0015` | Assistant Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `FACULTY` / self | — |
+| 16 | `uaf.faculty2` | `faculty2@uaf.test` | `Test@12345` | `UAF-0016` | Lecturer | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `FACULTY` / self | — |
+| 17 | `uaf.faculty3` | `faculty3@uaf.test` | `Test@12345` | `UAF-0017` | Associate Professor | Botany (`BOTANY`) / Faculty of Sciences (`SCI`) | `FACULTY` / self | — |
+| 18 | `uaf.auditor` | `auditor@uaf.test` | `Test@12345` | `UAF-0018` | Administrative Officer | Monitoring & Evaluation (`MONITORING-EVAL`) | `AUDITOR` / university | — |
+| 19 | `uaf.grievance` | `grievance@uaf.test` | `Test@12345` | `UAF-0019` | Professor | Computer Science (`CS`) / Faculty of Sciences (`SCI`) | `GRIEVANCE` / university | — |
 
 
 ## 5. Per-account testing purpose
